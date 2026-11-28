@@ -50,7 +50,10 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         )}
       >
         {label && (
-          <Label htmlFor={selectId} className="text-[13px] text-foreground/85">
+          <Label
+            htmlFor={selectId}
+            className="text-[12.5px] font-semibold text-muted-foreground"
+          >
             {label}{' '}
             {required && (
               <span className="text-destructive" aria-hidden="true">
@@ -62,7 +65,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
         <NativeSelect
           ref={ref}
           id={selectId}
-          className={cn('w-full bg-card', className)}
+          className={cn('w-full', className)}
           aria-invalid={error ? true : undefined}
           aria-describedby={errorId || helperId || undefined}
           required={required}
