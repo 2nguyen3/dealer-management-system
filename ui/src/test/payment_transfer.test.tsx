@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nativeSelectBridge } from './selectTestUtils'
 import type { DocumentDetail } from '../features/document_history/documentContracts'
 import { PaymentReceiptsPage } from '../features/payment_receipts/PaymentReceiptsPage'
 import { PdfButton } from '../features/payment_receipts/PdfButton'
@@ -104,9 +105,11 @@ function renderPage(
 function methodSelect() {
   // The list behind the form has its own "Hình thức thu" filter.
   const dialog = screen.queryByRole('dialog', { name: 'Tạo phiếu thu tiền' })
-  return (dialog ? within(dialog) : screen).getByRole('combobox', {
-    name: 'Hình thức thu',
-  }) as HTMLSelectElement
+  return nativeSelectBridge(
+    (dialog ? within(dialog) : screen).getByRole('combobox', {
+      name: 'Hình thức thu',
+    }),
+  )
 }
 function optionValues(select: HTMLSelectElement) {
   return [...select.options].map((option) => option.value).filter(Boolean)
