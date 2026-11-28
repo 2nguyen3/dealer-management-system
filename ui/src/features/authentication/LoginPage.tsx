@@ -97,12 +97,8 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout
-      title={t('Đăng nhập')}
-      description={t('Dùng tài khoản được cấp để tiếp tục.')}
-      icon={<ShieldCheck />}
-    >
-      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+    <AuthLayout title={t('Đăng nhập')} icon={<ShieldCheck />}>
+      <form onSubmit={handleSubmit} className="space-y-5" noValidate>
         {errorMessage && <Alert type="error">{errorMessage}</Alert>}
         <Input
           id="login-email"
@@ -145,7 +141,7 @@ export function LoginPage() {
         <div className="flex justify-end">
           <Link
             to="/forgot-password"
-            className="rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="rounded-sm text-sm font-medium text-foreground underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             {t('Quên mật khẩu?')}
           </Link>
