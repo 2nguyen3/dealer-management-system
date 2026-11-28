@@ -40,7 +40,7 @@ import {
   TabsTrigger,
 } from '@/components/shadcn/tabs'
 import { THEME_OPTIONS } from '@/components/theme/ModeToggle'
-import { isPalette, PALETTES, usePalette } from '@/components/theme/palette'
+import { AccentColorPicker } from '@/components/theme/AccentColorPicker'
 import { formatDate, formatDateTime } from '@/lib/formatters'
 import { cn } from '@/lib/utils'
 import {
@@ -70,7 +70,6 @@ export function ProfilePage() {
   const navigate = useNavigate()
   const { theme = 'system', setTheme } = useTheme()
   const [passwordOpen, setPasswordOpen] = useState(false)
-  const [palette, setPalette] = usePalette()
   const hints = useHintsEnabled()
   const assistant = useAssistantPlacement()
   if (!user) return null
@@ -341,36 +340,7 @@ export function ProfilePage() {
               <p className="mb-4 text-sm font-medium text-foreground">
                 {t('Màu chủ đạo')}
               </p>
-              <RadioGroup
-                value={palette}
-                onValueChange={(value) => isPalette(value) && setPalette(value)}
-                className="grid grid-cols-2 gap-3 sm:grid-cols-3"
-                aria-label={t('Màu chủ đạo')}
-              >
-                {PALETTES.map((option) => (
-                  <Label
-                    key={option.value}
-                    htmlFor={`palette-${option.value}`}
-                    className="flex cursor-pointer items-center gap-3 rounded-xl border border-border bg-card p-3 text-foreground transition-colors hover:bg-muted has-[[data-state=checked]]:bg-muted sm:p-4"
-                  >
-                    <span
-                      className="size-6 shrink-0 rounded-full"
-                      style={{ background: option.swatch }}
-                      aria-hidden="true"
-                    />
-                    <span className="grid flex-1 gap-1 leading-tight">
-                      <span>{option.label}</span>
-                      <span className="text-[11px] font-normal text-muted-foreground">
-                        {option.hint}
-                      </span>
-                    </span>
-                    <RadioGroupItem
-                      id={`palette-${option.value}`}
-                      value={option.value}
-                    />
-                  </Label>
-                ))}
-              </RadioGroup>
+              <AccentColorPicker className="max-w-sm" />
             </CardContent>
           </Card>
           <Card
@@ -385,11 +355,6 @@ export function ProfilePage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <LanguagePicker />
-              <p className="max-w-3xl text-sm leading-relaxed text-muted-foreground">
-                {t(
-                  'Chỉ chữ của phần mềm đổi theo ngôn ngữ. Dữ liệu nghiệp vụ như tên hàng hóa, tên đại lý, phường/xã, ghi chú và mã chứng từ luôn giữ nguyên tiếng Việt; tiền luôn tính bằng đồng (₫).',
-                )}
-              </p>
             </CardContent>
           </Card>
           <Card className="rounded-[18px] border-border bg-card shadow-none">
