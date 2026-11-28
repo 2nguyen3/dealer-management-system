@@ -82,8 +82,16 @@ export const routePermissions: Record<string, NavigationPolicy> = {
   '/online-payments': { anyOf: ['payments.online', 'debt.read'] },
   '/reports': { allOf: ['reports.read'] },
   '/dashboard': {
+    // Page tabs use their existing source grants; GET /dashboard remains
+    // separately gated by dashboardAdmission in the overview panel.
     anyOf: [
       'agency.read',
+      'agency.manage',
+      'product.manage',
+      'reports.read',
+      'documents.correct',
+      'documents.cancel',
+      'payments.online',
       'sales.read',
       'debt.read',
       'stock.receipt.prepare',
