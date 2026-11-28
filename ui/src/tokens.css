@@ -1,0 +1,159 @@
+/* Shared light/dark design tokens. Palette preferences change only the accent. */
+:root {
+  --canvas: #f2f3f5;
+  --surface: #ffffff;
+  --surface-2: #f3f4f6;
+  --surface-3: #e8eaed;
+  --ink: #0f1114;
+  --ink-2: #2b3038;
+  --ink-muted: #5a606b;
+  --subtle: #868c97;
+  --line: #e3e5e9;
+  --line-strong: #c9cdd4;
+  --brand: #2458d3;
+  --on-brand: #ffffff;
+  --success: #12844a;
+  --success-bg: #e2f5ea;
+  --destructive: #d32245;
+  --danger-bg: #fde7ec;
+  --warning: #8f5400;
+  --warning-bg: #fff6e5;
+  --info: #196ee6;
+  --neutral-below: #d96f12;
+  --comparison: #a0a5ae;
+  --card-shadow:
+    0 1px 1px rgb(15 17 20 / 0.04), 0 2px 6px -2px rgb(15 17 20 / 0.06),
+    0 14px 32px -18px rgb(15 17 20 / 0.18);
+  --card-shadow-hover:
+    0 2px 3px rgb(15 17 20 / 0.04), 0 4px 10px -3px rgb(15 17 20 / 0.08),
+    0 18px 36px -18px rgb(15 17 20 / 0.22);
+  --popover-shadow:
+    0 18px 40px -12px rgb(15 17 20 / 0.28), 0 2px 8px rgb(15 17 20 / 0.08);
+}
+
+:root.dark {
+  --canvas: #0a0b0d;
+  --surface: #16181b;
+  --surface-2: #1f2226;
+  --surface-3: #2b2e33;
+  --ink: #f2f3f5;
+  --ink-2: #d9dce1;
+  --ink-muted: #a3a9b4;
+  --subtle: #7f8691;
+  --line: #2a2d32;
+  --line-strong: #40444b;
+  --brand: #5487f5;
+  --on-brand: #0a1328;
+  --success: #3ecf85;
+  --success-bg: #1b3329;
+  --destructive: #ff5d78;
+  --danger-bg: #3b2026;
+  --warning: #f0a63a;
+  --warning-bg: #33291a;
+  --info: #428bf0;
+  --neutral-below: #df6f01;
+  --comparison: #6d737e;
+  --card-shadow: 0 0 0 1px var(--line);
+  --card-shadow-hover: 0 0 0 1px var(--line-strong);
+  --popover-shadow:
+    0 0 0 1px var(--line-strong), 0 18px 40px -12px rgb(0 0 0 / 0.4);
+}
+
+:root[data-palette='moc'] {
+  --brand: #16654d;
+  --on-brand: #ffffff;
+}
+:root.dark[data-palette='moc'] {
+  --brand: #67c5a1;
+  --on-brand: #08271b;
+}
+:root[data-palette='kim'] {
+  --brand: #414957;
+  --on-brand: #ffffff;
+}
+:root.dark[data-palette='kim'] {
+  --brand: #cbd0d9;
+  --on-brand: #14171b;
+}
+:root[data-palette='hoa'] {
+  --brand: #bd3441;
+  --on-brand: #ffffff;
+}
+:root.dark[data-palette='hoa'] {
+  --brand: #f7848f;
+  --on-brand: #321016;
+}
+:root[data-palette='tho'] {
+  --brand: #85500d;
+  --on-brand: #ffffff;
+}
+:root.dark[data-palette='tho'] {
+  --brand: #e7b263;
+  --on-brand: #2d1c06;
+}
+:root[data-palette='tim'] {
+  --brand: #6d43bd;
+  --on-brand: #ffffff;
+}
+:root.dark[data-palette='tim'] {
+  --brand: #b49ae9;
+  --on-brand: #211337;
+}
+
+:root {
+  --radius: 1.125rem;
+  --accent-edge: color-mix(in srgb, var(--brand) 82%, var(--ink));
+  --accent-soft: color-mix(in srgb, var(--brand) 14%, var(--surface));
+  --background: var(--canvas);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--brand);
+  --primary-foreground: var(--on-brand);
+  --secondary: var(--surface-2);
+  --secondary-foreground: var(--ink-2);
+  --muted: var(--surface-2);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--accent-soft);
+  --accent-foreground: var(--ink);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--brand);
+  --chart-1: var(--brand);
+  --chart-2: #df7a27;
+  --chart-3: #209d98;
+  --chart-4: #8a65ce;
+  --chart-5: #cc5b9c;
+  --chart-6: #c59c2f;
+  --chart-7: #74849a;
+  --chart-8: #a27d61;
+  --chart-grid: var(--line);
+  --chart-axis: var(--ink-muted);
+  --sidebar: var(--surface);
+  --sidebar-foreground: var(--ink-muted);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: var(--on-brand);
+  --sidebar-accent: var(--accent-soft);
+  --sidebar-accent-foreground: var(--ink);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--brand);
+  --color-bg-app: var(--canvas);
+  --color-bg-surface: var(--surface);
+  --color-bg-muted: var(--surface-2);
+  --color-border-hover: var(--line-strong);
+  --color-border-focus: var(--brand);
+  --color-text-main: var(--ink);
+  --color-text-muted: var(--ink-muted);
+  --color-text-subtle: var(--subtle);
+  --color-primary-light: var(--accent-soft);
+  --color-danger: var(--destructive);
+  --color-danger-bg: var(--danger-bg);
+  --shadow-sm: var(--card-shadow);
+}
+
+/* A red product accent never encodes a data series or a semantic signal. */
+:root[data-palette='hoa'] {
+  --chart-1: var(--ink-2);
+}
