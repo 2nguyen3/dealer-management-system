@@ -106,7 +106,6 @@
   "Chưa xác nhận": "Not confirmed",
   "Chưa được cấp": "Not granted",
   "Chế độ": "Mode",
-  "Chỉ chữ của phần mềm đổi theo ngôn ngữ. Dữ liệu nghiệp vụ như tên hàng hóa, tên đại lý, phường/xã, ghi chú và mã chứng từ luôn giữ nguyên tiếng Việt; tiền luôn tính bằng đồng (₫).": "Only the software's own text changes with the language. Business data such as product names, agency names, wards/communes, notes and document codes always stay in Vietnamese; money is always in dong (₫).",
   "Chỉ hiển thị 25 phản hồi đầu tiên.": "Only the first 25 responses are shown.",
   "Chỉ số chính": "Key metrics",
   "Chỉ số và biểu đồ tổng quan": "Overview metrics and charts",
@@ -295,7 +294,6 @@
   "Hệ số giá bán phải dương, tối đa 3 chữ số nguyên và 6 chữ số thập phân.": "The selling price rate must be positive, with at most 3 integer digits and 6 decimal digits.",
   "Hệ số phải dương, tối đa 3 chữ số nguyên và 6 chữ số lẻ.": "The rate must be positive, with at most 3 integer digits and 6 decimal digits.",
   "Hệ thống": "System",
-  "Hệ thống phân phối": "Distribution system",
   "Họ tên": "Full name",
   "Hỏa": "Fire",
   "Hồ sơ cá nhân": "My profile",
@@ -1545,5 +1543,9 @@
   "Đã ẩn trợ lý. Bật lại trong Hồ sơ → Giao diện.": "Assistant hidden. Turn it back on in My profile → Appearance.",
   "Đóng trợ lý Agentra": "Close Agentra assistant",
   "Đại lý nào đang nợ nhiều nhất?": "Which agency owes the most?",
-  "Ẩn trợ lý": "Hide assistant"
+  "Ẩn trợ lý": "Hide assistant",
+  "Độ bão hòa": "Saturation",
+  "Độ sáng": "Brightness",
+  "Sắc độ": "Hue",
+  "Xem trước": "Preview"
 }
