@@ -1,7 +1,4 @@
-// Shared "Mebius-style" chart set on the shadcn chart wrapper + Recharts.
-// Look: dotted canvas, dashed horizontal grid only, no axis lines, fully
-// rounded bars, soft vertical gradients, radial rings with tracks, segmented
-// meters, card-native tooltips and a short draw-in animation.
+// Shared data charts: fixed semantic palette, quiet grids and immediate rendering.
 import { motion, useReducedMotion } from 'motion/react'
 import { useId, useState, type ReactNode } from 'react'
 import {
@@ -33,7 +30,7 @@ import { CHART_AXIS, CHART_GRID, chartColor, formatCompact } from '@/lib/chart'
 import { cn } from '@/lib/utils'
 
 const TICK = { fill: CHART_AXIS, fontSize: 11 }
-const ANIMATION = { isAnimationActive: true, animationDuration: 700 } as const
+const ANIMATION = { isAnimationActive: false } as const
 
 export interface SeriesSpec {
   key: string
@@ -297,7 +294,7 @@ export function GradientAreaChart({
           <Line
             type="monotone"
             dataKey={dashedKey}
-            stroke={CHART_AXIS}
+            stroke="var(--comparison)"
             strokeWidth={1.5}
             strokeDasharray="5 5"
             dot={false}
