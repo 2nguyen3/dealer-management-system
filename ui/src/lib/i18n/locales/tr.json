@@ -106,7 +106,6 @@
   "Chưa xác nhận": "Onaylanmadı",
   "Chưa được cấp": "Verilmedi",
   "Chế độ": "Mod",
-  "Chỉ chữ của phần mềm đổi theo ngôn ngữ. Dữ liệu nghiệp vụ như tên hàng hóa, tên đại lý, phường/xã, ghi chú và mã chứng từ luôn giữ nguyên tiếng Việt; tiền luôn tính bằng đồng (₫).": "Yalnızca yazılımın metinleri dile göre değişir. Mal adı, bayi adı, mahalle/komün, notlar ve belge kodları gibi iş verileri her zaman Vietnamca kalır; para her zaman đồng (₫) cinsindendir.",
   "Chỉ hiển thị 25 phản hồi đầu tiên.": "Yalnızca ilk 25 yanıt gösterilir.",
   "Chỉ số chính": "Ana göstergeler",
   "Chỉ số và biểu đồ tổng quan": "Genel bakış göstergeleri ve grafikleri",
@@ -295,7 +294,6 @@
   "Hệ số giá bán phải dương, tối đa 3 chữ số nguyên và 6 chữ số thập phân.": "Satış fiyatı katsayısı pozitif olmalı, en fazla 3 tam ve 6 ondalık basamak içermelidir.",
   "Hệ số phải dương, tối đa 3 chữ số nguyên và 6 chữ số lẻ.": "Katsayı pozitif olmalı, en fazla 3 tam ve 6 ondalık basamak içermelidir.",
   "Hệ thống": "Sistem",
-  "Hệ thống phân phối": "Dağıtım sistemi",
   "Họ tên": "Ad soyad",
   "Hỏa": "Ateş",
   "Hồ sơ cá nhân": "Kişisel profil",
@@ -1545,5 +1543,9 @@
   "Đã ẩn trợ lý. Bật lại trong Hồ sơ → Giao diện.": "Asistan gizlendi. Kişisel profil → Arayüz bölümünden yeniden açabilirsiniz.",
   "Đóng trợ lý Agentra": "Agentra asistanını kapat",
   "Đại lý nào đang nợ nhiều nhất?": "En çok borcu olan bayi hangisi?",
-  "Ẩn trợ lý": "Asistanı gizle"
+  "Ẩn trợ lý": "Asistanı gizle",
+  "Độ bão hòa": "Doygunluk",
+  "Độ sáng": "Parlaklık",
+  "Sắc độ": "Ton",
+  "Xem trước": "Önizleme"
 }
