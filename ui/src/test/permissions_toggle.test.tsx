@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { PermissionsPage } from '../features/permissions/PermissionsPage'
 import * as api from '../lib/api'
@@ -78,5 +84,94 @@ describe('PermissionsPage grant toggle', () => {
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(screen.getByText('Được phép')).toBeTruthy()
     expect(refreshProfile).not.toHaveBeenCalled()
+  })
+
+  it('revokes an existing grant with its exact ETag', async () => {
+    const fetch = vi
+      .spyOn(api, 'apiFetch')
+      .mockImplementation(async (path, options) => {
+        if (path.startsWith('/functions'))
+          return list([{ id: 1, code: 'reports.read', name: 'Xem báo cáo' }])
+        if (path.startsWith('/user-groups?'))
+          return list([{ id: 4, code: 'KHO', name: 'Quản lý kho' }])
+        return options?.method === 'PUT'
+          ? { data: { isAllowed: false }, etag: '"g2"', status: 200 }
+          : { data: { isAllowed: true }, etag: '"g1"', status: 200 }
+      })
+    render(<PermissionsPage />)
+    await chooseGroupAndInspect()
+    fireEvent.click(await screen.findByRole('button', { name: 'Thu hồi' }))
+    expect(await screen.findByText('Không được phép')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Cho phép' })).toBeTruthy()
+    expect(
+      fetch.mock.calls.find(([, options]) => options?.method === 'PUT'),
+    ).toEqual([
+      '/user-groups/4/permissions/1',
+      expect.objectContaining({
+        method: 'PUT',
+        ifMatch: '"g1"',
+        body: { isAllowed: false },
+      }),
+    ])
+    await waitFor(() => expect(refreshProfile).toHaveBeenCalledOnce())
+  })
+
+  it('blocks changes to an existing grant without an ETag', async () => {
+    const fetch = vi.spyOn(api, 'apiFetch').mockImplementation(async (path) => {
+      if (path.startsWith('/functions'))
+        return list([{ id: 1, code: 'reports.read', name: 'Xem báo cáo' }])
+      if (path.startsWith('/user-groups?'))
+        return list([{ id: 4, code: 'KHO', name: 'Quản lý kho' }])
+      return { data: { isAllowed: true }, etag: null, status: 200 }
+    })
+    render(<PermissionsPage />)
+    await chooseGroupAndInspect()
+    const revoke = (await screen.findByRole('button', {
+      name: 'Thu hồi',
+    })) as HTMLButtonElement
+    expect(revoke.disabled).toBe(true)
+    fireEvent.click(revoke)
+    expect(
+      fetch.mock.calls.some(([, options]) => options?.method === 'PUT'),
+    ).toBe(false)
+    expect(refreshProfile).not.toHaveBeenCalled()
+  })
+
+  it('shows stored grants without decorative summaries and retains inspection', async () => {
+    const fetch = vi.spyOn(api, 'apiFetch').mockImplementation(async (path) => {
+      if (path.startsWith('/functions'))
+        return list([{ id: 1, code: 'reports.read', name: 'Xem báo cáo' }])
+      if (path.startsWith('/user-groups?'))
+        return list([{ id: 4, code: 'KHO', name: 'Quản lý kho' }])
+      if (path === '/user-groups/4/permissions/1')
+        return { data: { isAllowed: true }, etag: '"g1"', status: 200 }
+      return list([
+        {
+          functionId: 1,
+          functionCode: 'reports.read',
+          functionName: 'Xem báo cáo',
+          isAllowed: true,
+        },
+      ])
+    })
+    render(<PermissionsPage />)
+    fireEvent.focus(screen.getByRole('combobox', { name: 'Nhóm người dùng' }))
+    fireEvent.click(await screen.findByText('KHO — Quản lý kho'))
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Quyền của nhóm' }))
+    const table = await screen.findByRole('table', { name: 'Quyền của nhóm' })
+    expect(within(table).getByText('Được phép')).toBeTruthy()
+    expect(screen.queryByLabelText('Tổng quan quyền của nhóm')).toBeNull()
+    expect(screen.queryByText('Tỷ lệ cấp quyền')).toBeNull()
+    fireEvent.click(
+      within(table).getByRole('button', { name: 'Kiểm tra quyền' }),
+    )
+    const heading = await screen.findByRole('heading', {
+      name: 'KHO — Quản lý kho: Xem báo cáo',
+    })
+    const group = screen.getByRole('combobox', { name: 'Nhóm người dùng' })
+    expect(
+      group.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(fetch).toHaveBeenCalledWith('/user-groups/4/permissions/1')
   })
 })
