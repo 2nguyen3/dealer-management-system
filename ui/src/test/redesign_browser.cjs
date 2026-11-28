@@ -87,11 +87,12 @@ async function run() {
         .getByRole('button', { name: 'Đổi giao diện và màu chủ đạo' })
         .click()
       await page
-        .getByRole('menuitemradio', {
+        .getByRole('radio', {
           name: theme === 'dark' ? 'Tối' : 'Sáng',
           exact: true,
         })
         .click()
+      await page.keyboard.press('Escape')
     }
     for (const route of routes) {
       await page.goto(`${base}${route}`, {
@@ -99,6 +100,27 @@ async function run() {
         timeout: 60000,
       })
       await page.locator('h1').first().waitFor()
+      if (phase !== 'before') {
+        assert.equal(
+          await page.locator('h1').count(),
+          1,
+          `${route}: duplicate page headings`,
+        )
+        assert(
+          await page
+            .locator('h1')
+            .evaluate((element) => Boolean(element.closest('header'))),
+          `${route}: title is outside the main header`,
+        )
+        const tools = page
+          .getByRole('banner')
+          .getByRole('button', { name: /^Hướng dẫn:/ })
+        assert.equal(
+          await tools.count(),
+          1,
+          `${route}: page tools missing from main header`,
+        )
+      }
       const slug = route === '/' ? 'portal' : route.slice(1)
       await page.screenshot({
         path: path.join(output, `${slug}-${theme}.png`),
