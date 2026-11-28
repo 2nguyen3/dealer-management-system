@@ -74,7 +74,7 @@ export function SearchField({
       >
         {label}
       </Label>
-      <InputGroup className="h-[42px] rounded-[11px] border-[1.5px] border-transparent bg-muted shadow-none has-[[data-slot=input-group-control]:focus-visible]:border-[var(--accent-edge)] has-[[data-slot=input-group-control]:focus-visible]:bg-card has-[[data-slot=input-group-control]:focus-visible]:ring-4 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/22">
+      <InputGroup>
         <InputGroupAddon>
           <Search aria-hidden="true" />
         </InputGroupAddon>
