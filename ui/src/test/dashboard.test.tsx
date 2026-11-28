@@ -7,7 +7,8 @@ import {
   within,
 } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DashboardPage } from '../features/dashboard/DashboardPage'
+import { nativeSelectBridge } from './selectTestUtils'
+import { DashboardOverview as DashboardPage } from '../features/dashboard/DashboardOverview'
 import {
   dashboardAdmission,
   sectionGrants,
@@ -237,7 +238,9 @@ describe('executive dashboard — snapshot only', { timeout: 20000 }, () => {
 
   it('offers the last 24 Vietnam business months as a select', () => {
     render(<DashboardPage />)
-    const select = screen.getByLabelText(/^Tháng/) as HTMLSelectElement
+    const trigger = screen.getByRole('combobox', { name: /^Tháng/ })
+    expect(trigger.tagName).toBe('BUTTON')
+    const select = nativeSelectBridge(trigger)
     expect(select.tagName).toBe('SELECT')
     const options = Array.from(select.options)
     expect(options.length).toBe(24)
@@ -428,7 +431,9 @@ describe('executive dashboard — snapshot only', { timeout: 20000 }, () => {
     )
     const view = render(<DashboardPage />)
     const firstSignal = vi.mocked(api.apiFetch).mock.calls[0]![1]!.signal!
-    const select = screen.getByLabelText(/^Tháng/) as HTMLSelectElement
+    const select = nativeSelectBridge(
+      screen.getByRole('combobox', { name: /^Tháng/ }),
+    )
     const current = vietnamMonth()
     const chosen = select.options[2]!.value
     fireEvent.change(select, { target: { value: chosen } })
@@ -551,7 +556,9 @@ describe(
 
     it('applies a type slicer to sales/debt reports and shows a chip', async () => {
       await ready()
-      const type = screen.getByLabelText('Loại đại lý') as HTMLSelectElement
+      const type = nativeSelectBridge(
+        screen.getByRole('combobox', { name: 'Loại đại lý' }),
+      )
       await waitFor(() => expect(type.options.length).toBe(2))
       fireEvent.change(type, { target: { value: '3' } })
       await waitFor(() => expect(callsTo('/reports/sales?').length).toBe(2))

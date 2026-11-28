@@ -2,15 +2,14 @@ import { Laptop, Moon, Sun } from 'lucide-react'
 import { useTheme } from 'next-themes'
 import { Button } from '@/components/shadcn/button'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuLabel,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/shadcn/dropdown-menu'
-import { isPalette, PALETTES, usePalette } from './palette'
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/shadcn/popover'
+import { RadioGroup, RadioGroupItem } from '@/components/shadcn/radio-group'
+import { Label } from '@/components/shadcn/label'
+import { Separator } from '@/components/shadcn/separator'
+import { AccentColorPicker } from './AccentColorPicker'
 import { t } from '@/lib/i18n/core'
 
 export const THEME_OPTIONS = [
@@ -19,53 +18,54 @@ export const THEME_OPTIONS = [
   { value: 'system', label: t('Theo hệ thống'), icon: Laptop },
 ] as const
 
-/** shadcn "mode toggle": light / dark / system menu plus the colour palette. */
+/** Form controls live in a popover, rather than a menu with arrow-key interception. */
 export function ModeToggle() {
   const { theme = 'system', setTheme } = useTheme()
-  const [palette, setPalette] = usePalette()
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <Popover>
+      <PopoverTrigger asChild>
         <Button
           variant="ghost"
-          size="icon"
+          size="sm"
           aria-label={t('Đổi giao diện và màu chủ đạo')}
         >
-          <Sun className="size-4 scale-100 rotate-0 transition-all dark:scale-0 dark:-rotate-90" />
-          <Moon className="absolute size-4 scale-0 rotate-90 transition-all dark:scale-100 dark:rotate-0" />
+          <Sun className="size-4 dark:hidden" />
+          <Moon className="hidden size-4 dark:block" />
+          <span className="dark:hidden">{t('Sáng')}</span>
+          <span className="hidden dark:inline">{t('Tối')}</span>
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="min-w-48">
-        <DropdownMenuLabel>{t('Chế độ')}</DropdownMenuLabel>
-        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end"
+        aria-label={t('Đổi giao diện và màu chủ đạo')}
+        className="max-h-[calc(100dvh-5rem)] w-80 overflow-y-auto rounded-[18px] bg-card"
+      >
+        <p className="mb-3 text-sm font-medium">{t('Chế độ')}</p>
+        <RadioGroup
+          value={theme}
+          onValueChange={setTheme}
+          aria-label={t('Chế độ')}
+          className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1"
+        >
           {THEME_OPTIONS.map(({ value, label, icon: Icon }) => (
-            <DropdownMenuRadioItem key={value} value={value}>
+            <Label
+              key={value}
+              className="relative flex min-h-16 cursor-pointer flex-col items-center justify-center gap-2 rounded-lg px-1 py-2 text-center text-xs has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[[data-state=checked]]:bg-card has-[[data-state=checked]]:shadow-sm"
+            >
+              <RadioGroupItem
+                value={value}
+                className="absolute inset-0 size-full rounded-lg opacity-0"
+                aria-label={label}
+              />
               <Icon className="size-4" />
               {label}
-            </DropdownMenuRadioItem>
+            </Label>
           ))}
-        </DropdownMenuRadioGroup>
-        <DropdownMenuSeparator />
-        <DropdownMenuLabel>{t('Màu chủ đạo')}</DropdownMenuLabel>
-        <DropdownMenuRadioGroup
-          value={palette}
-          onValueChange={(value) => isPalette(value) && setPalette(value)}
-        >
-          {PALETTES.map((option) => (
-            <DropdownMenuRadioItem key={option.value} value={option.value}>
-              <span
-                className="size-3.5 rounded-full ring-1 ring-black/10"
-                style={{ background: option.swatch }}
-                aria-hidden="true"
-              />
-              {option.label}
-              <span className="ms-auto text-xs text-muted-foreground">
-                {option.hint}
-              </span>
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        </RadioGroup>
+        <Separator className="my-4" />
+        <p className="mb-3 text-sm font-medium">{t('Màu chủ đạo')}</p>
+        <AccentColorPicker />
+      </PopoverContent>
+    </Popover>
   )
 }

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nativeSelectBridge } from './selectTestUtils'
 import {
   MasterPage,
   type MasterConfig,
@@ -72,9 +73,12 @@ describe('MasterPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Chi tiết' }))
 
     expect(await screen.findByText('Đại lý hoạt động')).toBeDefined()
+    const status = nativeSelectBridge(
+      screen.getByRole('combobox', { name: /^Trạng thái/ }),
+    )
     expect(
-      screen.getAllByRole('option', { name: 'Đang hoạt động' }).length,
-    ).toBeGreaterThan(0)
+      Array.from(status.options).map((option) => option.textContent),
+    ).toContain('Đang hoạt động')
     expect(screen.getAllByText('Loại 1')).toHaveLength(1)
     const save = screen.getByRole('button', { name: 'Lưu thay đổi' })
     expect((save as HTMLButtonElement).disabled).toBe(true)
@@ -229,13 +233,22 @@ describe('MasterPage', () => {
       return listResponse([])
     })
     render(<MasterPage config={products} />)
-    const unit = screen.getByLabelText('Đơn vị tính') as HTMLSelectElement
-    await screen.findAllByRole('option', { name: 'HOP — Hộp' })
+    const unit = nativeSelectBridge(
+      screen.getByRole('combobox', { name: 'Đơn vị tính' }),
+    )
+    await waitFor(() =>
+      expect(
+        Array.from(unit.options).map((option) => option.textContent),
+      ).toContain('HOP — Hộp'),
+    )
     expect(fetch).toHaveBeenCalledWith('/units?limit=100', expect.any(Object))
     fireEvent.change(unit, { target: { value: '2' } })
-    fireEvent.change(screen.getByLabelText('Tồn kho'), {
-      target: { value: 'true' },
-    })
+    fireEvent.change(
+      nativeSelectBridge(screen.getByRole('combobox', { name: 'Tồn kho' })),
+      {
+        target: { value: 'true' },
+      },
+    )
     const group = screen.getByRole('combobox', { name: 'Nhóm người dùng' })
     fireEvent.focus(group)
     fireEvent.click(await screen.findByText('KHO — Quản lý kho'))
@@ -249,9 +262,11 @@ describe('MasterPage', () => {
     })
     expect(screen.queryByLabelText(/ID/)).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Thêm mới' }))
-    const field = (await screen.findByLabelText(/^Đơn vị/, {
-      selector: '#master-field-unitId',
-    })) as HTMLSelectElement
+    const field = nativeSelectBridge(
+      await screen.findByLabelText(/^Đơn vị/, {
+        selector: '#master-field-unitId',
+      }),
+    )
     expect(field.tagName).toBe('SELECT')
     expect(
       Array.from(field.options).map((option) => option.textContent),

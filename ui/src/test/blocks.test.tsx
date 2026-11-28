@@ -132,7 +132,7 @@ describe('DateField', () => {
 })
 
 describe('PageHeader', () => {
-  it('renders heading, description and actions', () => {
+  it('renders heading and actions without repeating a filler description', () => {
     render(
       <PageHeader
         title="Báo cáo"
@@ -144,6 +144,7 @@ describe('PageHeader', () => {
       screen.getByRole('heading', { level: 1, name: 'Báo cáo' }),
     ).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Xuất' })).toBeTruthy()
+    expect(screen.queryByText('Tổng hợp')).toBeNull()
   })
 })
 

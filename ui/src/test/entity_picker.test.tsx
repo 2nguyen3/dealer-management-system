@@ -73,6 +73,24 @@ describe('describeItem', () => {
 })
 
 describe('EntityPicker', () => {
+  it('portals the list outside clipping form containers and reopens on click without refocusing', async () => {
+    vi.spyOn(apiModule, 'apiFetch').mockImplementation(() =>
+      ok({ items: agencies }),
+    )
+    const { container } = render(<Harness />)
+    const input = screen.getByRole('combobox', { name: /Đại lý/ })
+    fireEvent.focus(input)
+    const option = await screen.findByRole('option', { name: /An Phát/ })
+    expect(container.contains(screen.getByRole('listbox'))).toBe(false)
+    fireEvent.click(option)
+    expect(screen.queryByRole('listbox')).toBeNull()
+    fireEvent.click(input)
+    expect(await screen.findByRole('listbox')).toBeTruthy()
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(screen.queryByRole('listbox')).toBeNull()
+    expect((input as HTMLInputElement).value).toBe('DL-70 — Đại lý An Phát')
+  })
+
   it('searches by text and selects with the keyboard, keeping the raw id', async () => {
     const spy = vi
       .spyOn(apiModule, 'apiFetch')

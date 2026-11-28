@@ -16,8 +16,9 @@ import { t } from '@/lib/i18n/core'
 // Static class strings so Tailwind can see every column template.
 const GRID: Record<GoodsKind, string> = {
   STOCK_RECEIPT:
-    'md:grid-cols-[2rem_minmax(0,1fr)_8.5rem_10rem_9.5rem_2.25rem]',
-  STOCK_ISSUE: 'md:grid-cols-[2rem_minmax(0,1fr)_8.5rem_9rem_9.5rem_2.25rem]',
+    '@2xl/lines:grid-cols-[1.5rem_minmax(14rem,1fr)_5.5rem_7rem_7.5rem_2rem]',
+  STOCK_ISSUE:
+    '@2xl/lines:grid-cols-[1.5rem_minmax(14rem,1fr)_5.5rem_7rem_7.5rem_2rem]',
 }
 
 /**
@@ -49,7 +50,7 @@ export function GoodsLineEditor({
   }
   return (
     <fieldset
-      className="min-w-0 rounded-xl border bg-card shadow-xs"
+      className="@container/lines min-w-0 rounded-xl border bg-card shadow-xs"
       disabled={disabled}
     >
       <legend className="float-left flex w-full items-center justify-between gap-3 border-b px-4 py-3">
@@ -65,10 +66,10 @@ export function GoodsLineEditor({
           </span>
         )}
       </legend>
-      <div className="clear-both space-y-3 p-3 md:space-y-0 md:p-0">
+      <div className="clear-both space-y-3 p-3 @2xl/lines:space-y-0 @2xl/lines:p-0">
         <div
           className={cn(
-            'hidden gap-3 border-b bg-muted/60 px-3 py-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase md:grid',
+            'hidden gap-2 border-b bg-muted/60 px-3 py-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase @2xl/lines:grid',
             GRID[kind],
           )}
           aria-hidden="true"
@@ -94,15 +95,15 @@ export function GoodsLineEditor({
               aria-label={t('Dòng {value}', { value: index + 1 })}
               className={cn(
                 'grid grid-cols-[1fr_auto] items-center gap-3 rounded-lg border p-3',
-                'md:rounded-none md:border-0 md:border-b md:px-3 md:py-2 md:last:border-b-0 md:[&_label]:sr-only',
+                '@2xl/lines:gap-2 @2xl/lines:rounded-none @2xl/lines:border-0 @2xl/lines:border-b @2xl/lines:px-3 @2xl/lines:py-2 @2xl/lines:last:border-b-0 @2xl/lines:[&_label]:sr-only',
                 GRID[kind],
               )}
             >
-              <span className="text-xs font-semibold text-muted-foreground tabular-nums md:text-sm md:font-normal">
-                <span className="md:hidden">{t('Dòng')} </span>
+              <span className="text-xs font-semibold text-muted-foreground tabular-nums @2xl/lines:text-sm @2xl/lines:font-normal">
+                <span className="@2xl/lines:hidden">{t('Dòng')} </span>
                 {index + 1}
               </span>
-              <div className="col-span-2 min-w-0 md:col-span-1">
+              <div className="col-span-2 min-w-0 @2xl/lines:col-span-1">
                 <EntityPicker
                   id={`line-${index}-product`}
                   resource="products"
@@ -127,7 +128,7 @@ export function GoodsLineEditor({
                   </p>
                 )}
               </div>
-              <div className="col-span-2 md:col-span-1">
+              <div className="col-span-2 @2xl/lines:col-span-1">
                 <Input
                   id={`line-${index}-quantity`}
                   label={t('Số lượng')}
@@ -142,8 +143,8 @@ export function GoodsLineEditor({
                 />
               </div>
               {issue ? (
-                <p className="col-span-2 flex items-center justify-between gap-2 text-sm md:col-span-1 md:justify-end">
-                  <span className="text-xs text-muted-foreground md:sr-only">
+                <p className="col-span-2 flex items-center justify-between gap-2 text-sm @2xl/lines:col-span-1 @2xl/lines:justify-end">
+                  <span className="text-xs text-muted-foreground @2xl/lines:sr-only">
                     {t('Giá bán dự kiến')}
                   </span>
                   <span className="text-foreground tabular-nums">
@@ -151,7 +152,7 @@ export function GoodsLineEditor({
                   </span>
                 </p>
               ) : (
-                <div className="col-span-2 md:col-span-1">
+                <div className="col-span-2 @2xl/lines:col-span-1">
                   <Input
                     id={`line-${index}-price`}
                     label={t('Đơn giá nhập (VNĐ)')}
@@ -168,15 +169,15 @@ export function GoodsLineEditor({
                   />
                 </div>
               )}
-              <p className="col-span-2 flex items-center justify-between gap-2 text-sm md:col-span-1 md:justify-end">
-                <span className="text-xs text-muted-foreground md:sr-only">
+              <p className="col-span-2 flex items-center justify-between gap-2 text-sm @2xl/lines:col-span-1 @2xl/lines:justify-end">
+                <span className="text-xs text-muted-foreground @2xl/lines:sr-only">
                   {t('Tạm tính')}
                 </span>
                 <span className="font-medium text-foreground tabular-nums">
                   {amount === null ? '—' : formatVND(amount.toString())}
                 </span>
               </p>
-              <div className="order-first col-start-2 row-start-1 flex justify-end md:order-none md:col-auto md:row-auto">
+              <div className="order-first col-start-2 row-start-1 flex justify-end @2xl/lines:order-none @2xl/lines:col-auto @2xl/lines:row-auto">
                 <Button
                   type="button"
                   variant="ghost"

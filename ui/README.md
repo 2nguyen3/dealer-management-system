@@ -38,7 +38,8 @@ src/
   features/     # Business and authentication screens
   lib/          # Shared infrastructure, including API calls
   main.tsx      # React entry point
-  styles.css    # Tailwind import, theme tokens, and application styles
+  tokens.css    # Light/dark surfaces, accent aliases, fixed signals and chart palette
+  styles.css    # Tailwind import and shared workspace/component layout
 ```
 
 `components.json` configures the shadcn CLI; run `npx shadcn@latest add <name>`
@@ -47,6 +48,42 @@ from `ui/`. Generated files live in `src/components/shadcn/` rather than
 existing `Button.tsx`/`Input.tsx` adapters must not be overwritten. Keep shared
 component APIs stable while migrating screens. Group feature code under
 `src/features/<feature>/`.
+
+## Workspace design
+
+`src/tokens.css` owns the neutral light/dark system and its shadcn aliases. The
+free HSV/HEX colour editor changes only the accent; success, danger, warning,
+comparison and additional data-series colours remain fixed. Red accents use neutral
+ink for the main data series. `agentra-theme` persists the display mode and
+`agentra-accent` persists a validated custom HEX colour. The former
+`agentra-palette` preference remains a fallback for saved preferences. Accent
+foregrounds are contrast-calculated, and the boot script applies the saved colour
+before React mounts. All numbers use tabular figures.
+
+Workspace pages follow main header, controls, content. `PageHeader` portals the
+page title, guide, favourite and actions into the single shell header through
+`PageHeaderHostContext`; no secondary title banner is rendered in the page.
+Route-backed catalogue/administration tabs remain in the content area.
+The sidebar is 304px wide and becomes a drawer below 1200px. Tables scroll within their own
+panel; segmented controls wrap on narrow screens. Reduced motion disables entry
+effects, and charts render immediately rather than waiting for draw animations.
+Selection menus and entity pickers use portals so scrolling dialogs cannot clip
+their options. Goods lines use container-based layout rather than the viewport
+breakpoint: the product field keeps its space alongside compact numeric columns,
+or switches to stacked fields when the form panel is narrow. Grouped search
+controls have a single shared focus surface in both modes.
+
+Dashboard owns the business analytics tabs: overview, agencies, products and
+documents. Only the active authorized panel mounts. The overview retains the
+existing `GET /dashboard` admission; the other panels reuse existing source grants,
+filters and cursor pagination. Their totals remain explicitly page-scoped.
+Operational lists retain their tables, forms and essential context, not duplicate
+chart dashboards. Catalogue, rules, users, permissions, audit logs and profile do
+not have analytics dashboards. Reports retain their existing route and export flow.
+
+Authentication uses a centered form and a locally hosted campus photograph from
+the official UIT website; the source URL is recorded in `AuthLayout.tsx`. Profile
+contains identity, account information, textual permissions and appearance settings.
 
 ## Commands
 
@@ -64,6 +101,20 @@ does not provide the development API proxy. Use Docker Compose for a full-stack
 production-build smoke test. `npm run format` applies Prettier formatting.
 `npm run test:e2e` runs the browser smoke test against a running app.
 `npm run i18n:extract [-- out.json]` lists every interface message ID.
+
+For a read-only visual and responsive sweep against a running stack, run
+`node src/test/redesign_browser.cjs`. It captures all workspace routes in both
+themes, visits each Dashboard and profile tab, checks page overflow, exercises
+form dialogs without submitting and verifies theme persistence. It never creates
+business data. Set `E2E_BASE_URL` to override `http://localhost:8080`, and optionally
+`E2E_OUTPUT` for screenshot/JSON artifacts (default: the system temporary `kilo`
+directory). `E2E_PHASE=before` captures a light-mode baseline without asserting the
+redesigned layout. `E2E_EMAIL`/`E2E_PASSWORD` override the synthetic seeded manager
+account; credentials and session tokens are never written to the artifacts.
+`node src/test/goods_picker_browser.cjs` checks draft receipt/issue product
+selection, dropdown hit testing, keyboard handling and estimates at five widths;
+all non-auth API mutations are blocked. `node src/test/workspace_chrome_browser.cjs`
+checks the single header, sidebar, colour editor and light/dark filter controls.
 
 ## Interface languages
 

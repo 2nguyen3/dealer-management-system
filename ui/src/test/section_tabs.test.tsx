@@ -5,6 +5,7 @@ import { routeLabel, sectionOf } from '../app/navigation'
 import { SectionTabs } from '../app/SectionTabs'
 import { ShellLayout } from '../app/ShellLayout'
 import { sidebarGroups } from '../app/sidebarEntries'
+import { PageHeader } from '../components/blocks/PageHeader'
 import {
   AuthContext,
   type AuthContextValue,
@@ -50,7 +51,12 @@ function auth(codes: readonly FunctionCode[]): AuthContextValue {
 }
 
 function renderShell(path: string, codes: readonly FunctionCode[]) {
-  const page = (name: string) => <div>Trang {name}</div>
+  const page = (name: string) => (
+    <div>
+      <PageHeader title={`Trang ${name}`} />
+      <p>Nội dung {name}</p>
+    </div>
+  )
   return render(
     <MemoryRouter initialEntries={[path]}>
       <AuthContext.Provider value={auth(codes)}>
@@ -151,6 +157,17 @@ describe('SectionTabs', () => {
     expect(links[1]?.getAttribute('aria-current')).toBe('page')
     expect(links[0]?.getAttribute('aria-current')).toBeNull()
     expect(screen.getByText('Trang /units')).toBeDefined()
+    const heading = screen.getByRole('heading', {
+      level: 1,
+      name: 'Trang /units',
+    })
+    expect(
+      heading.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      tabs.compareDocumentPosition(screen.getByText('Nội dung /units')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
   })
 
   it('switches page when a tab is clicked and keeps the sidebar entry active', () => {

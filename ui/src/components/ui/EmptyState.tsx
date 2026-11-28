@@ -1,4 +1,3 @@
-import { Inbox } from 'lucide-react'
 import type { ReactNode } from 'react'
 
 export interface EmptyStateProps {
@@ -9,23 +8,22 @@ export interface EmptyStateProps {
 }
 
 export function EmptyState({
-  icon = <Inbox className="size-6" />,
+  icon,
   title,
   description,
   action,
 }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed bg-card/50 px-6 py-12 text-center">
-      <div
-        className="mb-1 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground"
-        aria-hidden="true"
-      >
-        {icon}
-      </div>
-      <h3 className="text-sm font-semibold">{title}</h3>
-      {description && (
-        <p className="max-w-sm text-sm text-muted-foreground">{description}</p>
-      )}
+    <div className="flex flex-col items-center justify-center gap-3 rounded-[18px] bg-card px-5 py-8 text-center text-muted-foreground">
+      <h3 className="flex items-center gap-2 text-[13px] font-medium">
+        {icon && (
+          <span className="[&_svg]:size-4" aria-hidden="true">
+            {icon}
+          </span>
+        )}
+        {title}
+      </h3>
+      {description && <p className="sr-only">{description}</p>}
       {action && <div className="mt-2">{action}</div>}
     </div>
   )

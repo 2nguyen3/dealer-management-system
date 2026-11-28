@@ -4,21 +4,18 @@ import {
   FileText,
   LayoutDashboard,
   LayoutGrid,
-  Sparkles,
   Star,
 } from 'lucide-react'
-import { useContext, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
-import { PageToolsContext } from '../../components/blocks/pageIconContext'
-import { IllustratedFigure } from '../../components/blocks/IllustratedFigure'
-import { CountUp, Stagger, StaggerItem } from '../../components/motion/Motion'
+import { PageHeader } from '../../components/blocks/PageHeader'
+import { Stagger, StaggerItem } from '../../components/motion/Motion'
 import { Badge } from '../../components/shadcn/badge'
 import { Button } from '../../components/shadcn/button'
 import {
   Item,
   ItemActions,
   ItemContent,
-  ItemDescription,
   ItemMedia,
   ItemTitle,
 } from '../../components/shadcn/item'
@@ -36,7 +33,7 @@ import {
 } from '../../app/navigation'
 import { navigationIcons } from '../../app/navigationIcons'
 import { useAuth } from '../authentication/useAuth'
-import { DESCRIPTIONS, WORK_AREAS } from '../portal/catalogue'
+import { WORK_AREAS } from '../portal/catalogue'
 import { FavoritesDeck } from '../portal/FavoritesDeck'
 import {
   isPortalTab,
@@ -52,7 +49,6 @@ import { cn } from '@/lib/utils'
 /** Cổng quản lý (Portal): favourites deck and the business-function catalogue. */
 export function HomePage() {
   const { user, hasPermission } = useAuth()
-  const tools = useContext(PageToolsContext)
   const favorites = useFavorites()
   const userId = user?.id ?? ''
   const [tab, setTab] = useState<PortalTab>(
@@ -89,93 +85,52 @@ export function HomePage() {
   }).format(new Date())
 
   return (
-    <div className="space-y-8">
-      <section className="bg-water relative overflow-hidden rounded-2xl border bg-card p-5 shadow-xs sm:p-7">
-        <div className="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,460px)] lg:items-center">
-          <Stagger className="flex flex-col gap-5" step={0.08}>
-            <StaggerItem className="space-y-2">
-              <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-primary uppercase">
-                <Sparkles className="size-3.5" aria-hidden="true" />
-                {date}
-              </p>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-                  {t('Cổng quản lý')}
-                </h1>
-                {tools}
-              </div>
-              <p className="text-muted-foreground">
-                {t('Xin chào,')}{' '}
-                <span className="font-medium text-foreground">
-                  {user?.fullName || t('Người dùng')}
-                </span>
-              </p>
-            </StaggerItem>
-            {groups.length > 0 && (
-              <StaggerItem>
-                <dl className="flex flex-wrap gap-6">
-                  <div>
-                    <dt className="text-xs text-muted-foreground">
-                      {t('Chức năng')}
-                    </dt>
-                    <dd className="text-2xl font-semibold tabular-nums">
-                      <CountUp value={moduleCount} />
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">
-                      {t('Khu vực')}
-                    </dt>
-                    <dd className="text-2xl font-semibold tabular-nums">
-                      <CountUp value={groups.length} />
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-muted-foreground">
-                      {t('Yêu thích')}
-                    </dt>
-                    <dd className="text-2xl font-semibold tabular-nums">
-                      <CountUp value={favorites.favorites.length} />
-                    </dd>
-                  </div>
-                </dl>
-              </StaggerItem>
+    <div className="space-y-6">
+      <PageHeader
+        title={t('Cổng quản lý')}
+        eyebrow="Agentra"
+        actions={
+          <>
+            {canDashboard && (
+              <Button asChild>
+                <Link to="/dashboard">
+                  <LayoutDashboard aria-hidden="true" />
+                  {t('Xem tổng quan')}
+                </Link>
+              </Button>
             )}
-            {(canDashboard || canReports) && (
-              <StaggerItem>
-                <nav
-                  className="flex flex-wrap gap-2"
-                  aria-label={t('Truy cập nhanh')}
-                >
-                  {canDashboard && (
-                    <Button asChild>
-                      <Link to="/dashboard">
-                        <LayoutDashboard aria-hidden="true" />
-                        {t('Xem tổng quan')}
-                      </Link>
-                    </Button>
-                  )}
-                  {canReports && (
-                    <Button asChild variant="outline" className="bg-card/70">
-                      <Link to="/reports">
-                        <ChartColumn aria-hidden="true" />
-                        {t('Mở báo cáo')}
-                      </Link>
-                    </Button>
-                  )}
-                </nav>
-              </StaggerItem>
+            {canReports && (
+              <Button asChild variant="outline">
+                <Link to="/reports">
+                  <ChartColumn aria-hidden="true" />
+                  {t('Mở báo cáo')}
+                </Link>
+              </Button>
             )}
-          </Stagger>
-          <IllustratedFigure
-            name="forklift.html"
-            title={t(
-              'Minh họa tương tác: xe nâng nhập và xuất pallet hàng trên kệ kho',
-            )}
-            className="hidden h-80 md:block"
-          />
-        </div>
-      </section>
+          </>
+        }
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+        <span>
+          {user?.fullName} <span aria-hidden="true">·</span> {date}
+        </span>
+        <dl className="flex flex-wrap gap-4">
+          <div className="flex gap-1.5">
+            <dt>{t('Chức năng')}</dt>
+            <dd className="font-semibold text-foreground">{moduleCount}</dd>
+          </div>
+          <div className="flex gap-1.5">
+            <dt>{t('Khu vực')}</dt>
+            <dd className="font-semibold text-foreground">{groups.length}</dd>
+          </div>
+          <div className="flex gap-1.5">
+            <dt>{t('Yêu thích')}</dt>
+            <dd className="font-semibold text-foreground">
+              {favorites.favorites.length}
+            </dd>
+          </div>
+        </dl>
+      </div>
 
       <Tabs
         value={tab}
@@ -207,11 +162,7 @@ export function HomePage() {
               <div className="space-y-3" key={area.key}>
                 <div className="flex items-center gap-2">
                   <span
-                    className="flex size-6 items-center justify-center rounded-md"
-                    style={{
-                      background: `color-mix(in oklab, ${area.color} 16%, transparent)`,
-                      color: area.color,
-                    }}
+                    className="flex size-7 items-center justify-center rounded-lg bg-muted text-muted-foreground"
                     aria-hidden="true"
                   >
                     <area.icon className="size-3.5" />
@@ -236,15 +187,11 @@ export function HomePage() {
                           asChild
                           variant="outline"
                           size="sm"
-                          className="group h-full flex-nowrap bg-card pe-12 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md"
+                          className="group min-h-[88px] h-full flex-nowrap rounded-[18px] border-0 bg-card pe-12 shadow-[var(--card-shadow)] transition-[transform,box-shadow] duration-150 motion-safe:hover:-translate-y-px hover:shadow-[var(--card-shadow-hover)]"
                         >
                           <Link to={item.path}>
                             <ItemMedia
-                              className="size-10 rounded-xl transition-transform duration-200 group-hover:scale-105"
-                              style={{
-                                background: `color-mix(in oklab, ${area.color} 14%, transparent)`,
-                                color: area.color,
-                              }}
+                              className="size-10 rounded-xl bg-muted text-muted-foreground"
                               aria-hidden="true"
                             >
                               <Icon className="size-5" />
@@ -253,15 +200,10 @@ export function HomePage() {
                               <ItemTitle className="w-full truncate">
                                 {item.label}
                               </ItemTitle>
-                              {DESCRIPTIONS[item.path] && (
-                                <ItemDescription className="line-clamp-1 text-xs">
-                                  {DESCRIPTIONS[item.path]}
-                                </ItemDescription>
-                              )}
                             </ItemContent>
                             <ItemActions>
                               <ArrowUpRight
-                                className="size-4 text-muted-foreground transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-primary"
+                                className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                                 aria-hidden="true"
                               />
                             </ItemActions>

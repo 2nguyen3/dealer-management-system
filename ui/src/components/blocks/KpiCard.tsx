@@ -84,7 +84,7 @@ export function KpiCard({
         <p className="text-[13px] font-medium text-muted-foreground">{label}</p>
         {icon && (
           <span
-            className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary/15 to-chart-2/15 text-primary ring-1 ring-primary/10 [&_svg]:size-4"
+            className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-muted text-muted-foreground [&_svg]:size-4"
             aria-hidden="true"
           >
             {icon}
@@ -92,7 +92,7 @@ export function KpiCard({
         )}
       </div>
       <p
-        className="mt-1 truncate text-2xl leading-tight font-semibold tracking-tight text-foreground tabular-nums"
+        className="mt-2 truncate text-[27px] leading-tight font-bold tracking-[-0.02em] text-foreground tabular-nums"
         title={exactValue}
       >
         {value}
@@ -124,8 +124,7 @@ export function KpiCard({
                 stroke={trendColor}
                 strokeWidth={2}
                 fill={`url(#${gradientId})`}
-                isAnimationActive
-                animationDuration={800}
+                isAnimationActive={false}
                 dot={false}
               />
             </AreaChart>
@@ -136,9 +135,9 @@ export function KpiCard({
   )
 
   const classes = cn(
-    'relative gap-0 overflow-hidden p-4 shadow-xs transition-all duration-300 hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md',
+    'relative gap-0 overflow-hidden p-[18px] transition-[transform,box-shadow] duration-150 motion-safe:hover:-translate-y-px',
     onClick && 'cursor-pointer',
-    active && 'ring-2 ring-primary',
+    active && 'bg-accent',
     className,
   )
 

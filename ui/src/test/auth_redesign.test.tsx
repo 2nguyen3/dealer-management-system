@@ -40,18 +40,20 @@ describe('Authentication redesign', () => {
     expect(screen.getByRole('button', { name: 'Ẩn mật khẩu' })).toBeTruthy()
   })
 
-  it('login shows an introduction panel without feature lists and a titled form card', () => {
+  it('centers one titled login card without an intro panel or filler copy', () => {
     renderLogin()
-    const intro = screen.getByRole('complementary', {
-      name: 'Giới thiệu Agentra',
-    })
-    expect(intro.querySelectorAll('li')).toHaveLength(0)
-    // The always-dark brand panel forces dark figure tokens; the figure stays
-    // still until hovered (motion=hover) instead of looping on a CPU core.
-    expect(intro.querySelector('iframe')?.getAttribute('src')).toMatch(
-      /^\/figures\/supplychain\.html\?theme=dark&shadow=%23[0-9a-f]{6}&motion=hover$/,
-    )
-    expect(screen.getByRole('heading', { name: 'Đăng nhập' })).toBeTruthy()
+    const main = screen.getByRole('main')
+    const card = screen.getByRole('region', { name: 'Đăng nhập' })
+    expect(main.classList.contains('items-center')).toBe(true)
+    expect(main.classList.contains('justify-center')).toBe(true)
+    expect(main.contains(card)).toBe(true)
+    expect(
+      card.contains(screen.getByRole('heading', { name: 'Đăng nhập' })),
+    ).toBe(true)
+    expect(card.querySelector('form')).toBeTruthy()
+    expect(card.querySelector('p, li')).toBeNull()
+    expect(screen.queryByRole('complementary')).toBeNull()
+    expect(document.querySelector('iframe')).toBeNull()
     expect(screen.getByRole('link', { name: 'Quên mật khẩu?' })).toBeTruthy()
   })
 

@@ -179,7 +179,7 @@ describe('BrandLogo and the authentication frame', () => {
     }
   })
 
-  it('uses theme tokens only, offers the theme menu and an icon title', () => {
+  it('uses a theme-aware form card over the campus photo with an icon title', () => {
     render(
       <MemoryRouter>
         <AuthLayout
@@ -191,10 +191,13 @@ describe('BrandLogo and the authentication frame', () => {
         </AuthLayout>
       </MemoryRouter>,
     )
-    const intro = screen.getByTestId('auth-intro')
-    expect(intro.className).not.toMatch(/#[0-9a-f]{3,6}/i)
-    // The brand panel is painted with the palette's sidebar tokens.
-    expect(intro.className).toContain('bg-sidebar')
+    const card = screen.getByTestId('auth-form-card')
+    expect(card.className).not.toMatch(/#[0-9a-f]{3,6}/i)
+    expect(card.classList.contains('bg-card')).toBe(true)
+    expect(
+      document.querySelector('img[src="/assets/uit-campus.jpg"]'),
+    ).toBeTruthy()
+    expect(screen.queryByTestId('auth-intro')).toBeNull()
     expect(
       screen.getByRole('button', { name: 'Đổi giao diện và màu chủ đạo' }),
     ).toBeDefined()
@@ -202,8 +205,10 @@ describe('BrandLogo and the authentication frame', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: 'Đăng nhập' }),
     ).toBeDefined()
-    // Dark panel: the white wordmark; mobile header: both theme variants.
-    expect(screen.getAllByAltText('Agentra')).toHaveLength(3)
+    expect(screen.getAllByAltText('Agentra')).toHaveLength(1)
+    expect(screen.getByAltText('Agentra').getAttribute('src')).toBe(
+      BRAND_LOGO.dark,
+    )
   })
 
   it('omits the title icon tile when no icon is given', () => {
@@ -321,9 +326,8 @@ describe('PageHeader icon', () => {
     expect(screen.queryByTestId('page-header-icon')).toBeNull()
     rerender(<PageHeader title="A" description="Mô tả ngắn" />)
     expect(screen.queryByTestId('page-header-icon')).toBeNull()
-    expect(screen.getByText('Mô tả ngắn').getAttribute('title')).toBe(
-      'Mô tả ngắn',
-    )
+    expect(screen.queryByText('Mô tả ngắn')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'A' })).toBeTruthy()
   })
 })
 

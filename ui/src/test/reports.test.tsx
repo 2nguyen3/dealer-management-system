@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nativeSelectBridge } from './selectTestUtils'
 import { ReportsPage } from '../features/reports/ReportsPage'
 import {
   reports,
@@ -277,9 +278,10 @@ describe('authoritative reports', { timeout: 20000 }, () => {
         .getAttribute('aria-sort'),
     ).toBe('descending')
     // The filter bar follows, so the applied query is not marked dirty.
-    expect((screen.getByLabelText('Sắp xếp') as HTMLSelectElement).value).toBe(
-      '-salesAmount',
-    )
+    expect(
+      nativeSelectBridge(screen.getByRole('combobox', { name: 'Sắp xếp' }))
+        .value,
+    ).toBe('-salesAmount')
     expect(exportTrigger().disabled).toBe(false)
     fireEvent.click(
       within(screen.getByRole('columnheader', { name: 'Doanh số' })).getByRole(
@@ -386,7 +388,9 @@ describe('authoritative reports', { timeout: 20000 }, () => {
 
   it('offers readable sort and page-size choices with unchanged values', async () => {
     render(<ReportsPage />)
-    const sort = screen.getByLabelText('Sắp xếp') as HTMLSelectElement
+    const sort = nativeSelectBridge(
+      screen.getByRole('combobox', { name: 'Sắp xếp' }),
+    )
     const labels = Array.from(sort.options).map((o) => o.textContent)
     expect(labels).toEqual([
       'Đại lý: cũ trước',
@@ -400,9 +404,9 @@ describe('authoritative reports', { timeout: 20000 }, () => {
       reports.sales.sorts,
     )
     expect(labels.join(' ')).not.toMatch(/ID|Tăng:|Giảm:/)
-    const limit = screen.getByLabelText(
-      'Số dòng mỗi trang',
-    ) as HTMLSelectElement
+    const limit = nativeSelectBridge(
+      screen.getByRole('combobox', { name: 'Số dòng mỗi trang' }),
+    )
     expect(limit.value).toBe('25')
     fireEvent.change(sort, { target: { value: '-numberOfIssues' } })
     fireEvent.change(limit, { target: { value: '100' } })
@@ -472,16 +476,19 @@ describe('authoritative reports', { timeout: 20000 }, () => {
   it('filters collections by a receipt type choice and by agency', async () => {
     render(<ReportsPage />)
     openTab('collections')
-    const type = screen.getByLabelText('Hình thức thu') as HTMLSelectElement
+    const type = nativeSelectBridge(
+      screen.getByRole('combobox', { name: 'Hình thức thu' }),
+    )
     expect(Array.from(type.options).map((o) => o.value)).toEqual([
       '',
       'CASH',
       'BANK_TRANSFER',
       'ONLINE',
     ])
-    expect((screen.getByLabelText('Sắp xếp') as HTMLSelectElement).value).toBe(
-      'businessDate',
-    )
+    expect(
+      nativeSelectBridge(screen.getByRole('combobox', { name: 'Sắp xếp' }))
+        .value,
+    ).toBe('businessDate')
     fireEvent.change(type, { target: { value: 'ONLINE' } })
     await choose('Đại lý', '4')
     apply()
@@ -492,9 +499,14 @@ describe('authoritative reports', { timeout: 20000 }, () => {
     expect(path).toContain('agencyId=4')
     expect(path).toContain('sort=businessDate')
     // Back to "all" omits the parameter entirely.
-    fireEvent.change(screen.getByLabelText('Hình thức thu'), {
-      target: { value: '' },
-    })
+    fireEvent.change(
+      nativeSelectBridge(
+        screen.getByRole('combobox', { name: 'Hình thức thu' }),
+      ),
+      {
+        target: { value: '' },
+      },
+    )
     apply()
     await waitFor(() => expect(reportCalls()).toHaveLength(2))
     expect(reportCalls()[1]![0]).not.toContain('receiptType')

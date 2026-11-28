@@ -46,8 +46,6 @@ import {
   TableSkeleton,
   ToggleFilter,
 } from '../master_data/listParts'
-import { countWhere, partsBy } from '../master_data/summaryData'
-import { DonutTile, StatTile, SummaryGrid } from '../master_data/summaryParts'
 
 function registry(value: unknown): Row {
   const data = record(value)
@@ -233,57 +231,6 @@ export function PermissionsPage() {
           {list.error && <Alert type="error">{list.error}</Alert>}
         </div>
       )}
-      {pair && (
-        <section
-          className="flex animate-in flex-col gap-4 rounded-xl border border-primary/30 bg-primary/5 p-4 shadow-xs duration-300 fade-in-0 slide-in-from-top-1 sm:flex-row sm:items-center sm:p-5"
-          aria-live="polite"
-        >
-          <span
-            className={cn(
-              'flex size-10 shrink-0 items-center justify-center rounded-lg',
-              pair.allowed
-                ? 'bg-success/12 text-success'
-                : 'bg-muted text-muted-foreground',
-            )}
-            aria-hidden="true"
-          >
-            {pair.allowed ? (
-              <ShieldCheck className="size-5" />
-            ) : (
-              <ShieldOff className="size-5" />
-            )}
-          </span>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <h2 className="text-sm font-semibold break-words">
-              {pair.groupLabel}: {pair.label}
-            </h2>
-            <p>
-              {pair.absent ? (
-                <Badge variant="neutral">{t('Chưa được cấp')}</Badge>
-              ) : pair.allowed ? (
-                <Badge variant="success">{t('Được phép')}</Badge>
-              ) : (
-                <Badge variant="danger">{t('Không được phép')}</Badge>
-              )}
-            </p>
-          </div>
-          <Button
-            variant={pair.allowed ? 'danger' : 'primary'}
-            disabled={busy || (!pair.absent && !pair.etag)}
-            isLoading={busy}
-            onClick={toggle}
-            icon={
-              pair.allowed ? (
-                <ShieldOff className="size-4" />
-              ) : (
-                <ShieldCheck className="size-4" />
-              )
-            }
-          >
-            {pair.allowed ? t('Thu hồi') : t('Cho phép')}
-          </Button>
-        </section>
-      )}
       <Tabs value={tab} onValueChange={setTab} className="gap-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
           <div className="lg:w-72">
@@ -313,6 +260,52 @@ export function PermissionsPage() {
             </TabsTrigger>
           </TabsList>
         </div>
+        {pair && (
+          <section
+            className="flex flex-col gap-4 rounded-[18px] border bg-card p-4 sm:flex-row sm:items-center sm:p-5"
+            aria-live="polite"
+          >
+            <span
+              className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+              aria-hidden="true"
+            >
+              {pair.allowed ? (
+                <ShieldCheck className="size-5" />
+              ) : (
+                <ShieldOff className="size-5" />
+              )}
+            </span>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <h2 className="text-sm font-semibold break-words">
+                {pair.groupLabel}: {pair.label}
+              </h2>
+              <p>
+                {pair.absent ? (
+                  <Badge variant="neutral">{t('Chưa được cấp')}</Badge>
+                ) : pair.allowed ? (
+                  <Badge variant="success">{t('Được phép')}</Badge>
+                ) : (
+                  <Badge variant="danger">{t('Không được phép')}</Badge>
+                )}
+              </p>
+            </div>
+            <Button
+              variant={pair.allowed ? 'danger' : 'primary'}
+              disabled={busy || (!pair.absent && !pair.etag)}
+              isLoading={busy}
+              onClick={toggle}
+              icon={
+                pair.allowed ? (
+                  <ShieldOff className="size-4" />
+                ) : (
+                  <ShieldCheck className="size-4" />
+                )
+              }
+            >
+              {pair.allowed ? t('Thu hồi') : t('Cho phép')}
+            </Button>
+          </section>
+        )}
         <TabsContent value="functions">
           <ListCard
             toolbar={
@@ -328,7 +321,7 @@ export function PermissionsPage() {
                   options={FUNCTION_SORTS}
                   sort={functionSort.sort}
                   onChange={functionSort.setSort}
-                  className="h-9 lg:self-end"
+                  className="lg:self-end"
                 />
                 <ResultCount count={list.items.length} loading={list.loading} />
               </>
@@ -413,7 +406,7 @@ export function PermissionsPage() {
   )
 }
 
-/** Stored grants of one group: allowed/denied mix, filter and contract sort. */
+/** Stored grants of one group with status filter and contract sort. */
 function GroupGrants({
   groupId,
   selected,
@@ -430,44 +423,9 @@ function GroupGrants({
     { isAllowed, ...sort.params },
     grant,
   )
-  const allowed = countWhere(list.items, (item) => item.isAllowed === true)
   return (
     <div className="space-y-4">
       {list.error && <Alert type="error">{list.error}</Alert>}
-      {list.items.length > 0 && (
-        <SummaryGrid
-          label={t('Tổng quan quyền của nhóm')}
-          partial={list.hasMore || list.hasPrevious}
-        >
-          <StatTile
-            label={t('Được phép')}
-            value={allowed}
-            icon={<ShieldCheck />}
-          />
-          <StatTile
-            label={t('Không được phép')}
-            value={list.items.length - allowed}
-            icon={<ShieldOff />}
-          />
-          <DonutTile
-            title={t('Tỷ lệ cấp quyền')}
-            centerLabel={t('quyền')}
-            head={[t('Trạng thái'), t('Số chức năng')]}
-            data={partsBy(
-              list.items,
-              (item) => (item.isAllowed ? 0 : 1),
-              (item) =>
-                item.isAllowed ? t('Được phép') : t('Không được phép'),
-            ).map((part) => ({
-              ...part,
-              color:
-                part.label === t('Được phép')
-                  ? 'var(--success)'
-                  : 'var(--destructive)',
-            }))}
-          />
-        </SummaryGrid>
-      )}
       <ListCard
         toolbar={
           <>
@@ -484,7 +442,7 @@ function GroupGrants({
               options={GRANT_SORTS}
               sort={sort.sort}
               onChange={sort.setSort}
-              className="h-9 lg:self-end"
+              className="lg:self-end"
             />
             <FilterReset
               count={isAllowed ? 1 : 0}

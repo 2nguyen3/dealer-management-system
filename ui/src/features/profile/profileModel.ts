@@ -1,7 +1,7 @@
 import type { FunctionCode } from '@/lib/types'
 import { t } from '@/lib/i18n/core'
 
-/** Permission areas shown on the profile, in fixed chart-slot order. */
+/** Permission areas shown in the profile's access listing. */
 export const PERMISSION_AREAS: readonly {
   key: string
   label: string

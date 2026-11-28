@@ -20,18 +20,18 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const TONES: Record<NonNullable<BadgeProps['variant']>, string> = {
-  success: 'border-success/25 bg-success/10 text-success',
-  warning: 'border-warning/25 bg-warning/10 text-warning',
-  danger: 'border-destructive/25 bg-destructive/10 text-destructive',
-  info: 'border-info/25 bg-info/10 text-info',
-  neutral: 'border-border bg-muted text-muted-foreground',
+  success: 'border-transparent bg-[var(--success-bg)] text-success',
+  warning: 'border-transparent bg-[var(--warning-bg)] text-warning',
+  danger: 'border-transparent bg-[var(--danger-bg)] text-destructive',
+  info: 'border-transparent bg-info/12 text-info',
+  neutral: 'border-transparent bg-muted text-muted-foreground',
 }
 
 const DOTS: Record<NonNullable<BadgeProps['variant']>, string> = {
   success: 'bg-success',
   warning: 'bg-warning',
   danger: 'bg-destructive',
-  info: 'bg-info animate-pulse',
+  info: 'bg-info',
   neutral: 'bg-muted-foreground/60',
 }
 

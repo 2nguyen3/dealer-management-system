@@ -149,8 +149,7 @@ export function RankedBarChart({
           radius={999}
           maxBarSize={14}
           background={{ fill: 'var(--muted)', radius: 999 }}
-          isAnimationActive
-          animationDuration={700}
+          isAnimationActive={false}
           className={onSelect ? 'cursor-pointer' : undefined}
           onClick={
             onSelect

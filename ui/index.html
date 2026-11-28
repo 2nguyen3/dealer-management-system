@@ -32,6 +32,75 @@
             window.matchMedia('(prefers-color-scheme: dark)').matches)
         )
           document.documentElement.classList.add('dark')
+        // Restore custom accent before first paint; keep legacy palette as fallback.
+        var a = (localStorage.getItem('agentra-accent') || '')
+          .trim()
+          .replace(/^#/, '')
+        if (/^[\da-f]{3}$/i.test(a))
+          a = a
+            .split('')
+            .map(function (digit) {
+              return digit + digit
+            })
+            .join('')
+        if (/^[\da-f]{6}$/i.test(a)) {
+          a = '#' + a.toLowerCase()
+          var root = document.documentElement
+          var rgb = a
+            .slice(1)
+            .match(/../g)
+            .map(function (channel) {
+              return parseInt(channel, 16) / 255
+            })
+          function luminance(channels) {
+            return channels
+              .map(function (value) {
+                return value <= 0.04045
+                  ? value / 12.92
+                  : Math.pow((value + 0.055) / 1.055, 2.4)
+              })
+              .reduce(function (sum, value, index) {
+                return sum + value * [0.2126, 0.7152, 0.0722][index]
+              }, 0)
+          }
+          var lum = luminance(rgb)
+          var darkContrast =
+            (lum + 0.05) / (luminance([15 / 255, 17 / 255, 20 / 255]) + 0.05)
+          var whiteContrast = 1.05 / (lum + 0.05)
+          root.style.setProperty('--brand', a)
+          root.style.setProperty(
+            '--on-brand',
+            Math.max(darkContrast, whiteContrast) < 4.5
+              ? '#000000'
+              : darkContrast >= whiteContrast
+                ? '#0f1114'
+                : '#ffffff',
+          )
+          root.style.setProperty('--boot-accent', a)
+          var max = Math.max.apply(null, rgb)
+          var delta = max - Math.min.apply(null, rgb)
+          var hue = !delta
+            ? 0
+            : max === rgb[0]
+              ? ((rgb[1] - rgb[2]) / delta) % 6
+              : max === rgb[1]
+                ? (rgb[2] - rgb[0]) / delta + 2
+                : (rgb[0] - rgb[1]) / delta + 4
+          hue = (hue * 60 + 360) % 360
+          var red = (hue < 20 || hue >= 340) && max && delta / max >= 0.35
+          var surfaceLum = root.classList.contains('dark')
+            ? luminance([22 / 255, 24 / 255, 27 / 255])
+            : 1
+          var chartContrast =
+            (Math.max(lum, surfaceLum) + 0.05) /
+            (Math.min(lum, surfaceLum) + 0.05)
+          root.style.setProperty(
+            '--chart-1',
+            red || lum > 0.85 || chartContrast < 3
+              ? 'var(--ink-2)'
+              : 'var(--brand)',
+          )
+        }
       } catch (e) {}
     </script>
     <style>

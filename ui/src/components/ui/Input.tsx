@@ -39,7 +39,10 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       )}
     >
       {label && (
-        <Label htmlFor={inputId} className="text-[13px] text-foreground/85">
+        <Label
+          htmlFor={inputId}
+          className="text-[12.5px] font-semibold text-muted-foreground"
+        >
           {label}{' '}
           {required && (
             <span className="text-destructive" aria-hidden="true">
@@ -52,7 +55,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         <ShadcnInput
           ref={ref}
           id={inputId}
-          className={cn('bg-card', endAdornment && 'pe-10', className)}
+          className={cn(endAdornment && 'pe-10', className)}
           aria-invalid={error ? true : undefined}
           aria-describedby={errorId || helperId || undefined}
           required={required}

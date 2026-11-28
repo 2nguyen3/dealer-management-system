@@ -56,7 +56,7 @@ export function Modal({
             {titleIcon && (
               <span
                 aria-hidden="true"
-                className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary [&_svg]:size-4"
+                className="flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-muted text-muted-foreground [&_svg]:size-4"
               >
                 {titleIcon}
               </span>

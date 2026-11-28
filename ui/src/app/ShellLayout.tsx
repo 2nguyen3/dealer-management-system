@@ -1,5 +1,6 @@
 import {
   ChevronsUpDown,
+  ChevronRight,
   KeyRound,
   LogOut,
   Search,
@@ -9,18 +10,13 @@ import { lazy, Suspense, useDeferredValue, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import {
   PageIconContext,
+  PageHeaderHostContext,
+  PageNavigationContext,
   PageToolsContext,
 } from '@/components/blocks/pageIconContext'
 import { registerGuideNavigator } from '@/components/guide/notifyNextStep'
 import { PageTransition } from '@/components/motion/Motion'
 import { Avatar, AvatarFallback } from '@/components/shadcn/avatar'
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/shadcn/breadcrumb'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,7 +25,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/shadcn/dropdown-menu'
-import { Separator } from '@/components/shadcn/separator'
 import {
   Sidebar,
   SidebarContent,
@@ -60,7 +55,6 @@ import {
   allowsNavigation,
   navigationGroups,
   routePermissions,
-  sectionOf,
 } from './navigation'
 import { navigationIcons } from './navigationIcons'
 import { SectionTabs } from './SectionTabs'
@@ -100,20 +94,18 @@ function WorkspaceSidebar({
   return (
     <Sidebar
       collapsible="icon"
+      variant="floating"
       id="workspace-navigation"
       side={localeDirection(getLocale()) === 'rtl' ? 'right' : 'left'}
     >
-      <SidebarHeader className="gap-3 px-2 pt-4">
+      <SidebarHeader className="gap-4 px-3 pt-5 pb-4 group-data-[collapsible=icon]:px-2">
         <NavLink
           to="/"
           aria-label={t('Agentra - Cổng quản lý')}
           data-testid="sidebar-brand"
-          className="flex min-w-0 items-center gap-2 rounded-md py-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="flex min-w-0 items-center gap-3 rounded-xl py-1 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
-          {/* Fixed 32px square at the same inset as the menu buttons: it never
-              shrinks, stretches or moves while the rail animates and sits
-              centred in the 48px collapsed rail, like the nav icons. */}
-          <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-md bg-white/95">
+          <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white ring-1 ring-black/5 group-data-[collapsible=icon]:size-8">
             <img
               src="/assets/brand/agentra-icon.png"
               alt=""
@@ -123,11 +115,11 @@ function WorkspaceSidebar({
             />
           </span>
           <span className="grid min-w-0 leading-tight whitespace-nowrap group-data-[collapsible=icon]:hidden">
-            <span className="truncate text-base font-semibold text-white">
+            <span className="truncate text-lg font-bold tracking-[-0.02em] text-foreground">
               Agentra
             </span>
-            <span className="truncate text-[11px] tracking-wide text-sidebar-foreground/70">
-              {t('Hệ thống phân phối')}
+            <span className="text-[10px] font-semibold tracking-[0.16em] text-muted-foreground">
+              DMS
             </span>
           </span>
         </NavLink>
@@ -139,19 +131,25 @@ function WorkspaceSidebar({
             placeholder={t('Tìm chức năng…')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="h-9 border-sidebar-border bg-sidebar-accent ps-8 text-sidebar-accent-foreground placeholder:text-sidebar-foreground/50"
+            className="h-[42px] border-transparent bg-muted ps-8 text-foreground placeholder:text-[var(--subtle)]"
           />
         </label>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="px-1 group-data-[collapsible=icon]:px-0">
         <nav aria-label={t('Điều hướng nghiệp vụ')}>
           {groups.map((group) => (
-            <SidebarGroup key={group.key}>
-              <SidebarGroupLabel className="text-[11px] tracking-wider text-sidebar-foreground/55 uppercase">
-                {group.title}
+            <SidebarGroup key={group.key} className="gap-1.5 pb-3">
+              <SidebarGroupLabel className="flex justify-between gap-2 text-[10px] font-bold tracking-[0.1em] text-muted-foreground uppercase">
+                <span>{group.title}</span>
+                <span
+                  className="inline-flex size-5 items-center justify-center rounded-full bg-muted text-[10px] font-semibold tracking-normal tabular-nums"
+                  aria-hidden="true"
+                >
+                  {group.entries.length}
+                </span>
               </SidebarGroupLabel>
               <SidebarGroupContent>
-                <SidebarMenu>
+                <SidebarMenu className="gap-1">
                   {group.entries.map((item) => {
                     const Icon = item.icon
                     return (
@@ -162,7 +160,7 @@ function WorkspaceSidebar({
                             isRouteActive(pathname, path),
                           )}
                           tooltip={item.label}
-                          className="relative transition-colors duration-150 data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[active=true]:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--sidebar-primary)_22%,transparent)] data-[active=true]:before:absolute data-[active=true]:before:inset-y-1.5 data-[active=true]:before:start-0 data-[active=true]:before:w-[3px] data-[active=true]:before:rounded-full data-[active=true]:before:bg-sidebar-primary data-[active=true]:[&>svg]:text-sidebar-primary"
+                          className="h-11 gap-3 rounded-xl px-2.5 text-[13px] font-medium transition-colors duration-150 hover:bg-muted data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-1!"
                         >
                           <NavLink
                             to={item.path}
@@ -170,7 +168,13 @@ function WorkspaceSidebar({
                             onClick={() => isMobile && setOpenMobile(false)}
                           >
                             {Icon && <Icon />}
-                            <span>{item.label}</span>
+                            <span className="min-w-0 flex-1 truncate">
+                              {item.label}
+                            </span>
+                            <ChevronRight
+                              className="ms-auto !size-3 !bg-transparent !p-0 opacity-40 group-data-[collapsible=icon]:hidden"
+                              aria-hidden="true"
+                            />
                           </NavLink>
                         </SidebarMenuButton>
                         {item.unavailable && (
@@ -196,7 +200,7 @@ function WorkspaceSidebar({
         </nav>
       </SidebarContent>
       {user && (
-        <SidebarFooter>
+        <SidebarFooter className="m-2 rounded-[14px] border-t border-border bg-muted/65 p-1 group-data-[collapsible=icon]:m-0 group-data-[collapsible=icon]:rounded-none group-data-[collapsible=icon]:bg-transparent">
           <SidebarMenu>
             <SidebarMenuItem>
               <DropdownMenu>
@@ -206,15 +210,18 @@ function WorkspaceSidebar({
                     aria-label={t('Tài khoản {fullName}', {
                       fullName: user.fullName,
                     })}
-                    className="data-[state=open]:bg-sidebar-accent"
+                    className="h-14 gap-3 rounded-xl px-2.5 data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-1!"
                   >
                     <Avatar className="size-8 rounded-lg">
-                      <AvatarFallback className="rounded-lg bg-gradient-to-br from-sidebar-primary to-primary text-xs font-bold text-white">
+                      <AvatarFallback className="rounded-lg bg-muted text-xs font-bold text-foreground">
                         {initials(user.fullName)}
                       </AvatarFallback>
                     </Avatar>
                     <span className="grid flex-1 text-start text-sm leading-tight">
-                      <span className="truncate font-medium text-white">
+                      <span
+                        className="truncate text-[13px] font-semibold text-foreground"
+                        title={user.fullName}
+                      >
                         {user.fullName}
                       </span>
                       <span className="truncate text-xs text-sidebar-foreground/70">
@@ -277,6 +284,7 @@ export function ShellLayout() {
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false)
   const [logoutError, setLogoutError] = useState(false)
   const [isLoggingOut, setIsLoggingOut] = useState(false)
+  const [headerHost, setHeaderHost] = useState<HTMLDivElement | null>(null)
 
   const current = navigationGroups
     .flatMap((group) => group.items.map((item) => ({ group, item })))
@@ -291,7 +299,6 @@ export function ShellLayout() {
           )
           .sort(([a], [b]) => b.length - a.length)[0]?.[1] ??
         null)
-  const currentSection = sectionOf(location.pathname)
   const pageLabel =
     current?.item.label ??
     (location.pathname === '/profile'
@@ -344,40 +351,23 @@ export function ShellLayout() {
           onLogout={() => void handleLogout()}
           isLoggingOut={isLoggingOut}
         />
-        <SidebarInset className="min-w-0 bg-background">
+        <SidebarInset className="workspace min-w-0 bg-background">
           {/* Solid (not blurred) bar: a backdrop blur would be recomputed on
               every scroll frame over long tables and charts. */}
-          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 md:px-6">
+          <header className="workspace-topbar sticky top-0 z-20 shrink-0 border-b border-border bg-card px-4 py-4 md:px-7">
             <SidebarTrigger
-              className="-ms-1"
+              className="-ms-1 [grid-area:menu]"
               aria-label={t('Mở hoặc thu gọn menu')}
             />
-            <Separator orientation="vertical" className="me-1 !h-4" />
-            <Breadcrumb>
-              <BreadcrumbList>
-                {current && (
-                  <>
-                    <BreadcrumbItem className="hidden md:block">
-                      {currentSection?.label ?? current.group.title}
-                    </BreadcrumbItem>
-                    <BreadcrumbSeparator className="hidden md:block" />
-                  </>
-                )}
-                <BreadcrumbItem>
-                  <BreadcrumbPage className="font-medium">
-                    {pageLabel}
-                  </BreadcrumbPage>
-                </BreadcrumbItem>
-              </BreadcrumbList>
-            </Breadcrumb>
-            <div className="ms-auto flex items-center gap-1">
+            <div ref={setHeaderHost} className="contents" />
+            <div className="flex items-center gap-1 [grid-area:theme]">
               <ModeToggle />
             </div>
           </header>
           <main
             id="main-content"
             tabIndex={-1}
-            className="shell-content mx-auto w-full max-w-[1600px] min-w-0 flex-1 p-4 outline-none md:p-6"
+            className="shell-content mx-auto w-full max-w-[1440px] min-w-0 flex-1 outline-none"
           >
             {logoutError && (
               <p
@@ -400,10 +390,15 @@ export function ShellLayout() {
                   </>
                 }
               >
-                <SectionTabs pathname={location.pathname} />
-                <PageTransition key={location.pathname}>
-                  <Outlet />
-                </PageTransition>
+                <PageNavigationContext.Provider
+                  value={<SectionTabs pathname={location.pathname} />}
+                >
+                  <PageHeaderHostContext.Provider value={headerHost}>
+                    <PageTransition key={location.pathname}>
+                      <Outlet />
+                    </PageTransition>
+                  </PageHeaderHostContext.Provider>
+                </PageNavigationContext.Provider>
               </PageToolsContext.Provider>
             </PageIconContext.Provider>
           </main>

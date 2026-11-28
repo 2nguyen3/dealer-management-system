@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nativeSelectBridge } from './selectTestUtils'
 import {
   AuthContext,
   type AuthContextValue,
@@ -125,7 +126,9 @@ describe('OnlinePaymentsPage Component', () => {
     })
     fireEvent.focus(agency)
     fireEvent.click(
-      await within(dialog).findByText('DL-102 — Đại lý Toàn Thắng'),
+      await screen.findByRole('option', {
+        name: /^DL-102 — Đại lý Toàn Thắng/,
+      }),
     )
   }
 
@@ -249,9 +252,9 @@ describe('OnlinePaymentsPage Component', () => {
         .getByRole('button', { name: 'Chi tiết REF-2026-001' })
         .textContent?.trim(),
     ).toBe('Chi tiết')
-    const status = screen.getByLabelText('Trạng thái', {
-      selector: 'select',
-    }) as HTMLSelectElement
+    const status = nativeSelectBridge(
+      screen.getByRole('combobox', { name: 'Trạng thái' }),
+    )
     expect(Array.from(status.options).map((o) => [o.value, o.text])).toEqual([
       ['', 'Tất cả'],
       ['PENDING', 'Chờ xử lý'],

@@ -58,7 +58,7 @@ export function Slicers({
   return (
     <section
       aria-label={t('Bộ lọc bảng điều khiển')}
-      className="z-10 rounded-xl border bg-card p-3 shadow-xs lg:sticky lg:top-14"
+      className="z-10 rounded-[18px] border-0 bg-card p-4 shadow-[var(--card-shadow)] lg:sticky lg:top-[68px]"
     >
       <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] [&_.form-field]:mb-0">
         <Select
@@ -145,7 +145,7 @@ export function Slicers({
               <li key={key} className="max-w-full">
                 <Badge
                   variant="outline"
-                  className="max-w-full animate-in gap-1 rounded-full border-primary/25 bg-primary/8 py-0.5 pe-0.5 ps-2.5 font-normal text-foreground duration-300 zoom-in-95 fade-in-0"
+                  className="max-w-full gap-1 rounded-full border-transparent bg-accent py-0.5 pe-0.5 ps-2.5 font-medium text-foreground"
                 >
                   <span className="truncate">
                     <span className="text-muted-foreground">

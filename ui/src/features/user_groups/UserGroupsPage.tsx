@@ -1,34 +1,6 @@
-import { Users, UsersRound } from 'lucide-react'
 import { MasterPage, type MasterConfig } from '../master_data/MasterPage'
 import { master } from '../master_data/masterContracts'
-import { num, partsBy, sumBy } from '../master_data/summaryData'
-import { DonutTile, StatTile } from '../master_data/summaryParts'
-import type { Row } from '../payment_receipts/contracts'
 import { t } from '@/lib/i18n/core'
-
-function groupSummary(items: Row[]) {
-  return (
-    <>
-      <StatTile label={t('Nhóm')} value={items.length} icon={<UsersRound />} />
-      <StatTile
-        label={t('Người dùng')}
-        value={sumBy(items, (item) => num(item.userCount))}
-        icon={<Users />}
-      />
-      <DonutTile
-        title={t('Người dùng theo nhóm')}
-        centerLabel={t('tài khoản')}
-        head={[t('Nhóm'), t('Số người dùng')]}
-        data={partsBy(
-          items,
-          (item) => num(item.id),
-          (item) => String(item.name),
-          (item) => num(item.userCount),
-        )}
-      />
-    </>
-  )
-}
 
 const config: MasterConfig = {
   path: '/user-groups',
@@ -42,7 +14,6 @@ const config: MasterConfig = {
     { field: 'name', label: t('Tên nhóm') },
     { field: 'id', label: t('Thứ tự tạo') },
   ],
-  summary: groupSummary,
   fields: [
     { key: 'code', label: t('Mã nhóm') },
     { key: 'name', label: t('Tên nhóm') },

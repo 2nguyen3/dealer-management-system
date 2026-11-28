@@ -25,8 +25,14 @@ const MESSAGES = extractMessages(SOURCES)
 
 describe('message extraction', () => {
   it('finds the interface messages, including guide and error texts', () => {
-    expect(MESSAGES.size).toBeGreaterThan(1500)
-    expect(MESSAGES.has('Hướng dẫn')).toBe(true)
+    for (const message of [
+      'Hướng dẫn',
+      'Đăng nhập',
+      'Phân quyền chức năng',
+      'Tải lại quy định',
+      'Không có nhật ký phù hợp.',
+    ])
+      expect(MESSAGES.has(message), message).toBe(true)
     for (const entry of Object.values(ERROR_TEXTS))
       expect(MESSAGES.has(entry.message), entry.message).toBe(true)
   })
