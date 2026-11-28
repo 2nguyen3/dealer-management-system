@@ -42,9 +42,11 @@ from `ui/` unless stated otherwise.
 
 2026-11-28 presentation redesign: `src/tokens.css` owns the shared neutral
 light/dark tokens, six accent-only palette overrides, fixed semantic signals and
-ordered chart colours. Page grammar is `PageHeader` -> controls -> content;
-`PageNavigationContext` inserts route-backed section tabs below the header.
-The sidebar becomes a drawer below 1200px. Dashboard's overview/agencies/products/
+ordered chart colours. `PageHeader` uses `PageHeaderHostContext` to portal titles,
+guide/favourite buttons and actions into the single persistent shell header;
+there is no second page banner. `PageNavigationContext` inserts section tabs into
+the content area. The sidebar is 304px and becomes a drawer below 1200px.
+Dashboard's overview/agencies/products/
 documents tabs mount only the active authorized panel; source-list metrics keep
 their cursor/filter scope. Existing `/dashboard` endpoint admission is unchanged.
 Operational/admin/profile screens no longer duplicate analytics dashboards.
@@ -53,6 +55,9 @@ identity, textual permissions and all settings. Charts render without draw-in
 animations and reduced-motion preferences disable entry effects. The read-only
 `node src/test/redesign_browser.cjs` sweep captures themes, tabs, responsive layouts
 and dialogs without writing business data; see `README.md` for its environment.
+`goods_picker_browser.cjs` protects container-responsive line fields and unclipped
+mouse/keyboard product selection in receipt/issue forms; `workspace_chrome_browser.cjs`
+checks the header, sidebar, colour editor and focused search fields.
 
 ## Project purpose and current state
 
@@ -206,9 +211,12 @@ blocks live in `src/components/blocks/` (PageHeader, KpiCard with delta+sparklin
 ChartCard with chart⇄table toggle, DateField showing dd/MM/yyyy while keeping ISO
 business dates). The shell is the shadcn Sidebar (`src/app/ShellLayout.tsx`).
 
-Theme: six accent palettes (Thủy default, Mộc, Kim, Hỏa, Thổ, Tím) selected through
-`<html data-palette>` (`src/components/theme/palette.ts`, key `agentra-palette`, pre-paint
-script in `index.html`), on one light/dark token set in `src/tokens.css`; light/dark comes from
+Theme: a free HSV/HEX editor (`AccentColorPicker`) in the header popover and profile
+uses `useAccentColor()` and persists `agentra-accent`. The legacy six accent palettes
+remain a fallback for saved `agentra-palette` preferences. `index.html` restores
+the accent before React mounts. Foreground contrast is calculated; red/very-light
+or low-contrast accents use neutral chart ink, never a semantic signal. Both modes
+share `src/tokens.css`; light/dark comes from
 `ThemeProvider` (next-themes, class strategy, key `agentra-theme`). The header
 `ModeToggle` and the `/profile` appearance tab switch both. Type is Be Vietnam Pro;
 the brand stays the original `/assets/brand/agentra-*.png` logo (`BrandLogo` swaps the
