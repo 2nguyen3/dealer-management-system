@@ -1,5 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from './Button'
+import { Select } from './Select'
 import { t } from '@/lib/i18n/core'
 
 export interface PaginationProps {
@@ -37,22 +38,18 @@ export function Pagination({
         )}
         {limit !== undefined && onLimitChange && (
           <div className="flex items-center gap-2">
-            <label htmlFor="pagination-limit-select" className="sr-only">
-              {t('Số dòng mỗi trang')}
-            </label>
             <span aria-hidden="true">{t('Mỗi trang:')}</span>
-            <select
-              id="pagination-limit-select"
-              className="h-8 rounded-md border bg-card px-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+            <Select
+              aria-label={t('Số dòng mỗi trang')}
+              className="h-8 min-h-8 w-20 tabular-nums"
               value={limit}
               onChange={(e) => onLimitChange(Number(e.target.value))}
               disabled={isLoading}
-            >
-              <option value={10}>10</option>
-              <option value={20}>20</option>
-              <option value={25}>25</option>
-              <option value={50}>50</option>
-            </select>
+              options={[10, 20, 25, 50].map((value) => ({
+                value,
+                label: String(value),
+              }))}
+            />
           </div>
         )}
       </div>
