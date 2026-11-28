@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nativeSelectBridge } from './selectTestUtils'
 import {
   AuthContext,
   type AuthContextValue,
@@ -183,8 +184,9 @@ describe('ProductsPage Component', () => {
     expect(screen.queryByText(/currentStock|lowStockThreshold/)).toBeNull()
     expect(screen.queryByText('ACTIVE')).toBeNull()
     expect(screen.queryByLabelText(/ID đơn vị/)).toBeNull()
-    const unit = screen.getByLabelText('Đơn vị tính', { selector: 'select' })
-    expect(unit.tagName).toBe('SELECT')
+    const unit = screen.getByRole('combobox', { name: 'Đơn vị tính' })
+    expect(unit.tagName).toBe('BUTTON')
+    expect(nativeSelectBridge(unit).tagName).toBe('SELECT')
   })
 
   it('filters product list by search keyword', async () => {
