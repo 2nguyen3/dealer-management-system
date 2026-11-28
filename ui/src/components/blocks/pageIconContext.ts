@@ -14,3 +14,6 @@ export const PageIconContext = createContext<LucideIcon | null>(null)
  * own actions, so every page gets them without per-page wiring.
  */
 export const PageToolsContext = createContext<ReactNode>(null)
+
+/** Route-backed section tabs stay directly below each page header. */
+export const PageNavigationContext = createContext<ReactNode>(null)
