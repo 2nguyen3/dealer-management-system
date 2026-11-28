@@ -34,10 +34,13 @@ export function ListCard({
 }) {
   return (
     <section
-      className={cn('min-w-0 rounded-xl border bg-card shadow-xs', className)}
+      className={cn(
+        'min-w-0 rounded-[18px] border-0 bg-card shadow-[var(--card-shadow)]',
+        className,
+      )}
     >
       {toolbar && (
-        <div className="flex flex-col gap-2.5 border-b px-3 py-2.5 sm:px-4 lg:flex-row lg:flex-wrap lg:items-end">
+        <div className="flex min-w-0 flex-col gap-3 border-b p-4 lg:flex-row lg:flex-wrap lg:items-end">
           {toolbar}
         </div>
       )}
@@ -65,10 +68,13 @@ export function SearchField({
 }) {
   return (
     <div className={cn('form-field grid min-w-0 gap-1.5 lg:w-72', className)}>
-      <Label htmlFor={id} className="text-[13px] text-foreground/85">
+      <Label
+        htmlFor={id}
+        className="text-[12.5px] font-semibold text-muted-foreground"
+      >
         {label}
       </Label>
-      <InputGroup className="bg-card">
+      <InputGroup className="h-[42px] rounded-[11px] border-[1.5px] border-transparent bg-muted shadow-none has-[[data-slot=input-group-control]:focus-visible]:border-[var(--accent-edge)] has-[[data-slot=input-group-control]:focus-visible]:bg-card has-[[data-slot=input-group-control]:focus-visible]:ring-4 has-[[data-slot=input-group-control]:focus-visible]:ring-ring/22">
         <InputGroupAddon>
           <Search aria-hidden="true" />
         </InputGroupAddon>
@@ -100,7 +106,7 @@ export function ToggleFilter({
 }) {
   return (
     <div className="grid min-w-0 gap-1.5">
-      <span className="text-[13px] font-medium text-foreground/85">
+      <span className="text-[12.5px] font-semibold text-muted-foreground">
         {label}
       </span>
       <ToggleGroup
@@ -110,9 +116,9 @@ export function ToggleFilter({
         aria-label={label}
         value={value || '__all'}
         onValueChange={(next) => onChange(next === '__all' ? '' : next)}
-        className="h-9 bg-card"
+        className="h-auto min-h-[42px] bg-muted"
       >
-        <ToggleGroupItem value="__all" className="h-9 gap-1.5 text-xs">
+        <ToggleGroupItem value="__all" className="h-8 gap-1.5 text-xs">
           <FilterIcon value="" />
           {allLabel}
         </ToggleGroupItem>
@@ -120,7 +126,7 @@ export function ToggleFilter({
           <ToggleGroupItem
             key={option.value}
             value={option.value}
-            className="h-9 gap-1.5 text-xs"
+            className="h-8 gap-1.5 text-xs"
           >
             <FilterIcon value={option.value} />
             {option.label}
