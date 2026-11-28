@@ -1,4 +1,4 @@
-import { Calculator, MapPin, Percent, RefreshCw, Save } from 'lucide-react'
+import { Calculator, MapPin, RefreshCw, Save } from 'lucide-react'
 import { notifyNextStep } from '../../components/guide/notifyNextStep'
 import { WorkflowSteps } from '../../components/guide/WorkflowSteps'
 import { t } from '../../lib/i18n/core'
@@ -10,15 +10,13 @@ import {
   type FormEvent,
   type ReactNode,
 } from 'react'
-import { KpiCard } from '../../components/blocks/KpiCard'
 import { PageHeader } from '../../components/blocks/PageHeader'
-import { CountUp, Stagger, StaggerItem } from '../../components/motion/Motion'
 import { Alert } from '../../components/ui/Alert'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Input'
 import { apiFetch } from '../../lib/api'
-import { formatQuantity, formatVND } from '../../lib/formatters'
+import { formatQuantity } from '../../lib/formatters'
 import { invalidateCache } from '../../lib/cache'
 import { useAuth } from '../authentication/useAuth'
 import { InfoHint } from '../master_data/listParts'
@@ -35,7 +33,7 @@ export function BusinessRulesPage() {
   const [capacity, setCapacity] = useState('')
   const [rate, setRate] = useState('')
   const [etag, setEtag] = useState<string | null>(null)
-  /** Last server values: the tiles show what applies, not unsaved edits. */
+  /** Last server values distinguish pending edits from the saved workflow. */
   const [saved, setSaved] = useState({ capacity: '', rate: '' })
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -122,10 +120,6 @@ export function BusinessRulesPage() {
   }
   const canManage = hasPermission('rules.manage')
   const loading = !etag && !error
-  const rateValue = /^\d+(\.\d+)?$/.test(saved.rate) ? Number(saved.rate) : null
-  const capacityValue = /^\d+$/.test(saved.capacity)
-    ? Number(saved.capacity)
-    : null
   return (
     <div className="space-y-6">
       <PageHeader
@@ -144,52 +138,6 @@ export function BusinessRulesPage() {
           {notice && <Alert type="success">{notice}</Alert>}
         </div>
       )}
-      {etag && (
-        <Stagger
-          className="grid max-w-3xl grid-cols-2 gap-3 sm:grid-cols-3"
-          aria-label={t('Quy định đang áp dụng')}
-          role="list"
-        >
-          <StaggerItem role="listitem">
-            <KpiCard
-              className="h-full"
-              label={t('Đại lý tối đa / phường/xã')}
-              icon={<MapPin />}
-              value={
-                capacityValue === null ? '—' : <CountUp value={capacityValue} />
-              }
-            />
-          </StaggerItem>
-          <StaggerItem role="listitem">
-            <KpiCard
-              className="h-full"
-              label={t('Hệ số giá bán')}
-              icon={<Calculator />}
-              value={
-                rateValue === null ? '—' : `×${formatQuantity(saved.rate)}`
-              }
-              delta={
-                rateValue === null
-                  ? undefined
-                  : { ratio: rateValue - 1, label: t('so với giá nhập') }
-              }
-            />
-          </StaggerItem>
-          <StaggerItem role="listitem" className="col-span-2 sm:col-span-1">
-            <KpiCard
-              className="h-full"
-              label={t('Ví dụ giá nhập 100.000 ₫')}
-              icon={<Percent />}
-              value={
-                rateValue === null
-                  ? '—'
-                  : formatVND(String(Math.round(100000 * rateValue)))
-              }
-              hint={t('Giá bán tương ứng')}
-            />
-          </StaggerItem>
-        </Stagger>
-      )}
       {canManage && (
         <WorkflowSteps
           label={t('Quy trình thay đổi quy định')}
@@ -199,7 +147,7 @@ export function BusinessRulesPage() {
       )}
       <form
         onSubmit={submit}
-        className="max-w-3xl overflow-hidden rounded-xl border bg-card shadow-xs"
+        className="max-w-3xl overflow-hidden rounded-[18px] border bg-card"
         aria-busy={loading || undefined}
       >
         <div className="flex items-center justify-between gap-3 border-b px-5 py-3">
@@ -211,7 +159,7 @@ export function BusinessRulesPage() {
         <div className="divide-y">
           <RuleRow
             icon={<MapPin className="size-5" />}
-            title={t('Tiếp nhận đại lý')}
+            title={t('Đại lý tối đa / phường/xã')}
             hint={t(
               'Giới hạn số đại lý đang hoạt động trong cùng một phường/xã.',
             )}
@@ -299,7 +247,7 @@ function RuleRow({
     <div className="grid gap-4 px-5 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:items-start">
       <div className="flex items-center gap-3">
         <span
-          className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-gradient-to-br from-primary/15 to-chart-2/15 text-primary ring-1 ring-primary/10"
+          className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
           aria-hidden="true"
         >
           {icon}
