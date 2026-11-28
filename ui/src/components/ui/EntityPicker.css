@@ -10,16 +10,19 @@
 
 .entity-picker__input {
   width: 100%;
-  height: 36px;
+  height: 42px;
   padding: 6px 32px 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-surface);
+  border: 1.5px solid transparent;
+  border-radius: 11px;
+  background: var(--surface-2);
   color: var(--color-text-main);
   font: inherit;
-  font-size: 14px;
+  font-size: 13px;
   text-overflow: ellipsis;
-  box-shadow: var(--shadow-xs, 0 1px 2px 0 rgb(0 0 0 / 0.05));
+  transition:
+    border-color 150ms ease-out,
+    background 150ms ease-out,
+    box-shadow 150ms ease-out;
 }
 
 .entity-picker__input:hover:not(:disabled) {
@@ -27,8 +30,10 @@
 }
 
 .entity-picker__input:focus-visible {
-  outline: 2px solid var(--color-border-focus);
-  outline-offset: 1px;
+  outline: none;
+  border-color: var(--accent-edge);
+  background: var(--surface);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--brand) 22%, transparent);
 }
 
 .entity-picker__input:disabled {
@@ -71,11 +76,11 @@
   padding: 4px;
   overflow-y: auto;
   list-style: none;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border: 0;
+  border-radius: 14px;
   background: var(--popover, var(--color-bg-surface));
   color: var(--popover-foreground, var(--color-text-main));
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14);
+  box-shadow: var(--popover-shadow);
 }
 
 .entity-picker__option {
