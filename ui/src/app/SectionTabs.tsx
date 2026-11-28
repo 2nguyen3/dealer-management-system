@@ -27,9 +27,9 @@ export function SectionTabs({ pathname }: { pathname: string }) {
     <nav
       aria-label={section.label}
       data-testid="section-tabs"
-      className="-mt-1 mb-5 overflow-x-auto border-b"
+      className="mb-5 w-fit max-w-full rounded-[22px] bg-muted p-1"
     >
-      <ul className="flex min-w-max items-end gap-1">
+      <ul className="flex flex-wrap items-center gap-1">
         {paths.map((path) => {
           const Icon = navigationIcons[path]
           return (
@@ -39,10 +39,10 @@ export function SectionTabs({ pathname }: { pathname: string }) {
                 end
                 className={({ isActive }) =>
                   cn(
-                    '-mb-px inline-flex h-10 items-center gap-2 rounded-t-md border-b-2 px-3 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                    'inline-flex min-h-9 items-center gap-2 rounded-full px-4 py-2 text-[13px] whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-4 focus-visible:ring-ring/22',
                     isActive
-                      ? 'border-primary font-medium text-foreground'
-                      : 'border-transparent text-muted-foreground hover:border-border hover:text-foreground',
+                      ? 'bg-primary font-semibold text-primary-foreground shadow-sm'
+                      : 'text-muted-foreground hover:bg-card hover:text-foreground',
                   )
                 }
               >
