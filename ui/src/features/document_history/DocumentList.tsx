@@ -1,6 +1,7 @@
 import { FileSearch, Filter, Search } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { allowsNavigation, routePermissions } from '../../app/navigation'
 import { DateField } from '../../components/blocks/DateField'
 import { SortableHeader, SortMenu } from '../../components/data/SortControls'
 import { nextSort, type SortValue } from '../../components/data/sorting'
@@ -74,14 +75,14 @@ export function DocumentList({
   version = 0,
   actions,
   onRowClick,
-  insights = true,
+  insights = false,
 }: {
   kind?: DocumentKind
   version?: number
   actions: (row: DocumentSummary) => ReactNode
   /** Primary row action; the row stays keyboard-reachable via `actions`. */
   onRowClick?: (row: DocumentSummary) => void
-  /** Show the page-level visual summary above the table. */
+  /** Opt in on the Dashboard; operational lists stay focused on their rows. */
   insights?: boolean
 }) {
   const { hasPermission } = useAuth()
@@ -195,16 +196,17 @@ export function DocumentList({
               ]}
             />
           )}
-          {showAgency && (
-            <EntityPicker
-              id="document-filter-agency"
-              resource="agencies"
-              label={t('Đại lý')}
-              placeholder={t('Tất cả')}
-              value={draft.agencyId}
-              onChange={(agencyId) => setDraft({ ...draft, agencyId })}
-            />
-          )}
+          {showAgency &&
+            allowsNavigation(hasPermission, routePermissions['/agencies']) && (
+              <EntityPicker
+                id="document-filter-agency"
+                resource="agencies"
+                label={t('Đại lý')}
+                placeholder={t('Tất cả')}
+                value={draft.agencyId}
+                onChange={(agencyId) => setDraft({ ...draft, agencyId })}
+              />
+            )}
           {showReceiptType && (
             <Select
               label={t('Hình thức thu')}
@@ -221,16 +223,17 @@ export function DocumentList({
               ]}
             />
           )}
-          {showProduct && (
-            <EntityPicker
-              id="document-filter-product"
-              resource="products"
-              label={t('Mặt hàng')}
-              placeholder={t('Tất cả')}
-              value={draft.productId}
-              onChange={(productId) => setDraft({ ...draft, productId })}
-            />
-          )}
+          {showProduct &&
+            allowsNavigation(hasPermission, routePermissions['/products']) && (
+              <EntityPicker
+                id="document-filter-product"
+                resource="products"
+                label={t('Mặt hàng')}
+                placeholder={t('Tất cả')}
+                value={draft.productId}
+                onChange={(productId) => setDraft({ ...draft, productId })}
+              />
+            )}
           <DateField
             label={t('Từ ngày')}
             value={draft.fromDate}
