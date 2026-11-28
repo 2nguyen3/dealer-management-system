@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nativeSelectBridge } from './selectTestUtils'
 import { AuditLogsPage } from '../features/audit_logs/AuditLogsPage'
 import { changedKeys, entityLabel } from '../features/audit_logs/auditLabels'
 import * as api from '../lib/api'
@@ -103,7 +104,7 @@ describe('AuditLogsPage', () => {
       within(dialog).getByRole('button', { name: 'Đóng hộp thoại' }),
     )
     fireEvent.change(
-      screen.getByLabelText('Hành động', { selector: 'select' }),
+      nativeSelectBridge(screen.getByRole('combobox', { name: 'Hành động' })),
       {
         target: { value: 'DELETE' },
       },
