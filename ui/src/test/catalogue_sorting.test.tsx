@@ -128,7 +128,7 @@ describe('AgenciesPage sort and debt usage', { timeout: 20000 }, () => {
     ).toBeNull()
   })
 
-  it('shows debt-limit usage per agency and for the page', async () => {
+  it('keeps debt-limit usage per agency but moves the page charts to Dashboard', async () => {
     vi.spyOn(api, 'apiFetch').mockResolvedValue(page(agencies))
     render(<AgenciesPage />)
     await screen.findByText('Đại lý Minh Phát')
@@ -137,14 +137,11 @@ describe('AgenciesPage sort and debt usage', { timeout: 20000 }, () => {
       'Đã dùng 90% hạn mức nợ',
       'Đã dùng 10% hạn mức nợ',
     ])
-    const charts = screen.getByRole('region', {
-      name: 'Biểu đồ đại lý trên trang',
-    })
-    expect(within(charts).getByText('Toàn bộ danh sách')).toBeTruthy()
-    const meter = within(charts).getByRole('meter', {
-      name: 'Hạn mức nợ đã dùng',
-    })
-    expect(meter.getAttribute('aria-valuenow')).toBe('50')
+    expect(
+      screen.queryByRole('region', {
+        name: 'Biểu đồ đại lý trên trang',
+      }),
+    ).toBeNull()
   })
 
   it('counts and resets agency filters', async () => {
@@ -228,10 +225,11 @@ describe('PermissionsPage sort', { timeout: 20000 }, () => {
     const table = await screen.findByRole('table', { name: 'Quyền của nhóm' })
     expect(within(table).getByText('Quản lý đại lý')).toBeTruthy()
     expect(last(fetch, '/user-groups/4/permissions')).not.toContain('sort=')
-    const summary = screen.getByRole('region', {
-      name: 'Tổng quan quyền của nhóm',
-    })
-    expect(summary.textContent).toContain('Được phép1')
+    expect(
+      screen.queryByRole('region', {
+        name: 'Tổng quan quyền của nhóm',
+      }),
+    ).toBeNull()
 
     const fn = within(table).getByRole('columnheader', { name: /Chức năng/ })
     fireEvent.click(within(fn).getByRole('button'))
@@ -300,21 +298,23 @@ describe('AuditLogsPage sort', { timeout: 20000 }, () => {
 describe('BusinessRulesPage tiles', { timeout: 20000 }, () => {
   beforeEach(() => vi.restoreAllMocks())
 
-  it('shows the saved rules, not unsaved edits', async () => {
+  it('keeps editable rules without the decorative saved-rule KPI strip', async () => {
     vi.spyOn(api, 'apiFetch').mockResolvedValue({
       data: { maxAgenciesPerWard: 4, sellingPriceRate: '1.020000' },
       etag: '"r1"',
       status: 200,
     })
     render(<BusinessRulesPage />)
-    const tiles = await screen.findByRole('list', {
-      name: 'Quy định đang áp dụng',
-    })
-    expect(tiles.textContent).toContain('×1,02')
-    expect(tiles.textContent).toContain('102.000')
-    fireEvent.change(screen.getByLabelText('Hệ số giá bán'), {
+    const rate = await screen.findByLabelText('Hệ số giá bán')
+    await waitFor(() =>
+      expect((rate as HTMLInputElement).value).toBe('1.020000'),
+    )
+    expect(
+      screen.queryByRole('list', { name: 'Quy định đang áp dụng' }),
+    ).toBeNull()
+    fireEvent.change(rate, {
       target: { value: '2' },
     })
-    expect(tiles.textContent).toContain('×1,02')
+    expect((rate as HTMLInputElement).value).toBe('2')
   })
 })
