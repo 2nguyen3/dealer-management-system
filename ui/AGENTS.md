@@ -40,6 +40,20 @@ This guide applies to work inside `ui/`. It describes the current frontend, its
 place in the full application, and conventions for extending it. Commands run
 from `ui/` unless stated otherwise.
 
+2026-11-28 presentation redesign: `src/tokens.css` owns the shared neutral
+light/dark tokens, six accent-only palette overrides, fixed semantic signals and
+ordered chart colours. Page grammar is `PageHeader` -> controls -> content;
+`PageNavigationContext` inserts route-backed section tabs below the header.
+The sidebar becomes a drawer below 1200px. Dashboard's overview/agencies/products/
+documents tabs mount only the active authorized panel; source-list metrics keep
+their cursor/filter scope. Existing `/dashboard` endpoint admission is unchanged.
+Operational/admin/profile screens no longer duplicate analytics dashboards.
+Login is centered on a locally hosted official UIT campus photo. Profile retains
+identity, textual permissions and all settings. Charts render without draw-in
+animations and reduced-motion preferences disable entry effects. The read-only
+`node src/test/redesign_browser.cjs` sweep captures themes, tabs, responsive layouts
+and dialogs without writing business data; see `README.md` for its environment.
+
 ## Project purpose and current state
 
 **Agentra** is the app name. DMS means **Dealer Management System**, for managing the
@@ -192,9 +206,9 @@ blocks live in `src/components/blocks/` (PageHeader, KpiCard with delta+sparklin
 ChartCard with chart⇄table toggle, DateField showing dd/MM/yyyy while keeping ISO
 business dates). The shell is the shadcn Sidebar (`src/app/ShellLayout.tsx`).
 
-Theme: six colour palettes (Thủy default, Mộc, Kim, Hỏa, Thổ, Tím) selected through
+Theme: six accent palettes (Thủy default, Mộc, Kim, Hỏa, Thổ, Tím) selected through
 `<html data-palette>` (`src/components/theme/palette.ts`, key `agentra-palette`, pre-paint
-script in `index.html`), each with light and dark tokens; light/dark comes from
+script in `index.html`), on one light/dark token set in `src/tokens.css`; light/dark comes from
 `ThemeProvider` (next-themes, class strategy, key `agentra-theme`). The header
 `ModeToggle` and the `/profile` appearance tab switch both. Type is Be Vietnam Pro;
 the brand stays the original `/assets/brand/agentra-*.png` logo (`BrandLogo` swaps the
