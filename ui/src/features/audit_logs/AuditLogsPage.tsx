@@ -3,7 +3,6 @@ import {
   Eye,
   FilePlus2,
   FileX2,
-  History,
   PencilLine,
   RefreshCw,
   UserRound,
@@ -33,13 +32,6 @@ import {
   ResultCount,
   TableSkeleton,
 } from '../master_data/listParts'
-import { countWhere, partsBy, ratioOf } from '../master_data/summaryData'
-import {
-  DonutTile,
-  MeterTile,
-  StatTile,
-  SummaryGrid,
-} from '../master_data/summaryParts'
 import {
   id,
   message,
@@ -136,10 +128,6 @@ export function AuditLogsPage() {
   const activeFilters = Object.values(filters).filter(
     (value) => value.trim() !== '',
   ).length
-  const systemCount = countWhere(
-    list.items,
-    (item) => item.actorType === 'SYSTEM',
-  )
   const [selected, setSelected] = useState('')
   const [detail, setDetail] = useState<Row | null>(null)
   const [error, setError] = useState('')
@@ -173,50 +161,6 @@ export function AuditLogsPage() {
         }
       />
       {list.error && <Alert type="error">{list.error}</Alert>}
-      {list.items.length > 0 && (
-        <SummaryGrid
-          label={t('Tổng quan nhật ký')}
-          partial={list.hasMore || list.hasPrevious}
-        >
-          <StatTile
-            label={t('Thay đổi')}
-            value={list.items.length}
-            icon={<History />}
-          />
-          <StatTile
-            label={t('Do hệ thống')}
-            value={systemCount}
-            icon={<Bot />}
-          />
-          <DonutTile
-            title={t('Theo hành động')}
-            centerLabel={t('thay đổi')}
-            head={[t('Hành động'), t('Số lần')]}
-            data={partsBy(
-              list.items,
-              (item) => AUDIT_ACTIONS.indexOf(item.action as never),
-              (item) => auditActionLabel(item.action),
-            )}
-          />
-          <MeterTile
-            title={t('Người dùng thực hiện')}
-            className="lg:col-span-4"
-            ratio={ratioOf(list.items.length - systemCount, list.items.length)}
-            caption={t('{value}/{count} thay đổi', {
-              value: list.items.length - systemCount,
-              count: list.items.length,
-            })}
-            legend={[
-              {
-                key: 'user',
-                label: t('Người dùng'),
-                value: list.items.length - systemCount,
-              },
-              { key: 'system', label: t('Hệ thống'), value: systemCount },
-            ]}
-          />
-        </SummaryGrid>
-      )}
       <ListCard
         toolbar={
           <>
@@ -257,7 +201,7 @@ export function AuditLogsPage() {
               sort={sort.sort}
               onChange={sort.setSort}
               defaultLabel={t('Mới nhất')}
-              className="h-9 lg:self-end"
+              className="lg:self-end"
             />
             <FilterReset
               count={activeFilters}
