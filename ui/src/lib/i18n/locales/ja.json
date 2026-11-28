@@ -106,7 +106,6 @@
   "Chưa xác nhận": "未確認",
   "Chưa được cấp": "未付与",
   "Chế độ": "モード",
-  "Chỉ chữ của phần mềm đổi theo ngôn ngữ. Dữ liệu nghiệp vụ như tên hàng hóa, tên đại lý, phường/xã, ghi chú và mã chứng từ luôn giữ nguyên tiếng Việt; tiền luôn tính bằng đồng (₫).": "ソフトウェアの文言のみ言語に応じて切り替わります。商品名、代理店名、ワード/コミューン、メモ、証憑コードなどの業務データは常にベトナム語のままです。金額は常にドン（₫）で計算されます。",
   "Chỉ hiển thị 25 phản hồi đầu tiên.": "最初の25件のフィードバックのみ表示しています。",
   "Chỉ số chính": "主要指標",
   "Chỉ số và biểu đồ tổng quan": "概要の指標とグラフ",
@@ -295,7 +294,6 @@
   "Hệ số giá bán phải dương, tối đa 3 chữ số nguyên và 6 chữ số thập phân.": "販売価格率は正の数で、整数部は最大3桁、小数部は最大6桁です。",
   "Hệ số phải dương, tối đa 3 chữ số nguyên và 6 chữ số lẻ.": "率は正の数で、整数部は最大3桁、小数部は最大6桁です。",
   "Hệ thống": "システム",
-  "Hệ thống phân phối": "流通システム",
   "Họ tên": "氏名",
   "Hỏa": "火",
   "Hồ sơ cá nhân": "個人プロフィール",
@@ -1545,5 +1543,9 @@
   "Đã ẩn trợ lý. Bật lại trong Hồ sơ → Giao diện.": "アシスタントを非表示にしました。「個人プロフィール → インターフェース」で再表示できます。",
   "Đóng trợ lý Agentra": "Agentraアシスタントを閉じる",
   "Đại lý nào đang nợ nhiều nhất?": "売掛金が最も多い代理店は？",
-  "Ẩn trợ lý": "アシスタントを隠す"
+  "Ẩn trợ lý": "アシスタントを隠す",
+  "Độ bão hòa": "彩度",
+  "Độ sáng": "明度",
+  "Sắc độ": "色相",
+  "Xem trước": "プレビュー"
 }
