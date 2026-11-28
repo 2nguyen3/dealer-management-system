@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DashboardPage } from '../features/dashboard/DashboardPage'
+import { DashboardOverview as DashboardPage } from '../features/dashboard/DashboardOverview'
 import {
   dashboardAdmission,
   sectionGrants,
