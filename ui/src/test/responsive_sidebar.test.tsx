@@ -56,6 +56,16 @@ describe('responsive navigation breakpoint', () => {
   it('keeps desktop navigation mounted at exactly 1200px', () => {
     resize(1200)
     render(<SidebarHarness />)
+    expect(
+      document
+        .querySelector<HTMLElement>('[data-slot="sidebar-wrapper"]')
+        ?.style.getPropertyValue('--sidebar-width'),
+    ).toBe('19rem')
+    expect(
+      document
+        .querySelector<HTMLElement>('[data-slot="sidebar-wrapper"]')
+        ?.style.getPropertyValue('--sidebar-width-icon'),
+    ).toBe('3.5rem')
     expect(screen.getByRole('link', { name: 'Hồ sơ đại lý' })).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
     fireEvent.click(
