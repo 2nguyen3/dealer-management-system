@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nativeSelectBridge } from './selectTestUtils'
 import {
   AuthContext,
   type AuthContextValue,
@@ -77,9 +78,9 @@ describe('AuditLogsPage presentation', () => {
     expect(cells.getByText('Người dùng #4')).toBeDefined()
     expect(cells.getByText(formatDateTime(auditRow.createdAt))).toBeDefined()
     expect(screen.queryByText('UPDATE')).toBeNull()
-    const action = screen.getByLabelText('Hành động', {
-      selector: 'select',
-    }) as HTMLSelectElement
+    const action = nativeSelectBridge(
+      screen.getByRole('combobox', { name: 'Hành động' }),
+    )
     expect(Array.from(action.options).map((o) => [o.value, o.text])).toEqual([
       ['', 'Tất cả'],
       ['INSERT', 'Tạo mới'],
