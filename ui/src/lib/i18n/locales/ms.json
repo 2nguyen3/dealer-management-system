@@ -106,7 +106,6 @@
   "Chưa xác nhận": "Belum disahkan",
   "Chưa được cấp": "Belum diberikan",
   "Chế độ": "Mod",
-  "Chỉ chữ của phần mềm đổi theo ngôn ngữ. Dữ liệu nghiệp vụ như tên hàng hóa, tên đại lý, phường/xã, ghi chú và mã chứng từ luôn giữ nguyên tiếng Việt; tiền luôn tính bằng đồng (₫).": "Hanya teks perisian yang berubah mengikut bahasa. Data perniagaan seperti nama barangan, nama ejen, wad/komun, nota dan kod dokumen sentiasa kekal dalam bahasa Vietnam; wang sentiasa dikira dalam dong (₫).",
   "Chỉ hiển thị 25 phản hồi đầu tiên.": "Hanya 25 maklum balas pertama dipaparkan.",
   "Chỉ số chính": "Petunjuk utama",
   "Chỉ số và biểu đồ tổng quan": "Metrik dan carta gambaran keseluruhan",
@@ -295,7 +294,6 @@
   "Hệ số giá bán phải dương, tối đa 3 chữ số nguyên và 6 chữ số thập phân.": "Kadar harga jualan mesti positif, maksimum 3 digit integer dan 6 digit perpuluhan.",
   "Hệ số phải dương, tối đa 3 chữ số nguyên và 6 chữ số lẻ.": "Kadar mesti positif, maksimum 3 digit integer dan 6 digit perpuluhan.",
   "Hệ thống": "Sistem",
-  "Hệ thống phân phối": "Sistem pengedaran",
   "Họ tên": "Nama penuh",
   "Hỏa": "Api",
   "Hồ sơ cá nhân": "Profil peribadi",
@@ -1545,5 +1543,9 @@
   "Đã ẩn trợ lý. Bật lại trong Hồ sơ → Giao diện.": "Pembantu disembunyikan. Hidupkan semula di Profil peribadi → Antara muka.",
   "Đóng trợ lý Agentra": "Tutup pembantu Agentra",
   "Đại lý nào đang nợ nhiều nhất?": "Ejen mana yang paling banyak berhutang?",
-  "Ẩn trợ lý": "Sembunyikan pembantu"
+  "Ẩn trợ lý": "Sembunyikan pembantu",
+  "Độ bão hòa": "Ketepuan",
+  "Độ sáng": "Kecerahan",
+  "Sắc độ": "Rona",
+  "Xem trước": "Pratonton"
 }
