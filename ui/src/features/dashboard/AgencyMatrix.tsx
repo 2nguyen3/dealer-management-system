@@ -114,7 +114,7 @@ export function AgencyMatrix({
                 return (
                   <td key={column.key} className="cell-number relative">
                     <span
-                      className="absolute inset-y-2 start-1 rounded-full bg-gradient-to-r rtl:bg-gradient-to-l from-chart-1/25 to-chart-2/20 transition-[width] duration-500"
+                      className="absolute inset-y-2 start-1 rounded-sm bg-chart-1/15"
                       style={{ width: `calc(${ratio * 100}% - 8px)` }}
                       aria-hidden="true"
                     />
