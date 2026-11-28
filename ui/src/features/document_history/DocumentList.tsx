@@ -151,7 +151,7 @@ export function DocumentList({
       <Card className="gap-0 p-3 shadow-xs sm:p-4">
         <form
           aria-label={t('Bộ lọc chứng từ')}
-          className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-[minmax(0,1.6fr)_repeat(auto-fit,minmax(9.5rem,1fr))]"
+          className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4"
           onSubmit={(event) => {
             event.preventDefault()
             apply(draft)
