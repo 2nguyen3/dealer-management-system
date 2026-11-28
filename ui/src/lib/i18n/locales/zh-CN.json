@@ -106,7 +106,6 @@
   "Chưa xác nhận": "未确认",
   "Chưa được cấp": "未授予",
   "Chế độ": "模式",
-  "Chỉ chữ của phần mềm đổi theo ngôn ngữ. Dữ liệu nghiệp vụ như tên hàng hóa, tên đại lý, phường/xã, ghi chú và mã chứng từ luôn giữ nguyên tiếng Việt; tiền luôn tính bằng đồng (₫).": "只有软件文字会随语言变化。商品名称、代理商名称、坊/社、备注和单据代码等业务数据始终保持越南语；金额始终以越南盾 (₫) 计算。",
   "Chỉ hiển thị 25 phản hồi đầu tiên.": "仅显示前 25 条回复。",
   "Chỉ số chính": "核心指标",
   "Chỉ số và biểu đồ tổng quan": "概览指标和图表",
@@ -295,7 +294,6 @@
   "Hệ số giá bán phải dương, tối đa 3 chữ số nguyên và 6 chữ số thập phân.": "售价系数必须为正数，整数部分最多 3 位，小数部分最多 6 位。",
   "Hệ số phải dương, tối đa 3 chữ số nguyên và 6 chữ số lẻ.": "系数必须为正数，整数部分最多 3 位，小数部分最多 6 位。",
   "Hệ thống": "系统",
-  "Hệ thống phân phối": "分销系统",
   "Họ tên": "姓名",
   "Hỏa": "火",
   "Hồ sơ cá nhân": "个人资料",
@@ -1545,5 +1543,9 @@
   "Đã ẩn trợ lý. Bật lại trong Hồ sơ → Giao diện.": "已隐藏助手。可在「个人资料 → 界面」中重新开启。",
   "Đóng trợ lý Agentra": "关闭 Agentra 助手",
   "Đại lý nào đang nợ nhiều nhất?": "哪个代理商欠款最多？",
-  "Ẩn trợ lý": "隐藏助手"
+  "Ẩn trợ lý": "隐藏助手",
+  "Độ bão hòa": "饱和度",
+  "Độ sáng": "亮度",
+  "Sắc độ": "色相",
+  "Xem trước": "预览"
 }
