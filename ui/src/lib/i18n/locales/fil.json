@@ -121,7 +121,6 @@
   "Chưa đọc được công nợ hiện tại của đại lý.": "Hindi mabasa ang kasalukuyang utang ng dealer.",
   "Chế độ": "Mode",
   "Chỉ chứng từ có ngày trong tháng hiện tại.": "Mga dokumentong may petsa sa kasalukuyang buwan lamang.",
-  "Chỉ chữ của phần mềm đổi theo ngôn ngữ. Dữ liệu nghiệp vụ như tên hàng hóa, tên đại lý, phường/xã, ghi chú và mã chứng từ luôn giữ nguyên tiếng Việt; tiền luôn tính bằng đồng (₫).": "Ang teksto lang ng software ang nagbabago ayon sa wika. Ang data ng negosyo gaya ng pangalan ng produkto, pangalan ng dealer, ward/commune, mga tala at code ng dokumento ay laging nananatiling Vietnamese; ang pera ay laging nasa dong (₫).",
   "Chỉ ghi sổ được phiếu đang là nháp.": "Draft na dokumento lamang ang maaaring i-post.",
   "Chỉ hiển thị 25 phản hồi đầu tiên.": "Unang 25 tugon lang ang ipinapakita.",
   "Chỉ hủy hoặc sửa chứng từ có ngày trong tháng hiện tại; tháng cũ đã chốt.": "Ang mga dokumentong may petsa sa kasalukuyang buwan lamang ang maaaring kanselahin o itama; sarado na ang mga nakaraang buwan.",
@@ -385,7 +384,6 @@
   "Hệ số phải dương, tối đa 3 chữ số nguyên và 6 chữ số lẻ.": "Ang rate ay dapat positibo, hanggang 3 digit ang buong bilang at 6 na digit ang decimal.",
   "Hệ thống": "Sistema",
   "Hệ thống chốt đơn giá = giá nhập gần nhất × tỷ lệ giá bán, trừ tồn kho và cộng nợ; số lượng không vượt tồn, nợ sau phiếu không vượt hạn mức.": "Ila-lock ng sistema ang unit price = pinakahuling presyo ng pagbili × rate ng presyo ng benta, babawasan ang stock at dadagdagan ang utang; hindi lalampas sa stock ang dami at hindi lalampas sa limitasyon ang utang pagkatapos ng dokumento.",
-  "Hệ thống phân phối": "Sistema ng distribusyon",
   "Hệ thống đảo ảnh hưởng": "Ibinabalik ng sistema ang epekto",
   "Họ tên": "Buong pangalan",
   "Hỏa": "Fire",
@@ -1545,5 +1543,9 @@
   "Đã ẩn trợ lý. Bật lại trong Hồ sơ → Giao diện.": "Itinago ang assistant. Buksan ulit sa Personal na profile → Interface.",
   "Đóng trợ lý Agentra": "Isara ang Agentra assistant",
   "Đại lý nào đang nợ nhiều nhất?": "Aling dealer ang may pinakamalaking utang?",
-  "Ẩn trợ lý": "Itago ang assistant"
+  "Ẩn trợ lý": "Itago ang assistant",
+  "Độ bão hòa": "Saturasyon",
+  "Độ sáng": "Liwanag",
+  "Sắc độ": "Kulay",
+  "Xem trước": "Paunang tingin"
 }
