@@ -106,7 +106,6 @@
   "Chưa xác nhận": "Sin confirmar",
   "Chưa được cấp": "No concedido",
   "Chế độ": "Modo",
-  "Chỉ chữ của phần mềm đổi theo ngôn ngữ. Dữ liệu nghiệp vụ như tên hàng hóa, tên đại lý, phường/xã, ghi chú và mã chứng từ luôn giữ nguyên tiếng Việt; tiền luôn tính bằng đồng (₫).": "Solo cambia de idioma el texto del software. Los datos de negocio, como nombres de productos, agencias, barrios/comunas, notas y códigos de documentos, se mantienen siempre en vietnamita; el dinero siempre se expresa en dong (₫).",
   "Chỉ hiển thị 25 phản hồi đầu tiên.": "Solo se muestran las primeras 25 respuestas.",
   "Chỉ số chính": "Indicadores clave",
   "Chỉ số và biểu đồ tổng quan": "Indicadores y gráficos del resumen",
@@ -295,7 +294,6 @@
   "Hệ số giá bán phải dương, tối đa 3 chữ số nguyên và 6 chữ số thập phân.": "La tasa de precio de venta debe ser positiva, con un máximo de 3 dígitos enteros y 6 decimales.",
   "Hệ số phải dương, tối đa 3 chữ số nguyên và 6 chữ số lẻ.": "La tasa debe ser positiva, con un máximo de 3 dígitos enteros y 6 decimales.",
   "Hệ thống": "Sistema",
-  "Hệ thống phân phối": "Sistema de distribución",
   "Họ tên": "Nombre completo",
   "Hỏa": "Fuego",
   "Hồ sơ cá nhân": "Perfil personal",
@@ -1545,5 +1543,9 @@
   "Đã ẩn trợ lý. Bật lại trong Hồ sơ → Giao diện.": "Asistente oculto. Vuelve a activarlo en Perfil personal → Interfaz.",
   "Đóng trợ lý Agentra": "Cerrar asistente de Agentra",
   "Đại lý nào đang nợ nhiều nhất?": "¿Qué agencia debe más?",
-  "Ẩn trợ lý": "Ocultar asistente"
+  "Ẩn trợ lý": "Ocultar asistente",
+  "Độ bão hòa": "Saturación",
+  "Độ sáng": "Brillo",
+  "Sắc độ": "Tono",
+  "Xem trước": "Vista previa"
 }
