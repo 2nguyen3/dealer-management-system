@@ -196,6 +196,7 @@ export function EntityPicker({
               value={open ? query : (current?.label ?? '')}
               title={!open && current ? current.label : undefined}
               onFocus={() => setOpen(true)}
+              onClick={() => setOpen(true)}
               onBlur={() => {
                 setOpen(false)
                 setQuery('')
@@ -220,51 +221,55 @@ export function EntityPicker({
           </div>
         </PopoverPrimitive.Anchor>
         {open && (
-          <PopoverPrimitive.Content
-            asChild
-            align="start"
-            sideOffset={4}
-            collisionPadding={16}
-            onOpenAutoFocus={(event) => event.preventDefault()}
-            onCloseAutoFocus={(event) => event.preventDefault()}
-            onInteractOutside={(event) => {
-              // The input keeps focus; its own blur handler closes the list.
-              event.preventDefault()
-            }}
-          >
-            <ul id={listId} role="listbox" className="entity-picker__list">
-              {loading && items.length === 0 && (
-                <li className="entity-picker__hint">{t('Đang tìm…')}</li>
-              )}
-              {!loading && failed && (
-                <li className="entity-picker__hint">
-                  {t('Không tải được danh sách.')}
-                </li>
-              )}
-              {!loading && !failed && items.length === 0 && (
-                <li className="entity-picker__hint">
-                  {t('Không có kết quả phù hợp.')}
-                </li>
-              )}
-              {items.map((item, index) => (
-                <li
-                  key={item.id}
-                  id={`${listId}-${index}`}
-                  role="option"
-                  aria-selected={item.id === value}
-                  className={`entity-picker__option ${index === active ? 'is-active' : ''}`.trim()}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onMouseEnter={() => setActive(index)}
-                  onClick={() => choose(item)}
-                >
-                  <span className="entity-picker__label">{item.label}</span>
-                  {item.detail && (
-                    <span className="entity-picker__detail">{item.detail}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </PopoverPrimitive.Content>
+          <PopoverPrimitive.Portal>
+            <PopoverPrimitive.Content
+              asChild
+              align="start"
+              sideOffset={4}
+              collisionPadding={16}
+              onOpenAutoFocus={(event) => event.preventDefault()}
+              onCloseAutoFocus={(event) => event.preventDefault()}
+              onInteractOutside={(event) => {
+                // The input keeps focus; its own blur handler closes the list.
+                event.preventDefault()
+              }}
+            >
+              <ul id={listId} role="listbox" className="entity-picker__list">
+                {loading && items.length === 0 && (
+                  <li className="entity-picker__hint">{t('Đang tìm…')}</li>
+                )}
+                {!loading && failed && (
+                  <li className="entity-picker__hint">
+                    {t('Không tải được danh sách.')}
+                  </li>
+                )}
+                {!loading && !failed && items.length === 0 && (
+                  <li className="entity-picker__hint">
+                    {t('Không có kết quả phù hợp.')}
+                  </li>
+                )}
+                {items.map((item, index) => (
+                  <li
+                    key={item.id}
+                    id={`${listId}-${index}`}
+                    role="option"
+                    aria-selected={item.id === value}
+                    className={`entity-picker__option ${index === active ? 'is-active' : ''}`.trim()}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onMouseEnter={() => setActive(index)}
+                    onClick={() => choose(item)}
+                  >
+                    <span className="entity-picker__label">{item.label}</span>
+                    {item.detail && (
+                      <span className="entity-picker__detail">
+                        {item.detail}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </PopoverPrimitive.Content>
+          </PopoverPrimitive.Portal>
         )}
       </PopoverPrimitive.Root>
       {name && <input type="hidden" name={name} value={value} />}
