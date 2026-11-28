@@ -1,5 +1,6 @@
 import {
   ChevronsUpDown,
+  ChevronRight,
   KeyRound,
   LogOut,
   Search,
@@ -9,6 +10,7 @@ import { lazy, Suspense, useDeferredValue, useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import {
   PageIconContext,
+  PageNavigationContext,
   PageToolsContext,
 } from '@/components/blocks/pageIconContext'
 import { registerGuideNavigator } from '@/components/guide/notifyNextStep'
@@ -100,6 +102,7 @@ function WorkspaceSidebar({
   return (
     <Sidebar
       collapsible="icon"
+      variant="floating"
       id="workspace-navigation"
       side={localeDirection(getLocale()) === 'rtl' ? 'right' : 'left'}
     >
@@ -123,7 +126,7 @@ function WorkspaceSidebar({
             />
           </span>
           <span className="grid min-w-0 leading-tight whitespace-nowrap group-data-[collapsible=icon]:hidden">
-            <span className="truncate text-base font-semibold text-white">
+            <span className="truncate text-base font-bold tracking-tight text-foreground">
               Agentra
             </span>
             <span className="truncate text-[11px] tracking-wide text-sidebar-foreground/70">
@@ -139,7 +142,7 @@ function WorkspaceSidebar({
             placeholder={t('Tìm chức năng…')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="h-9 border-sidebar-border bg-sidebar-accent ps-8 text-sidebar-accent-foreground placeholder:text-sidebar-foreground/50"
+            className="h-[42px] border-transparent bg-muted ps-8 text-foreground placeholder:text-[var(--subtle)]"
           />
         </label>
       </SidebarHeader>
@@ -162,7 +165,7 @@ function WorkspaceSidebar({
                             isRouteActive(pathname, path),
                           )}
                           tooltip={item.label}
-                          className="relative transition-colors duration-150 data-[active=true]:bg-sidebar-accent data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[active=true]:shadow-[inset_0_0_0_1px_color-mix(in_oklab,var(--sidebar-primary)_22%,transparent)] data-[active=true]:before:absolute data-[active=true]:before:inset-y-1.5 data-[active=true]:before:start-0 data-[active=true]:before:w-[3px] data-[active=true]:before:rounded-full data-[active=true]:before:bg-sidebar-primary data-[active=true]:[&>svg]:text-sidebar-primary"
+                          className="transition-colors duration-150 data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground"
                         >
                           <NavLink
                             to={item.path}
@@ -171,6 +174,10 @@ function WorkspaceSidebar({
                           >
                             {Icon && <Icon />}
                             <span>{item.label}</span>
+                            <ChevronRight
+                              className="ms-auto !size-3 !bg-transparent !p-0 opacity-40 group-data-[collapsible=icon]:hidden"
+                              aria-hidden="true"
+                            />
                           </NavLink>
                         </SidebarMenuButton>
                         {item.unavailable && (
@@ -209,12 +216,12 @@ function WorkspaceSidebar({
                     className="data-[state=open]:bg-sidebar-accent"
                   >
                     <Avatar className="size-8 rounded-lg">
-                      <AvatarFallback className="rounded-lg bg-gradient-to-br from-sidebar-primary to-primary text-xs font-bold text-white">
+                      <AvatarFallback className="rounded-lg bg-muted text-xs font-bold text-foreground">
                         {initials(user.fullName)}
                       </AvatarFallback>
                     </Avatar>
                     <span className="grid flex-1 text-start text-sm leading-tight">
-                      <span className="truncate font-medium text-white">
+                      <span className="truncate font-semibold text-foreground">
                         {user.fullName}
                       </span>
                       <span className="truncate text-xs text-sidebar-foreground/70">
@@ -344,10 +351,10 @@ export function ShellLayout() {
           onLogout={() => void handleLogout()}
           isLoggingOut={isLoggingOut}
         />
-        <SidebarInset className="min-w-0 bg-background">
+        <SidebarInset className="workspace min-w-0 bg-background">
           {/* Solid (not blurred) bar: a backdrop blur would be recomputed on
               every scroll frame over long tables and charts. */}
-          <header className="sticky top-0 z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 md:px-6">
+          <header className="sticky top-0 z-20 flex h-[68px] shrink-0 items-center gap-3 bg-background px-4 md:px-7">
             <SidebarTrigger
               className="-ms-1"
               aria-label={t('Mở hoặc thu gọn menu')}
@@ -377,7 +384,7 @@ export function ShellLayout() {
           <main
             id="main-content"
             tabIndex={-1}
-            className="shell-content mx-auto w-full max-w-[1600px] min-w-0 flex-1 p-4 outline-none md:p-6"
+            className="shell-content mx-auto w-full max-w-[1440px] min-w-0 flex-1 outline-none"
           >
             {logoutError && (
               <p
@@ -400,10 +407,13 @@ export function ShellLayout() {
                   </>
                 }
               >
-                <SectionTabs pathname={location.pathname} />
-                <PageTransition key={location.pathname}>
-                  <Outlet />
-                </PageTransition>
+                <PageNavigationContext.Provider
+                  value={<SectionTabs pathname={location.pathname} />}
+                >
+                  <PageTransition key={location.pathname}>
+                    <Outlet />
+                  </PageTransition>
+                </PageNavigationContext.Provider>
               </PageToolsContext.Provider>
             </PageIconContext.Provider>
           </main>
