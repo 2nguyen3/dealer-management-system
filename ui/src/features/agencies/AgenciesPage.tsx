@@ -22,12 +22,9 @@ import {
   type FormEvent,
 } from 'react'
 import { DateField } from '../../components/blocks/DateField'
-import { KpiCard } from '../../components/blocks/KpiCard'
 import { PageHeader } from '../../components/blocks/PageHeader'
-import { RoundedBarChart } from '../../components/charts/MebiusCharts'
 import { SortableHeader, SortMenu } from '../../components/data/SortControls'
 import { useSort } from '../../components/data/sorting'
-import { CountUp, Stagger, StaggerItem } from '../../components/motion/Motion'
 import { Button as ShadcnButton } from '../../components/shadcn/button'
 import { Progress } from '../../components/shadcn/progress'
 import {
@@ -50,7 +47,7 @@ import { apiFetch } from '../../lib/api'
 import { cachedApiFetch, invalidateCache } from '../../lib/cache'
 import { formatDate, formatVND } from '../../lib/formatters'
 import type { Agency, AgencyType, Ward } from '../../lib/types'
-import { formatCompactVND, formatPercent, formatPlain } from '../../lib/chart'
+import { formatPercent } from '../../lib/chart'
 import { cn } from '../../lib/utils'
 import { useAuth } from '../authentication/useAuth'
 import { WardPicker } from '../wards/WardPicker'
@@ -67,14 +64,8 @@ import {
   ToggleFilter,
   type DetailEntry,
 } from '../master_data/listParts'
-import { num, partsBy, ratioOf, sumBy } from '../master_data/summaryData'
-import {
-  ChartTile,
-  DonutTile,
-  MeterTile,
-  MiniTable,
-  SummaryGrid,
-} from '../master_data/summaryParts'
+import { num, ratioOf, sumBy } from '../master_data/summaryData'
+import { AgencyAnalytics } from '../dashboard/AgencyAnalytics'
 
 /** Contract sort fields of GET /agencies (prefix "-" = descending). */
 const AGENCY_SORTS = [
@@ -84,7 +75,7 @@ const AGENCY_SORTS = [
   { field: 'id', label: t('Thứ tự tạo') },
 ] as const
 
-export function AgenciesPage() {
+export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
   const { hasPermission } = useAuth()
   const canManage = hasPermission('agency.manage')
 
@@ -225,7 +216,7 @@ export function AgenciesPage() {
     }
   }, [])
 
-  // Ward capacity feeds the overview tiles; refreshed after each mutation notice.
+  // Bounded ward catalogue feeds compact capacity counts, not list-page totals.
   useEffect(() => {
     const controller = new AbortController()
     listAllWards(controller.signal)
@@ -585,11 +576,6 @@ export function AgenciesPage() {
   }))
   const kpis = agencyKpis(wards, agencyTypes)
   const limitOf = (agency: Agency) => debtLimit(agency, agencyTypes)
-  // Memoised so menus/dialogs opening on this page do not redraw the charts.
-  const pageSummary = useMemo(
-    () => agencyPageSummary(filteredAgencies, agencyTypes),
-    [filteredAgencies, agencyTypes],
-  )
   const pagePartial = !!nextCursor || cursorHistory.length > 0
   const contactFields = (
     <>
@@ -638,45 +624,51 @@ export function AgenciesPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('Hồ sơ đại lý')}
-        actions={
-          <>
-            <InfoHint label={t('Giới thiệu hồ sơ đại lý')}>
-              {t(
-                'Tiếp nhận đại lý, phân loại, phường/xã và theo dõi nợ hiện tại so với nợ tối đa của loại đại lý.',
+      {!analytics && (
+        <PageHeader
+          title={t('Hồ sơ đại lý')}
+          actions={
+            <>
+              <InfoHint label={t('Giới thiệu hồ sơ đại lý')}>
+                {t(
+                  'Tiếp nhận đại lý, phân loại, phường/xã và theo dõi nợ hiện tại so với nợ tối đa của loại đại lý.',
+                )}
+              </InfoHint>
+              {canManage && (
+                <Button
+                  variant="primary"
+                  onClick={openCreateModal}
+                  icon={<Plus className="size-4" />}
+                >
+                  {t('Tiếp nhận đại lý mới')}
+                </Button>
               )}
-            </InfoHint>
-            {canManage && (
-              <Button
-                variant="primary"
-                onClick={openCreateModal}
-                icon={<Plus className="size-4" />}
-              >
-                {t('Tiếp nhận đại lý mới')}
-              </Button>
-            )}
-          </>
-        }
-      />
+            </>
+          }
+        />
+      )}
 
       {kpis.length > 0 && (
-        <Stagger
+        <div
           role="list"
           aria-label={t('Tổng quan đại lý')}
-          className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+          className="flex flex-wrap gap-x-6 gap-y-2 rounded-[18px] border bg-card px-4 py-3 text-[13px]"
         >
           {kpis.map((kpi) => (
-            <StaggerItem key={kpi.label} role="listitem">
-              <KpiCard
-                className="h-full"
-                label={kpi.label}
-                value={<CountUp value={kpi.value} />}
-                icon={<kpi.icon />}
+            <div
+              key={kpi.label}
+              role="listitem"
+              className="flex items-center gap-2"
+            >
+              <kpi.icon
+                className="size-4 text-muted-foreground"
+                aria-hidden="true"
               />
-            </StaggerItem>
+              <span>{kpi.label}</span>
+              <strong className="tabular-nums">{kpi.value}</strong>
+            </div>
           ))}
-        </Stagger>
+        </div>
       )}
 
       {(successNotice || error) && (
@@ -684,16 +676,6 @@ export function AgenciesPage() {
           {successNotice && <Alert type="success">{successNotice}</Alert>}
           {error && <Alert type="error">{error}</Alert>}
         </div>
-      )}
-
-      {pageSummary && (
-        <SummaryGrid
-          label={t('Biểu đồ đại lý trên trang')}
-          partial={pagePartial}
-          className="lg:grid-cols-6"
-        >
-          {pageSummary}
-        </SummaryGrid>
       )}
 
       <ListCard
@@ -800,7 +782,26 @@ export function AgenciesPage() {
           )
         }
       >
-        {isLoading && agencies.length === 0 ? (
+        {analytics ? (
+          isLoading ? (
+            <TableSkeleton
+              columns={3}
+              label={t('Đang tải danh sách đại lý...')}
+            />
+          ) : error ? null : (
+            <div className="p-4">
+              <p className="mb-4 text-xs text-muted-foreground">
+                {t('Trang hiện tại')} ·{' '}
+                {t('{count} dòng', { count: filteredAgencies.length })}
+              </p>
+              <AgencyAnalytics
+                agencies={filteredAgencies}
+                agencyTypes={agencyTypes}
+                partial={pagePartial}
+              />
+            </div>
+          )
+        ) : isLoading && agencies.length === 0 ? (
           <TableSkeleton
             columns={9}
             label={t('Đang tải danh sách đại lý...')}
@@ -1284,70 +1285,4 @@ function debtLimit(agency: Agency, agencyTypes: AgencyType[]): number | null {
   const type = agencyTypes.find((item) => item.id === agency.typeId)
   const limit = num(agency.maxDebt || type?.maxDebt)
   return limit > 0 ? limit : null
-}
-
-function agencyPageSummary(agencies: Agency[], agencyTypes: AgencyType[]) {
-  if (!agencies.length) return null
-  const typeLabel = agencyTypeLabel
-  const limitOf = (agency: Agency) => debtLimit(agency, agencyTypes)
-  const active = agencies.filter((agency) => agency.status === 'ACTIVE')
-  const limited = active.filter((agency) => limitOf(agency) !== null)
-  const debt = sumBy(limited, (agency) => Math.max(0, num(agency.debt)))
-  const limit = sumBy(limited, (agency) => limitOf(agency) ?? 0)
-  const byWard = partsBy(
-    agencies,
-    (agency) => agency.wardId,
-    wardLabel,
-    (agency) => num(agency.debt),
-  ).map((part) => ({ name: part.label, debt: part.value }))
-  return (
-    <>
-      <DonutTile
-        title={t('Đại lý theo loại')}
-        centerLabel={t('đại lý')}
-        head={[t('Loại'), t('Số đại lý')]}
-        data={partsBy(agencies, (agency) => agency.typeId, typeLabel)}
-      />
-      <ChartTile
-        title={t('Nợ theo phường/xã')}
-        table={
-          <MiniTable
-            caption={t('Nợ theo phường/xã')}
-            head={[t('Phường/xã'), t('Nợ hiện tại')]}
-            rows={byWard.map((row) => [row.name, formatVND(String(row.debt))])}
-          />
-        }
-      >
-        <RoundedBarChart
-          data={byWard}
-          xKey="name"
-          height={150}
-          valueFormatter={formatCompactVND}
-          series={[{ key: 'debt', label: t('Nợ hiện tại') }]}
-        />
-      </ChartTile>
-      <MeterTile
-        title={t('Hạn mức nợ đã dùng')}
-        ratio={ratioOf(debt, limit)}
-        caption={t('{count} đại lý hoạt động', {
-          count: formatPlain(limited.length),
-        })}
-        color={
-          ratioOf(debt, limit) >= 0.9
-            ? 'var(--destructive)'
-            : ratioOf(debt, limit) >= 0.7
-              ? 'var(--warning)'
-              : 'var(--chart-1)'
-        }
-        legend={[
-          {
-            key: 'debt',
-            label: t('Nợ hiện tại'),
-            value: formatCompactVND(debt),
-          },
-          { key: 'limit', label: t('Hạn mức'), value: formatCompactVND(limit) },
-        ]}
-      />
-    </>
-  )
 }
