@@ -58,7 +58,10 @@ export function DateField({
   return (
     <div className={cn('form-field grid min-w-0 gap-1.5', className)}>
       {label && (
-        <Label htmlFor={fieldId} className="text-[13px] text-foreground/85">
+        <Label
+          htmlFor={fieldId}
+          className="text-[12.5px] font-semibold text-muted-foreground"
+        >
           {label}{' '}
           {required && (
             <span className="text-destructive" aria-hidden="true">
@@ -79,7 +82,7 @@ export function DateField({
               aria-describedby={errorId}
               aria-label={label ? `${label}: ${display}` : display}
               className={cn(
-                'w-full justify-start bg-card px-3 font-normal tabular-nums',
+                'h-[42px] w-full justify-start border-[1.5px] border-transparent bg-muted px-3 font-medium tabular-nums focus-visible:border-[var(--accent-edge)] focus-visible:bg-card data-[state=open]:border-[var(--accent-edge)] data-[state=open]:bg-card data-[state=open]:ring-4 data-[state=open]:ring-ring/22',
                 !selected && 'text-muted-foreground',
                 clearable && selected && 'pe-9',
               )}
