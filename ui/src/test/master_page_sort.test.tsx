@@ -189,17 +189,21 @@ describe('MasterPage server sort', { timeout: 20000 }, () => {
     )
   })
 
-  it('counts active filters, resets them and labels a partial summary', async () => {
+  it('counts active filters and resets them without a page-scoped dashboard', async () => {
     const fetch = vi
       .spyOn(api, 'apiFetch')
       .mockImplementation(async (path) =>
         path.startsWith('/users') ? page(accounts, true) : page([]),
       )
     render(<UsersPage />)
-    const summary = await screen.findByRole('region', {
-      name: 'Tổng quan Quản lý tài khoản',
-    })
-    expect(within(summary).getByText('Trang hiện tại')).toBeTruthy()
+    await screen.findByText('kho@agentra.vn')
+    expect(
+      screen.queryByRole('region', { name: 'Tổng quan Quản lý tài khoản' }),
+    ).toBeNull()
+    expect(
+      (screen.getByRole('button', { name: 'Trang sau' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(false)
     expect(screen.queryByRole('button', { name: /Xóa lọc/ })).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: 'Đã khóa' }))
     await waitFor(() =>
@@ -237,15 +241,19 @@ describe('MasterPage server sort', { timeout: 20000 }, () => {
     expect(lastCall(fetch, '/agency-types')).toBe('/agency-types?limit=25')
   })
 
-  it('labels a summary of a single complete page as the whole list', async () => {
+  it('shows account statuses directly in a complete list without summary charts', async () => {
     vi.spyOn(api, 'apiFetch').mockImplementation(async (path) =>
       path.startsWith('/users') ? page(accounts) : page([]),
     )
     render(<UsersPage />)
-    const summary = await screen.findByRole('region', {
-      name: 'Tổng quan Quản lý tài khoản',
-    })
-    expect(within(summary).getByText('Toàn bộ danh sách')).toBeTruthy()
-    expect(summary.textContent).toContain('Đang khóa')
+    const row = (await screen.findByText('kho@agentra.vn')).closest('tr')!
+    expect(within(row).getByText('Đang hoạt động')).toBeTruthy()
+    const locked = screen.getByText('ketoan@agentra.vn').closest('tr')!
+    expect(within(locked).getByText('Đã khóa')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: /Tổng quan/ })).toBeNull()
+    expect(
+      (screen.getByRole('button', { name: 'Trang sau' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true)
   })
 })
