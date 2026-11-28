@@ -1,5 +1,6 @@
 import {
   BookCheck,
+  Globe,
   HandCoins,
   PencilLine,
   Plus,
@@ -12,10 +13,12 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { PageHeader } from '../../components/blocks/PageHeader'
 import { Skeleton } from '../../components/shadcn/skeleton'
+import { Button as ShadcnButton } from '../../components/shadcn/button'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { ErrorNotice } from '../../components/guide/ErrorNotice'
+import { SafeLink } from '../../components/guide/SafeLink'
 import { LockedButton } from '../../components/guide/LockedButton'
 import { NextActionCallout } from '../../components/guide/NextActionCallout'
 import { notifyNextStep } from '../../components/guide/notifyNextStep'
@@ -59,6 +62,7 @@ import { payment as onlinePayment } from '../online_payments/paymentFlow'
 import {
   id,
   Intent,
+  isPaymentRuleConflict,
   positiveMoney,
   type Row,
 } from '../payment_receipts/contracts'
@@ -165,6 +169,7 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
     doc: DocumentDetail | null
   } | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
+  const [balanceVersion, setBalanceVersion] = useState(0)
   const [formFailure, setFormFailure] = useState<unknown>(null)
   const [confirm, setConfirm] = useState<Confirm | null>(null)
   const [cancelOpen, setCancelOpen] = useState(false)
@@ -266,6 +271,13 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
     setForm({ mode, initial: formFromDocument(detail.doc), doc: detail.doc })
   }
 
+  function reportFormFailure(message: string, failure: unknown) {
+    setFormError(message)
+    setFormFailure(failure)
+    if (kind === 'PAYMENT_RECEIPT' && isPaymentRuleConflict(failure))
+      setBalanceVersion((value) => value + 1)
+  }
+
   async function post(id: string, etag: string, code: string) {
     const result = await mutation.run(`${config.path}/${id}/post`, {
       ifMatch: etag,
@@ -361,10 +373,7 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
         setDetailFailure(postFailure)
       }
     } catch (error) {
-      failed(error, (message, failure) => {
-        setFormError(message)
-        setFormFailure(failure)
-      })
+      failed(error, reportFormFailure)
     }
   }
 
@@ -377,6 +386,7 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
     try {
       const result = await transferIntent.send<unknown>('/online-payments', {
         method: 'POST',
+        retainAccepted: true,
         body: {
           agencyId: id(values.agencyId),
           provider: 'VNPAY',
@@ -384,6 +394,14 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
         },
       })
       const created = onlinePayment(result.data)
+      if (result.status === 202) {
+        setFormError(
+          t(
+            'Đang khởi tạo trang thanh toán. Giữ nguyên nội dung và bấm tiếp tục để hoàn tất cùng giao dịch này, không tạo giao dịch mới.',
+          ),
+        )
+        return
+      }
       setForm(null)
       setHandoff(created)
       for (const prefix of ['/online-payments', '/agencies'])
@@ -395,15 +413,14 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
         ),
       })
     } catch (error) {
-      setFormError(errorMessage(error))
-      setFormFailure(error)
+      reportFormFailure(errorMessage(error), error)
     } finally {
       setTransferBusy(false)
     }
   }
 
   async function runPost(then: 'stay' | 'collect') {
-    if (!detail?.etag || mutation.busy || !canPost) return
+    if (!detail?.etag || mutation.busy || !canPost || exceedsDebt) return
     setDetailError(null)
     try {
       const posted = await post(detail.doc.id, detail.etag, detail.doc.code)
@@ -413,6 +430,7 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
       else setNotice(t('Đã ghi sổ {code}.', { code: posted.doc.code }))
     } catch (error) {
       setConfirm(null)
+      if (kind === 'PAYMENT_RECEIPT' && isPaymentRuleConflict(error)) refresh()
       failed(error, (message, failure) => {
         setDetailError(message)
         setDetailFailure(failure)
@@ -470,6 +488,11 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
   }
 
   const doc = detail?.doc ?? null
+  const exceedsDebt =
+    kind === 'PAYMENT_RECEIPT' &&
+    doc &&
+    doc.agencyDebt !== null &&
+    BigInt(doc.totalAmount) > BigInt(doc.agencyDebt)
   const grants = { prepare: canPrepare, post: canPost, collect: canCollect }
   const flow = doc ? documentSteps(doc, grants) : null
   const next = doc ? documentNext(doc, grants) : null
@@ -583,14 +606,24 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
         title={config.title}
         description={descriptions[kind]}
         actions={
-          canPrepare && (
-            <Button
-              icon={<Plus className="size-4" />}
-              onClick={() => openForm('create')}
-            >
-              {t('Tạo phiếu')}
-            </Button>
-          )
+          <>
+            {kind === 'PAYMENT_RECEIPT' && pathAllowed('/online-payments') && (
+              <ShadcnButton asChild variant="outline">
+                <SafeLink to="/online-payments">
+                  <Globe className="size-4" aria-hidden="true" />
+                  {t('Giao dịch trực tuyến')}
+                </SafeLink>
+              </ShadcnButton>
+            )}
+            {canPrepare && (
+              <Button
+                icon={<Plus className="size-4" />}
+                onClick={() => openForm('create')}
+              >
+                {t('Tạo phiếu')}
+              </Button>
+            )}
+          </>
         }
       />
       {notice && <Alert type="success">{notice}</Alert>}
@@ -666,6 +699,7 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
                 )
               }
               isLoading={mutation.busy}
+              disabled={!!exceedsDebt}
               onClick={() =>
                 void runPost(confirm === 'collect' ? 'collect' : 'stay')
               }
@@ -762,6 +796,7 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
           busy={mutation.busy || transferBusy}
           error={formError}
           failure={formFailure}
+          balanceVersion={balanceVersion}
           canPostNow={form.mode !== 'correct' && canPost}
           canTransfer={canTransfer}
           onTransfer={(values) => void transfer(values)}

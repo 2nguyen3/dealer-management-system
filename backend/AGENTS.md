@@ -8,7 +8,7 @@ units, products, agencies, document_core (shared DocumentService + router factor
 stock_receipts, stock_issues, payment_receipts, online_payments (VNPAY sandbox),
 document_history, reports, dashboard, chatbot (M32 web assistant, 15/11/2026:
 OpenAI-compatible tool loop over the `../mcp-server/` MCP tools with the caller's token,
-`CHATBOT_*` settings incl. `CHATBOT_MCP_URL`, offline tests in `tests/chatbot/`), health — 92 operations (incl. printOnlinePayment:
+`CHATBOT_*` settings incl. `CHATBOT_MCP_URL`, offline tests in `tests/chatbot/`), health — 93 operations (incl. printOnlinePayment:
 payment request PDF/HTML with the VNPAY QR; receipt PDFs add amount in words + signatures). The native VNPAY
 Return renders the agency's payment receipt page (`online_payments/return_page.py`, success
 only after IPN/querydr recorded it). Removed (Bỏ theo yêu cầu
@@ -19,6 +19,14 @@ upfront_payments, durable commands/idempotency. Seed v2 (`app/db/seed.py` +
 the contract with `uv run python -m scripts.gen_openapi`. Gates and numbers:
 `../openwiki/backend-design/plan/simplification/VERIFICATION.md`. Everything below is
 historical pre-0011 context unless it describes tooling still present.
+
+2026-11-26 feedback: Agency responses now expose read-only `canDelete`, true only when
+debt is zero and no document or online payment references the agency. DELETE still
+rechecks references under lock and physically removes eligible records; otherwise
+termination requires zero debt and preserves history. Product-sales totals expose
+`allProductsSalesAmount`, summing all products in the requested period and agency
+scope even when `productId` filters the displayed product rows. The existing
+payment admission/posted-debt and VNPAY confirmation guards remain authoritative.
 
 ## Source review checkpoint - 2026-10-30
 

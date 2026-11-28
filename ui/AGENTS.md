@@ -23,11 +23,18 @@ REASON_REQUIRED, AGENCY_HAS_DEBT, PAYMENT_EXCEEDS_DEBT, DEBT_LIMIT_EXCEEDED,
 INSUFFICIENT_STOCK, PRODUCT_NOT_PRICED, WARD_CAPACITY_EXCEEDED…). Switching the
 interface language reloads behind the `index.html` boot splash (`showLoadingSplash`
 in `src/lib/i18n/runtime.ts`) instead of a blank page. Contract:
-`../openwiki/backend-design/API/openapi.json` (92 operations). Payment receipts: every
+`../openwiki/backend-design/API/openapi.json` (93 operations). Payment receipts: every
 receipt exports a PDF (`PdfButton`); a new receipt by "Chuyển khoản (VNPAY)" creates a pending
 online payment with QR + payment request PDF (`TransferHandoff`) instead of a document. Evidence:
 `../openwiki/backend-design/plan/simplification/VERIFICATION.md`. The starter-page
 description below is historical.
+
+2026-11-26 feedback: the separate online-payment sidebar/Portal entry is removed;
+the receipt workbench provides a contextual link to its VNPAY transactions and
+retains an accepted (202) checkout request for safe retry. The agency row menu uses
+server `canDelete` to offer physical deletion only for unused agencies, otherwise
+termination; the server rechecks at deletion time. Product-sales shares use the
+all-product total within the same period and agency scope as denominator.
 
 This guide applies to work inside `ui/`. It describes the current frontend, its
 place in the full application, and conventions for extending it. Commands run

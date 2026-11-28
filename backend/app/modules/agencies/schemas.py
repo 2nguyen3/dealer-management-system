@@ -66,14 +66,32 @@ class AgencyResponse(ApiModel):
     updatedBy: Id | None
     debt: SignedMoney = Field(
         json_schema_extra={"readOnly": True},
-        description="Current debt; negative only after a late verified online payment.",
+        description="Current agency debt; collections cannot make it negative.",
     )
     maxDebt: Money
     remainingCreditLimit: SignedMoney
+    canDelete: bool = Field(json_schema_extra={"readOnly": True})
     createdAt: Instant = Field(json_schema_extra={"readOnly": True})
     updatedAt: Instant = Field(json_schema_extra={"readOnly": True})
 
 
 class AgencyListResponse(ApiModel):
     items: list[AgencyResponse]
+    pagination: Pagination
+
+
+class DebtMovement(ApiModel):
+    occurredAt: Instant
+    documentId: Id
+    documentCode: str
+    kind: Literal["STOCK_ISSUE", "PAYMENT_RECEIPT"]
+    event: Literal["POSTED", "REVERSED"]
+    replacesCode: str | None
+    change: SignedMoney
+    balanceAfter: SignedMoney
+
+
+class AgencyDebtHistory(ApiModel):
+    currentDebt: SignedMoney
+    items: list[DebtMovement]
     pagination: Pagination
