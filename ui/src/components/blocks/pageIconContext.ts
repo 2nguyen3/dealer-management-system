@@ -17,3 +17,6 @@ export const PageToolsContext = createContext<ReactNode>(null)
 
 /** Route-backed section tabs stay directly below each page header. */
 export const PageNavigationContext = createContext<ReactNode>(null)
+
+/** Page-owned title/actions render in the shell's single persistent header. */
+export const PageHeaderHostContext = createContext<HTMLElement | null>(null)
