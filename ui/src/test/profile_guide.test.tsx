@@ -9,7 +9,7 @@ import {
   resetAssistantPlacementForTests,
 } from '../features/chatbot/preferences'
 import {
-  PALETTE_STORAGE_KEY,
+  ACCENT_STORAGE_KEY,
   resetPaletteCache,
 } from '../components/theme/palette'
 import { LocationProbe } from './LocationProbe'
@@ -102,10 +102,13 @@ describe('profile settings workspace', () => {
     expect(screen.getByText('Quyền được cấp · 1/6')).toBeTruthy()
   })
 
-  it('keeps palette, language and assistant preferences available', () => {
+  it('keeps free accent, language and assistant preferences available', () => {
     renderProfile()
-    fireEvent.click(screen.getByRole('radio', { name: /Mộc/ }))
-    expect(localStorage.getItem(PALETTE_STORAGE_KEY)).toBe('moc')
+    fireEvent.change(screen.getByRole('textbox', { name: 'HEX' }), {
+      target: { value: '#087fba' },
+    })
+    expect(localStorage.getItem(ACCENT_STORAGE_KEY)).toBe('#087fba')
+    expect(screen.getByRole('slider', { name: 'Sắc độ' })).toBeTruthy()
     expect(screen.getByTestId('language-settings')).toBeTruthy()
     const assistant = screen.getByRole('switch', { name: /Hiện trợ lý ảo/ })
     fireEvent.click(assistant)
