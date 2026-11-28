@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nativeSelectBridge } from './selectTestUtils'
 import { allowsNavigation, routePermissions } from '../app/navigation'
 import { DashboardPage } from '../features/dashboard/DashboardPage'
 import { dashboardAdmission } from '../features/dashboard/contracts'
@@ -260,9 +261,12 @@ describe('Dashboard source tabs', { timeout: 20000 }, () => {
     await waitFor(() =>
       expect(requests().at(-1)).toContain('cursor=product-next'),
     )
-    fireEvent.change(screen.getByLabelText('Đơn vị tính'), {
-      target: { value: '1' },
-    })
+    fireEvent.change(
+      nativeSelectBridge(screen.getByRole('combobox', { name: 'Đơn vị tính' })),
+      {
+        target: { value: '1' },
+      },
+    )
     await waitFor(() => {
       expect(requests().at(-1)).toContain('unitId=1')
       expect(requests().at(-1)).not.toContain('cursor=')
