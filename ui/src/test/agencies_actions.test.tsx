@@ -490,7 +490,7 @@ describe('AgenciesPage row actions and overview', () => {
 
     fireEvent.focus(ward)
     fireEvent.click(
-      await within(dialog).findByRole('option', { name: /Đặc khu Côn Đảo/ }),
+      await screen.findByRole('option', { name: /Đặc khu Côn Đảo/ }),
     )
     fireEvent.click(within(dialog).getByRole('button', { name: 'Tiếp nhận' }))
     await waitFor(() => expect(posted).toHaveLength(1))
@@ -520,7 +520,7 @@ describe('AgenciesPage row actions and overview', () => {
       within(dialog).getByRole('combobox', { name: /Phường\/xã/ }),
     )
     fireEvent.click(
-      await within(dialog).findByRole('option', { name: /Phường Sài Gòn/ }),
+      await screen.findByRole('option', { name: /Phường Sài Gòn/ }),
     )
     fireEvent.click(within(dialog).getByRole('button', { name: 'Tiếp nhận' }))
     expect(
