@@ -24,17 +24,17 @@ describe('HomePage quick-action cards', () => {
     access.granted = []
   })
 
-  it('groups permitted modules into described cards across all work areas', () => {
+  it('groups permitted modules into concise action cards without filler descriptions', () => {
     access.granted = ['users.manage', 'audit.read', 'agency.read']
     renderHome()
     // The catalogue is the second Portal tab (favourites open first).
     fireEvent.mouseDown(
       screen.getByRole('tab', { name: /Chức năng nghiệp vụ/ }),
     )
-    expect(screen.getByText('Người dùng')).toBeTruthy()
     const users = screen.getByRole('link', { name: /Tài khoản người dùng/ })
     expect(users.getAttribute('href')).toBe('/users')
-    expect(users.textContent).toContain('Tài khoản, nhóm và trạng thái')
+    expect(users.textContent).toBe('Tài khoản người dùng')
+    expect(screen.queryByText('Tài khoản, nhóm và trạng thái')).toBeNull()
     expect(
       screen.getByRole('heading', { name: 'Quản trị & Lịch sử' }),
     ).toBeTruthy()
@@ -57,13 +57,14 @@ describe('HomePage quick-action cards', () => {
   it('offers both quick shortcuts when dashboard and reports are allowed', () => {
     access.granted = ['reports.read', 'sales.read']
     renderHome()
-    const shortcuts = screen.getByRole('navigation', {
-      name: 'Truy cập nhanh',
-    })
     expect(
-      within(shortcuts)
-        .getAllByRole('link')
-        .map((link) => link.getAttribute('href')),
-    ).toEqual(['/dashboard', '/reports'])
+      screen.getByRole('link', { name: 'Xem tổng quan' }).getAttribute('href'),
+    ).toBe('/dashboard')
+    expect(
+      screen.getByRole('link', { name: 'Mở báo cáo' }).getAttribute('href'),
+    ).toBe('/reports')
+    expect(
+      screen.queryByRole('navigation', { name: 'Truy cập nhanh' }),
+    ).toBeNull()
   })
 })
