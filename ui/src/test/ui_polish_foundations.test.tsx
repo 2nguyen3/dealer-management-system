@@ -1,10 +1,12 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useState } from 'react'
+import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { SortableHeader } from '@/components/data/SortControls'
 import { nextSort, sortDirection, sortRows } from '@/components/data/sorting'
 import { CountUp } from '@/components/motion/Motion'
+import { AuthLayout } from '@/features/authentication/AuthLayout'
 import {
   daysSince,
   initials,
@@ -114,6 +116,45 @@ describe('profile model', () => {
     expect(daysSince('2026-11-02T00:00:00Z', now)).toBe(10)
     expect(daysSince('2026-12-01T00:00:00Z', now)).toBe(0)
     expect(daysSince('not a date', now)).toBeNull()
+  })
+})
+
+describe('centered authentication frame', () => {
+  it('uses the local UIT photograph with one centered form and no intro panel', () => {
+    const { container } = render(
+      <MemoryRouter>
+        <AuthLayout title="Đăng nhập">
+          <form aria-label="Đăng nhập">Biểu mẫu</form>
+        </AuthLayout>
+      </MemoryRouter>,
+    )
+    const card = screen.getByTestId('auth-form-card')
+    expect(card.contains(screen.getByRole('form'))).toBe(true)
+    expect(screen.getAllByAltText('Agentra')).toHaveLength(1)
+    expect(
+      container.querySelector('img[src="/assets/uit-campus.jpg"]'),
+    ).toBeTruthy()
+    expect(screen.getByRole('main').className).toContain('items-center')
+    expect(screen.getByRole('main').className).toContain('justify-center')
+    expect(container.querySelector('aside, iframe')).toBeNull()
+    expect(
+      screen.getByRole('button', { name: 'Đổi giao diện và màu chủ đạo' }),
+    ).toBeTruthy()
+    expect(card.querySelector('p')).toBeNull()
+  })
+
+  it('retains meaningful recovery instructions when provided', () => {
+    render(
+      <MemoryRouter>
+        <AuthLayout
+          title="Quên mật khẩu"
+          description="Hướng dẫn đặt lại mật khẩu"
+        >
+          <form aria-label="Quên mật khẩu">Biểu mẫu</form>
+        </AuthLayout>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Hướng dẫn đặt lại mật khẩu')).toBeTruthy()
   })
 })
 
