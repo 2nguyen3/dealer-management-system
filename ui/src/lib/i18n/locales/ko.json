@@ -106,7 +106,6 @@
   "Chưa xác nhận": "미확인",
   "Chưa được cấp": "부여되지 않음",
   "Chế độ": "모드",
-  "Chỉ chữ của phần mềm đổi theo ngôn ngữ. Dữ liệu nghiệp vụ như tên hàng hóa, tên đại lý, phường/xã, ghi chú và mã chứng từ luôn giữ nguyên tiếng Việt; tiền luôn tính bằng đồng (₫).": "소프트웨어 문구만 언어에 따라 바뀝니다. 상품명, 대리점명, 동/사, 비고, 문서 코드 등의 업무 데이터는 항상 베트남어 그대로 유지되며, 금액은 항상 동(₫)으로 계산됩니다.",
   "Chỉ hiển thị 25 phản hồi đầu tiên.": "처음 25개 응답만 표시됩니다.",
   "Chỉ số chính": "주요 지표",
   "Chỉ số và biểu đồ tổng quan": "개요 지표 및 차트",
@@ -295,7 +294,6 @@
   "Hệ số giá bán phải dương, tối đa 3 chữ số nguyên và 6 chữ số thập phân.": "판매가 비율은 양수여야 하며 정수 최대 3자리, 소수 최대 6자리입니다.",
   "Hệ số phải dương, tối đa 3 chữ số nguyên và 6 chữ số lẻ.": "비율은 양수여야 하며 정수 최대 3자리, 소수 최대 6자리입니다.",
   "Hệ thống": "시스템",
-  "Hệ thống phân phối": "유통 시스템",
   "Họ tên": "성명",
   "Hỏa": "불",
   "Hồ sơ cá nhân": "개인 프로필",
@@ -1545,5 +1543,9 @@
   "Đã ẩn trợ lý. Bật lại trong Hồ sơ → Giao diện.": "어시스턴트를 숨겼습니다. 개인 프로필 → 화면에서 다시 켤 수 있습니다.",
   "Đóng trợ lý Agentra": "Agentra 어시스턴트 닫기",
   "Đại lý nào đang nợ nhiều nhất?": "외상이 가장 많은 대리점은?",
-  "Ẩn trợ lý": "어시스턴트 숨기기"
+  "Ẩn trợ lý": "어시스턴트 숨기기",
+  "Độ bão hòa": "채도",
+  "Độ sáng": "명도",
+  "Sắc độ": "색상",
+  "Xem trước": "미리 보기"
 }
