@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { nativeSelectBridge } from './selectTestUtils'
 import { StockReceiptsPage } from '../features/stock_receipts/StockReceiptsPage'
 import { StockIssuesPage } from '../features/stock_issues/StockIssuesPage'
 import { PaymentReceiptsPage } from '../features/payment_receipts/PaymentReceiptsPage'
@@ -223,9 +224,14 @@ describe('document list columns and filters per kind', () => {
     )
     renderGoods(<PaymentReceiptsPage />)
     await screen.findByText('PT-1')
-    fireEvent.change(screen.getByLabelText('Hình thức thu'), {
-      target: { value: 'ONLINE' },
-    })
+    fireEvent.change(
+      nativeSelectBridge(
+        screen.getByRole('combobox', { name: 'Hình thức thu' }),
+      ),
+      {
+        target: { value: 'ONLINE' },
+      },
+    )
     fireEvent.click(screen.getByRole('button', { name: 'Áp dụng bộ lọc' }))
     await waitFor(() =>
       expect(listCalls().at(-1)).toContain('receiptType=ONLINE'),
