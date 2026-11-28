@@ -16,12 +16,12 @@ export interface AlertProps {
 
 const STYLES = {
   error:
-    'border-destructive/30 bg-destructive/8 text-foreground [&>svg]:text-destructive',
+    'border-0 bg-[var(--danger-bg)] text-foreground [&>svg]:text-destructive',
   warning:
-    'border-warning/30 bg-warning/8 text-foreground [&>svg]:text-warning',
-  info: 'border-info/30 bg-info/8 text-foreground [&>svg]:text-info',
+    'border-0 bg-[var(--warning-bg)] text-foreground [&>svg]:text-warning',
+  info: 'border-0 bg-info/10 text-foreground [&>svg]:text-info',
   success:
-    'border-success/30 bg-success/8 text-foreground [&>svg]:text-success',
+    'border-0 bg-[var(--success-bg)] text-foreground [&>svg]:text-success',
 }
 
 const ICONS = {
@@ -41,7 +41,7 @@ export function Alert({
   return (
     <ShadcnAlert
       className={cn(
-        'alert animate-in fade-in-0 slide-in-from-top-1 duration-300',
+        'alert rounded-[14px] animate-in fade-in-0 duration-150',
         `alert--${type}`,
         STYLES[type],
         className,
