@@ -25,18 +25,16 @@ describe('Authentication Components', () => {
         </BrowserRouter>,
       )
 
-      // The always-dark brand panel carries the white wordmark; the mobile
-      // header carries both variants and the theme class shows one.
+      // One white wordmark remains legible over the campus photograph.
       const logos = screen.getAllByAltText('Agentra')
-      expect(logos).toHaveLength(3)
+      expect(logos).toHaveLength(1)
       expect(logos.map((logo) => logo.getAttribute('src'))).toEqual([
         '/assets/brand/agentra-white.png',
-        '/assets/brand/agentra-dark.png',
-        '/assets/brand/agentra-white.png',
       ])
+      expect(document.querySelector('aside, iframe')).toBeNull()
       expect(
-        screen.getByTitle(/nhà máy sản xuất, xe giao hàng và đại lý/),
-      ).toBeDefined()
+        document.querySelector('img[src="/assets/uit-campus.jpg"]'),
+      ).toBeTruthy()
       expect(
         screen.getByLabelText(/Email/i, { selector: 'input' }),
       ).toBeDefined()
