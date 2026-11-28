@@ -52,16 +52,26 @@ component APIs stable while migrating screens. Group feature code under
 ## Workspace design
 
 `src/tokens.css` owns the neutral light/dark system and its shadcn aliases. The
-existing six palette preferences change only the accent; success, danger, warning,
+free HSV/HEX colour editor changes only the accent; success, danger, warning,
 comparison and additional data-series colours remain fixed. Red accents use neutral
-ink for the main data series. `agentra-theme` and `agentra-palette` still persist the
-appearance choices. All numbers use tabular figures.
+ink for the main data series. `agentra-theme` persists the display mode and
+`agentra-accent` persists a validated custom HEX colour. The former
+`agentra-palette` preference remains a fallback for saved preferences. Accent
+foregrounds are contrast-calculated, and the boot script applies the saved colour
+before React mounts. All numbers use tabular figures.
 
-Workspace pages follow header, controls, content. Headers share `PageHeader`;
-route-backed catalogue/administration tabs are injected below it by the shell.
-The surface sidebar becomes a drawer below 1200px. Tables scroll within their own
+Workspace pages follow main header, controls, content. `PageHeader` portals the
+page title, guide, favourite and actions into the single shell header through
+`PageHeaderHostContext`; no secondary title banner is rendered in the page.
+Route-backed catalogue/administration tabs remain in the content area.
+The sidebar is 304px wide and becomes a drawer below 1200px. Tables scroll within their own
 panel; segmented controls wrap on narrow screens. Reduced motion disables entry
 effects, and charts render immediately rather than waiting for draw animations.
+Selection menus and entity pickers use portals so scrolling dialogs cannot clip
+their options. Goods lines use container-based layout rather than the viewport
+breakpoint: the product field keeps its space alongside compact numeric columns,
+or switches to stacked fields when the form panel is narrow. Grouped search
+controls have a single shared focus surface in both modes.
 
 Dashboard owns the business analytics tabs: overview, agencies, products and
 documents. Only the active authorized panel mounts. The overview retains the
@@ -101,6 +111,10 @@ business data. Set `E2E_BASE_URL` to override `http://localhost:8080`, and optio
 directory). `E2E_PHASE=before` captures a light-mode baseline without asserting the
 redesigned layout. `E2E_EMAIL`/`E2E_PASSWORD` override the synthetic seeded manager
 account; credentials and session tokens are never written to the artifacts.
+`node src/test/goods_picker_browser.cjs` checks draft receipt/issue product
+selection, dropdown hit testing, keyboard handling and estimates at five widths;
+all non-auth API mutations are blocked. `node src/test/workspace_chrome_browser.cjs`
+checks the single header, sidebar, colour editor and light/dark filter controls.
 
 ## Interface languages
 
