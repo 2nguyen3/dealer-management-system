@@ -59,6 +59,19 @@ and dialogs without writing business data; see `README.md` for its environment.
 mouse/keyboard product selection in receipt/issue forms; `workspace_chrome_browser.cjs`
 checks the header, sidebar, colour editor and focused search fields.
 
+29/11/2026 feedback: the main header is a compact wrapping row with no category
+tile; sidebar function-count pills and first-KPI hero styling are removed. Report
+and Dashboard entity filters support staged checkbox multi-selection with count
+summaries, no chips, one Apply/Clear. Reports serialize plural ID sets in one GET;
+never fan out by ID or sum partial client pages. The backend performs set filtering
+and exact totals for JSON/PDF/XLSX (max 50 values per dimension). Single-entity forms,
+period, sort and page-size controls retain their single-selection semantics.
+Assistant appearance persists under `agentra-assistant-appearance` with four mascots
+and finite optional effects. Compact/expanded result workspaces render existing
+tables as safe tables or precision-guarded charts; this is not a remote MCP App
+runtime. `assistant_browser.cjs` uses intercepted fixtures; `feedback_browser.cjs`
+checks compact headers, neutral KPIs and constant data-request counts on resize.
+
 ## Project purpose and current state
 
 **Agentra** is the app name. DMS means **Dealer Management System**, for managing the
