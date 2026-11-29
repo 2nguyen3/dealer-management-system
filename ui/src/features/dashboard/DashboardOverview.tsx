@@ -1,5 +1,4 @@
 import {
-  Crosshair,
   FilePen,
   HandCoins,
   Landmark,
@@ -50,7 +49,6 @@ import {
   monthChoices,
   monthLabel,
   productLabel,
-  reportSelection,
   shortMonthLabel,
   trendDelta,
   visualFilters,
@@ -157,31 +155,6 @@ export function DashboardOverview({
   const productReport = useReport(query('product-sales'), scope)
   const collectionsReport = useReport(query('collections'), scope)
   const inventoryReport = useReport(query('inventory'), scope)
-  const productIds = reportSelection(filters.productId)
-  const productFocus = useReport(
-    filters.productId.length > 0 && reportAllowed('product-sales')
-      ? buildReportQuery(
-          'product-sales',
-          selectedMonth,
-          filters,
-          { productId: productIds },
-          String(Math.max(1, filters.productId.length)),
-        )
-      : null,
-    scope,
-  )
-  const stockFocus = useReport(
-    filters.productId.length > 0 && reportAllowed('inventory')
-      ? buildReportQuery(
-          'inventory',
-          selectedMonth,
-          filters,
-          { productId: productIds },
-          String(Math.max(1, filters.productId.length)),
-        )
-      : null,
-    scope,
-  )
 
   const data = snapshot.data
   const agencies = can('agencies') ? data?.agencies : undefined
@@ -563,65 +536,6 @@ export function DashboardOverview({
       .filter(Boolean)
       .join(' · ') || null
 
-  // ---------------------------------------------------------------- focus
-  const focusItems: { context: string; label: string; value: string }[] = []
-  for (const row of salesRows.filter((row) =>
-    selectedAgencies.has(String(row.agencyId)),
-  )) {
-    focusItems.push(
-      {
-        context: agencyLabel(row),
-        label: t('Doanh số của đại lý'),
-        value: formatVND(String(row.salesAmount)),
-      },
-      {
-        context: agencyLabel(row),
-        label: t('Tỷ lệ doanh số'),
-        value: `${formatQuantity(String(row.salesRate))} %`,
-      },
-    )
-  }
-  for (const row of (debtReport.page?.items ?? []).filter((row) =>
-    selectedAgencies.has(String(row.agencyId)),
-  )) {
-    focusItems.push({
-      context: agencyLabel(row),
-      label: t('Nợ cuối kỳ của đại lý'),
-      value: formatVND(String(row.closingDebt)),
-    })
-  }
-  if (selectedAgencies.size && collectionTotals)
-    focusItems.push({
-      context: t('{count} đã chọn', { count: selectedAgencies.size }),
-      label: t('Đã thu từ đại lý'),
-      value: formatVND(String(collectionTotals.totalAmount)),
-    })
-  for (const row of productFocus.page?.items ?? []) {
-    focusItems.push(
-      {
-        context: productLabel(row),
-        label: t('Mặt hàng: số lượng bán'),
-        value: `${formatQuantity(String(row.soldQuantity))} ${String(row.unitName)}`,
-      },
-      {
-        context: productLabel(row),
-        label: t('Mặt hàng: doanh số'),
-        value: formatVND(String(row.salesAmount)),
-      },
-    )
-  }
-  for (const row of stockFocus.page?.items ?? []) {
-    focusItems.push({
-      context: productLabel(row),
-      label: t('Mặt hàng: tồn cuối kỳ'),
-      value: `${formatQuantity(String(row.closingStock))} ${String(row.unitName)}`,
-    })
-  }
-  const focusLoading = productFocus.loading || stockFocus.loading
-  const focusError = [productFocus.error, stockFocus.error]
-    .filter(Boolean)
-    .join(' · ')
-
   const refreshing =
     snapshot.loading ||
     [
@@ -630,8 +544,6 @@ export function DashboardOverview({
       productReport,
       collectionsReport,
       inventoryReport,
-      productFocus,
-      stockFocus,
     ].some((state) => state.loading)
 
   const retry = () => setReload((n) => n + 1)
@@ -762,62 +674,6 @@ export function DashboardOverview({
                 </>
               )}
             </section>
-
-            {(focusItems.length > 0 ||
-              (selectedProducts.size > 0 && slicers.productId)) && (
-              <section
-                aria-label={t('Đối tượng đang chọn')}
-                className="animate-in rounded-[18px] border bg-card p-4 duration-300 fade-in-0 slide-in-from-top-1"
-              >
-                <h2 className="flex items-center gap-2 text-sm font-semibold">
-                  <Crosshair
-                    className="size-4 text-primary"
-                    aria-hidden="true"
-                  />
-                  {t('Đối tượng đang chọn')} ·{' '}
-                  {t('{count} đã chọn', {
-                    count: selectedAgencies.size + selectedProducts.size,
-                  })}
-                </h2>
-                {focusLoading && <p role="status">{t('Đang tải dữ liệu…')}</p>}
-                {focusError && (
-                  <Alert type="error">
-                    {focusError}
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        if (productFocus.error) productFocus.retry()
-                        if (stockFocus.error) stockFocus.retry()
-                      }}
-                    >
-                      {t('Thử lại')}
-                    </Button>
-                  </Alert>
-                )}
-                {!focusLoading && !focusError && !focusItems.length && (
-                  <p>{t('Không có kết quả phù hợp.')}</p>
-                )}
-                <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                  {focusItems.map((item) => (
-                    <div
-                      key={`${item.context}-${item.label}`}
-                      className="rounded-lg border bg-card/80 px-3 py-2 shadow-xs"
-                    >
-                      <dt className="text-xs text-muted-foreground">
-                        <span className="block font-medium text-foreground">
-                          {item.context}
-                        </span>
-                        {item.label}
-                      </dt>
-                      <dd className="text-lg font-semibold tabular-nums">
-                        {item.value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </section>
-            )}
 
             <Stagger
               className="grid grid-cols-1 gap-4 md:grid-cols-12"
