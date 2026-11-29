@@ -237,6 +237,30 @@ async function run() {
       3,
     )
     await figure().getByRole('combobox', { name: 'Chỉ số' }).click()
+    const menu = page.getByRole('listbox')
+    await menu.waitFor()
+    const menuLayer = await menu.evaluate((element) =>
+      Number(getComputedStyle(element).zIndex),
+    )
+    const chatLayer = await dialog()
+      .locator('..')
+      .evaluate((element) => Number(getComputedStyle(element).zIndex))
+    assert(
+      menuLayer > chatLayer,
+      `Metric dropdown is behind the chat panel (${menuLayer} <= ${chatLayer})`,
+    )
+    await page
+      .getByRole('option', { name: 'Dư nợ hiện tại', exact: true })
+      .click()
+    assert.equal(
+      await figure().getByRole('combobox', { name: 'Chỉ số' }).innerText(),
+      'Dư nợ hiện tại',
+    )
+    await figure().getByRole('combobox', { name: 'Chỉ số' }).click()
+    await page
+      .getByRole('option', { name: 'Tồn kho hiện tại', exact: true })
+      .click()
+    await figure().getByRole('combobox', { name: 'Chỉ số' }).click()
     await page.keyboard.press('Escape')
     assert(
       await dialog().isVisible(),
