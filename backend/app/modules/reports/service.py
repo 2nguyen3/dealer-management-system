@@ -7,7 +7,7 @@ from pydantic import BaseModel, ValidationError
 from app.common.pagination import build_page, cursor_error
 from app.core.exceptions import ApiError
 from app.modules.reports.queries import IDENTITIES
-from app.modules.reports.repository import ReportQueries
+from app.modules.reports.repository import PLURAL_FILTERS, ReportQueries
 from app.modules.reports.schemas import (
     CollectionAmounts,
     CollectionsFilters,
@@ -147,7 +147,11 @@ class ReportService:
             business_filters = spec.filters.model_validate({} if filters is None else filters)
         except ValidationError:
             raise ApiError(422, "VALIDATION_FAILED", "Invalid report period or filters") from None
-        filters = business_filters.model_dump()
+        filters = {
+            name: value
+            for name, value in business_filters.model_dump().items()
+            if value is not None or name not in PLURAL_FILTERS
+        }
         identifier = IDENTITIES[kind]
         identity_type = date if identifier == "businessDate" else int
         anchor = None
@@ -174,16 +178,7 @@ class ReportService:
         rows = [spec.row.model_validate(row) for row in detached["rows"]]
         totals = None
         if spec.totals is not None:
-            # Integral money/counts: integer summation never rounds, whatever the size.
-            values = {
-                name: sum(int(getattr(row, name)) for row in rows)
-                for name in spec.totals.model_fields
-                if name not in {"companySalesAmount", "allProductsSalesAmount"}
-            }
-            values = {
-                name: value if name in COUNT_FIELDS else Decimal(value)
-                for name, value in values.items()
-            }
+            values = dict(detached["totals"])
             if kind == "sales":
                 values["companySalesAmount"] = detached["companySalesAmount"]
             if kind == "product-sales":
