@@ -8,6 +8,7 @@ import {
 } from '../reports/contracts'
 import { parseDashboard, type Dashboard } from './contracts'
 import { t } from '@/lib/i18n/core'
+import { buildSnapshotPath, emptyFilters, type Filters } from './model'
 
 export interface ReportState {
   page: ReportPage | null
@@ -94,6 +95,7 @@ export function useSnapshot(
   selectedMonth: string,
   enabled: boolean,
   scope: string,
+  filters: Filters = emptyFilters,
 ): SnapshotState {
   const [result, setResult] = useState<{ key: string; data: Dashboard } | null>(
     null,
@@ -102,14 +104,24 @@ export function useSnapshot(
     key: string
     message: string
   } | null>(null)
-  const key = JSON.stringify([scope, selectedMonth])
+  let path: string | null = null
+  let invalid: string | null = null
+  if (enabled) {
+    try {
+      path = buildSnapshotPath(selectedMonth, filters)
+    } catch (err) {
+      invalid = err instanceof Error ? err.message : t('Bộ lọc không hợp lệ.')
+    }
+  }
+  const key = JSON.stringify([scope, path])
   const data = enabled && result?.key === key ? result.data : null
-  const error = enabled && failure?.key === key ? failure.message : null
+  const error =
+    invalid ?? (enabled && failure?.key === key ? failure.message : null)
 
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled || !path) return
     const controller = new AbortController()
-    apiFetch<unknown>(`/dashboard?month=${encodeURIComponent(selectedMonth)}`, {
+    apiFetch<unknown>(path, {
       signal: controller.signal,
     })
       .then(({ data: value }) => {
@@ -127,7 +139,7 @@ export function useSnapshot(
           })
       })
     return () => controller.abort()
-  }, [key, enabled, selectedMonth])
+  }, [key, enabled, selectedMonth, path])
 
-  return { data, error, loading: enabled && !data && !error }
+  return { data, error, loading: enabled && !!path && !data && !error }
 }
