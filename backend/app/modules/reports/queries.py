@@ -6,7 +6,39 @@ returns one sentinel row with a null identity when it has no data, so the genera
 instant is always read from the same snapshot.
 """
 
-SALES = """
+
+def selection_where(column, scalar, plural, sql_type):
+    """Only fixed SQL identifiers call this helper; all selected values remain bound."""
+    return (
+        f"(CAST(:{scalar} AS {sql_type}) IS NULL OR {column}=:{scalar})"
+        f" AND (CAST(:{plural} AS {sql_type}[]) IS NULL"
+        f" OR {column}=ANY(CAST(:{plural} AS {sql_type}[])))"
+    )
+
+
+TOTAL_FIELDS = {
+    "sales": ("numberOfIssues", "salesAmount"),
+    "debt": ("openingDebt", "debtIncrease", "paidAmount", "closingDebt"),
+    "product-sales": ("salesAmount",),
+    "collections": (
+        "receiptCount",
+        "cashAmount",
+        "bankTransferAmount",
+        "onlineAmount",
+        "totalAmount",
+    ),
+}
+
+
+def total_columns(kind):
+    # Window sums include every filtered row, before service pagination, and keep
+    # the null-identity sentinel with exact zero totals on an empty result.
+    return ", ".join(
+        f'coalesce(sum(f."{name}") OVER (),0) AS "__total_{name}"' for name in TOTAL_FIELDS[kind]
+    )
+
+
+SALES = f"""
 WITH issues AS MATERIALIZED (
   SELECT d."agencyId", count(*) AS "numberOfIssues", sum(d."totalAmount") AS "salesAmount"
   FROM dms.document d
@@ -18,10 +50,11 @@ WITH issues AS MATERIALIZED (
 ), filtered AS (
   SELECT i.*, a.code AS "agencyCode", a.name AS "agencyName"
   FROM issues i JOIN dms.agency a ON a.id=i."agencyId"
-  WHERE (CAST(:agencyId AS bigint) IS NULL OR a.id=:agencyId)
-    AND (CAST(:typeId AS integer) IS NULL OR a."typeId"=:typeId)
+  WHERE {selection_where("a.id", "agencyId", "agencyIds", "bigint")}
+    AND {selection_where('a."typeId"', "typeId", "typeIds", "integer")}
 )
 SELECT statement_timestamp() AS "__generatedAt", company.gross AS "__companySalesAmount",
+  {total_columns("sales")},
   f."agencyId", f."agencyCode", f."agencyName", f."numberOfIssues", f."salesAmount",
   -- Round the scaled integer ratio once (half up, 4 decimals), avoiding double rounding.
   CASE WHEN company.gross=0 THEN 0 ELSE
@@ -30,7 +63,7 @@ SELECT statement_timestamp() AS "__generatedAt", company.gross AS "__companySale
 FROM company LEFT JOIN filtered f ON true
 """
 
-DEBT = """
+DEBT = f"""
 WITH moves AS (
   SELECT d."agencyId",
     coalesce(sum(d."totalAmount") FILTER (WHERE d.kind='STOCK_ISSUE'
@@ -52,15 +85,15 @@ WITH moves AS (
     m."openingDebt"+m."debtIncrease"-m."paidAmount" AS "closingDebt"
   FROM moves m JOIN dms.agency a ON a.id=m."agencyId"
   WHERE (m."openingDebt"<>0 OR m.movements>0)
-    AND (CAST(:agencyId AS bigint) IS NULL OR a.id=:agencyId)
-    AND (CAST(:typeId AS integer) IS NULL OR a."typeId"=:typeId)
-    AND (CAST(:wardId AS integer) IS NULL OR a."wardId"=:wardId)
+    AND {selection_where("a.id", "agencyId", "agencyIds", "bigint")}
+    AND {selection_where('a."typeId"', "typeId", "typeIds", "integer")}
+    AND {selection_where('a."wardId"', "wardId", "wardIds", "integer")}
 )
-SELECT statement_timestamp() AS "__generatedAt", f.*
+SELECT statement_timestamp() AS "__generatedAt", {total_columns("debt")}, f.*
 FROM (SELECT 1) moment LEFT JOIN filtered f ON true
 """
 
-INVENTORY = """
+INVENTORY = f"""
 WITH moves AS (
   SELECT l."productId",
     coalesce(sum(CASE WHEN d.kind='STOCK_RECEIPT' THEN l.quantity ELSE -l.quantity END)
@@ -83,20 +116,20 @@ WITH moves AS (
       -coalesce(m."issueQuantity",0) AS "closingStock"
   FROM dms.product p JOIN dms.unit u ON u.id=p."unitId"
   LEFT JOIN moves m ON m."productId"=p.id
-  WHERE (CAST(:productId AS bigint) IS NULL OR p.id=:productId)
+  WHERE {selection_where("p.id", "productId", "productIds", "bigint")}
 )
 SELECT statement_timestamp() AS "__generatedAt", f.*
 FROM (SELECT 1) moment LEFT JOIN filtered f ON true
 """
 
-PRODUCT_SALES = """
+PRODUCT_SALES = f"""
 WITH amounts AS MATERIALIZED (
   SELECT l."productId", count(DISTINCT d.id) AS "numberOfIssues",
     sum(l.quantity) AS "soldQuantity", sum(l."lineAmount") AS "salesAmount"
   FROM dms.document d JOIN dms.document_line l ON l."documentId"=d.id
   WHERE d.kind='STOCK_ISSUE' AND d.status='POSTED'
     AND d."businessDate">=CAST(:fromDate AS date) AND d."businessDate"<CAST(:toDate AS date)
-    AND (CAST(:agencyId AS bigint) IS NULL OR d."agencyId"=:agencyId)
+    AND {selection_where('d."agencyId"', "agencyId", "agencyIds", "bigint")}
   GROUP BY l."productId"
 ), scope AS (
   SELECT coalesce(sum("salesAmount"),0) AS gross FROM amounts
@@ -104,13 +137,14 @@ WITH amounts AS MATERIALIZED (
   SELECT a."productId", p.code AS "productCode", p.name AS "productName", p."unitId",
     u.name AS "unitName", a."numberOfIssues", a."soldQuantity", a."salesAmount"
   FROM amounts a JOIN dms.product p ON p.id=a."productId" JOIN dms.unit u ON u.id=p."unitId"
-  WHERE (CAST(:productId AS bigint) IS NULL OR a."productId"=:productId)
+  WHERE {selection_where('a."productId"', "productId", "productIds", "bigint")}
 )
-SELECT statement_timestamp() AS "__generatedAt", scope.gross AS "__allProductsSalesAmount", f.*
+SELECT statement_timestamp() AS "__generatedAt", scope.gross AS "__allProductsSalesAmount",
+  {total_columns("product-sales")}, f.*
 FROM scope LEFT JOIN filtered f ON true
 """
 
-COLLECTIONS = """
+COLLECTIONS = f"""
 WITH filtered AS (
   SELECT d."businessDate", count(*) AS "receiptCount",
     coalesce(sum(d."totalAmount") FILTER (WHERE d."receiptType"='CASH'),0) AS "cashAmount",
@@ -121,11 +155,11 @@ WITH filtered AS (
   FROM dms.document d
   WHERE d.kind='PAYMENT_RECEIPT' AND d.status='POSTED'
     AND d."businessDate">=CAST(:fromDate AS date) AND d."businessDate"<CAST(:toDate AS date)
-    AND (CAST(:agencyId AS bigint) IS NULL OR d."agencyId"=:agencyId)
-    AND (CAST(:receiptType AS text) IS NULL OR d."receiptType"=:receiptType)
+    AND {selection_where('d."agencyId"', "agencyId", "agencyIds", "bigint")}
+    AND {selection_where('d."receiptType"', "receiptType", "receiptTypes", "text")}
   GROUP BY d."businessDate"
 )
-SELECT statement_timestamp() AS "__generatedAt", f.*
+SELECT statement_timestamp() AS "__generatedAt", {total_columns("collections")}, f.*
 FROM (SELECT 1) moment LEFT JOIN filtered f ON true
 """
 
