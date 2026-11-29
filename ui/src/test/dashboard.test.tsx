@@ -753,7 +753,7 @@ describe(
       ).toHaveLength(0)
       fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
       await waitFor(() =>
-        expect(callsTo('/reports/product-sales?')).toHaveLength(3),
+        expect(callsTo('/reports/product-sales?')).toHaveLength(2),
       )
       expect(callsTo('/reports/sales?').at(-1)!.getAll('typeIds')).toEqual([
         '3',
@@ -768,36 +768,28 @@ describe(
       ).toEqual(['1', '2'])
       expect(callsTo('/reports/collections?')).toHaveLength(2)
       const productQueries = callsTo('/reports/product-sales?').slice(1)
-      expect(productQueries).toHaveLength(2)
+      expect(productQueries).toHaveLength(1)
       productQueries.forEach((params) =>
         expect(params.getAll('agencyIds')).toEqual(['1', '2']),
       )
-      const productFocus = productQueries.find((params) =>
-        params.has('productIds'),
-      )!
-      expect(productFocus.getAll('productIds')).toEqual(['11', '12'])
-      expect(productFocus.get('limit')).toBe('2')
-      expect(
-        callsTo('/reports/inventory?').at(-1)!.getAll('productIds'),
-      ).toEqual(['11', '12'])
-      expect(callsTo('/reports/inventory?')).toHaveLength(2)
+      expect(productQueries[0]!.has('productIds')).toBe(false)
+      expect(callsTo('/reports/inventory?')).toHaveLength(1)
       expect(callsTo('/dashboard?')).toHaveLength(1)
       expect(kpi('Doanh số').textContent).toContain('(1.500 ₫)')
       expect(
         card('Ma trận đại lý').querySelectorAll('tbody tr[aria-selected=true]'),
       ).toHaveLength(2)
       showTable('Thu tiền theo hình thức')
-      const focus = await screen.findByRole('region', {
-        name: 'Đối tượng đang chọn',
-      })
-      await waitFor(() =>
-        expect(focus.textContent).toContain(formatVND('987654321')),
-      )
-      expect(focus.textContent).toContain('MH-01 — Gạo thơm')
-      expect(focus.textContent).toContain('MH-02 — Dầu ăn')
-      expect(focus.textContent).toContain('13 Kg')
-      expect(focus.textContent).toContain('7 Chai')
-      expect(focus.textContent).toContain('4 đã chọn')
+      for (const amount of ['400', '200', '100'])
+        expect(card('Thu tiền theo hình thức').textContent).toContain(
+          formatVND(amount),
+        )
+      expect(
+        screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
+      ).toBeNull()
+      expect(
+        screen.getByRole('button', { name: 'Mặt hàng 2 đã chọn' }),
+      ).toBeTruthy()
       expect(
         screen.queryByRole('list', { name: 'Bộ lọc đang áp dụng' }),
       ).toBeNull()
@@ -854,7 +846,7 @@ describe(
       expect(callsTo('/reports/debt?')).toHaveLength(1)
     })
 
-    it('batches multiple product focus selections and preserves local table membership', async () => {
+    it('preserves local product membership without fetching removed summary cards', async () => {
       await ready()
       showTable('Mặt hàng bán chạy')
       const productCard = card('Mặt hàng bán chạy')
@@ -865,89 +857,49 @@ describe(
         name: 'Lọc theo mặt hàng MH-02 — Dầu ăn',
       })
       fireEvent.click(first)
-      await waitFor(() =>
-        expect(callsTo('/reports/product-sales?')).toHaveLength(2),
-      )
+      expect(first.getAttribute('aria-pressed')).toBe('true')
       fireEvent.click(second)
-      await waitFor(() =>
-        expect(callsTo('/reports/product-sales?')).toHaveLength(3),
-      )
-      const last = callsTo('/reports/product-sales?').at(-1)!
-      expect(last.getAll('productIds')).toEqual(['11', '12'])
-      expect(last.get('limit')).toBe('2')
+      expect(callsTo('/reports/product-sales?')).toHaveLength(1)
+      expect(callsTo('/reports/inventory?')).toHaveLength(1)
       expect(first.getAttribute('aria-pressed')).toBe('true')
       expect(second.getAttribute('aria-pressed')).toBe('true')
-      const focus = screen.getByRole('region', { name: 'Đối tượng đang chọn' })
-      await waitFor(() => expect(focus.textContent).toContain('13 Kg'))
-      expect(focus.textContent).toContain('7 Chai')
+      expect(
+        screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
+      ).toBeNull()
+      expect(productCard.textContent).toContain('13 Kg')
+      expect(productCard.textContent).toContain('7 Chai')
       fireEvent.click(first)
-      await waitFor(() =>
-        expect(callsTo('/reports/product-sales?')).toHaveLength(4),
-      )
-      expect(callsTo('/reports/product-sales?').at(-1)!.get('productId')).toBe(
-        '12',
-      )
+      expect(callsTo('/reports/product-sales?')).toHaveLength(1)
       expect(first.getAttribute('aria-pressed')).toBe('false')
       expect(second.getAttribute('aria-pressed')).toBe('true')
     })
 
-    it.each(['empty', 'zero', 'error'] as const)(
-      'keeps product focus %s explicit without falling back to another product',
-      async (mode) => {
-        let failing = mode === 'error'
-        mockDashboardApi({
-          '/reports/': (path) => {
-            const params = new URL(path, 'http://test').searchParams
-            if (!params.has('productId')) return reportResponse(path)
-            if (failing) return new Error('Selected products unavailable')
-            const result = reportResponse(path, mode === 'empty')
-            if (mode !== 'zero') return result
-            return {
-              ...result,
-              items: result.items.map((row) =>
-                'soldQuantity' in row
-                  ? { ...row, soldQuantity: '0', salesAmount: '0' }
-                  : { ...row, closingStock: '0' },
-              ),
-            }
-          },
-        })
-        await ready()
-        showTable('Mặt hàng bán chạy')
-        fireEvent.click(
-          within(card('Mặt hàng bán chạy')).getByRole('button', {
-            name: 'Lọc theo mặt hàng MH-02 — Dầu ăn',
-          }),
-        )
-        const focus = screen.getByRole('region', {
-          name: 'Đối tượng đang chọn',
-        })
-        if (mode === 'empty') {
-          expect(
-            await within(focus).findByText('Không có kết quả phù hợp.'),
-          ).toBeTruthy()
-          expect(focus.textContent).not.toContain('Gạo thơm')
-        } else if (mode === 'zero') {
-          await waitFor(() => expect(focus.textContent).toContain('0 Chai'))
-          expect(within(focus).getByText('0 ₫')).toBeTruthy()
-          expect(focus.textContent).not.toContain('Không có kết quả phù hợp.')
-        } else {
-          expect(
-            await within(focus).findByText(/Selected products unavailable/),
-          ).toBeTruthy()
-          expect(focus.querySelector('dl')!.textContent).toBe('')
-          failing = false
-          fireEvent.click(
-            within(focus).getByRole('button', { name: 'Thử lại' }),
-          )
-          await waitFor(() => expect(focus.textContent).toContain('7 Chai'))
-          expect(focus.textContent).not.toContain(
-            'Selected products unavailable',
-          )
-        }
-        expect(callsTo('/dashboard?')).toHaveLength(1)
-      },
-    )
+    it('does not call removed focus-only endpoints when highlighting a product', async () => {
+      mockDashboardApi({
+        '/reports/': (path) => {
+          const params = new URL(path, 'http://test').searchParams
+          if (params.has('productId') || params.has('productIds'))
+            throw new Error('Removed summary endpoint must not be called')
+          return reportResponse(path)
+        },
+      })
+      await ready()
+      showTable('Mặt hàng bán chạy')
+      fireEvent.click(
+        within(card('Mặt hàng bán chạy')).getByRole('button', {
+          name: 'Lọc theo mặt hàng MH-02 — Dầu ăn',
+        }),
+      )
+      expect(
+        screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
+      ).toBeNull()
+      expect(callsTo('/reports/product-sales?')).toHaveLength(1)
+      expect(callsTo('/reports/inventory?')).toHaveLength(1)
+      expect(
+        screen.queryByText('Removed summary endpoint must not be called'),
+      ).toBeNull()
+      expect(callsTo('/dashboard?')).toHaveLength(1)
+    })
 
     it('rejects fifty-one staged selections without fetching reports and accepts fifty', async () => {
       mockDashboardApi({
@@ -1017,14 +969,14 @@ describe(
       const selected = matrix.querySelector('tbody tr[aria-selected=true]')!
       expect(selected.textContent).toContain('Đại lý Bình Minh')
       expect(matrix.querySelectorAll('tbody tr.opacity-55').length).toBe(1)
-      const focus = await screen.findByRole('region', {
-        name: 'Đối tượng đang chọn',
-      })
-      expect(focus.textContent).toContain('Doanh số của đại lý')
-      expect(focus.textContent).toContain('1.200 ₫')
-      expect(focus.textContent).toContain('3.000 ₫')
+      expect(
+        screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
+      ).toBeNull()
+      expect(selected.textContent).toContain('1.200 ₫')
+      expect(selected.textContent).toContain('3.000 ₫')
+      showTable('Thu tiền theo hình thức')
       await waitFor(() =>
-        expect(focus.textContent).toContain('Đã thu từ đại lý100 ₫'),
+        expect(card('Thu tiền theo hình thức').textContent).toContain('100 ₫'),
       )
 
       fireEvent.click(screen.getByText('Xóa bộ lọc'))
@@ -1058,7 +1010,7 @@ describe(
       ).toBeNull()
     })
 
-    it('cross-filters by product and loads the product focus', async () => {
+    it('cross-highlights a product without adding a summary strip or extra API reads', async () => {
       await ready()
       await within(card('Mặt hàng bán chạy')).findByLabelText(
         'Kiểu hiển thị Mặt hàng bán chạy',
@@ -1072,22 +1024,13 @@ describe(
       expect(
         screen.queryByRole('list', { name: 'Bộ lọc đang áp dụng' }),
       ).toBeNull()
-      await waitFor(() =>
-        expect(
-          callsTo('/reports/inventory?').some(
-            (params) => params.get('productId') === '12',
-          ),
-        ).toBe(true),
-      )
-      const focusSales = callsTo('/reports/product-sales?').find(
-        (params) => params.get('productId') === '12',
-      )!
-      expect(focusSales.get('limit')).toBe('1')
-      const focus = await screen.findByRole('region', {
-        name: 'Đối tượng đang chọn',
-      })
-      await waitFor(() => expect(focus.textContent).toContain('7 Chai'))
-      expect(focus.textContent).toContain('700 ₫')
+      expect(callsTo('/reports/inventory?')).toHaveLength(1)
+      expect(callsTo('/reports/product-sales?')).toHaveLength(1)
+      expect(
+        screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
+      ).toBeNull()
+      expect(card('Mặt hàng bán chạy').textContent).toContain('7 Chai')
+      expect(card('Mặt hàng bán chạy').textContent).toContain('700 ₫')
     })
 
     it('shows empty states when the period has no data', async () => {
