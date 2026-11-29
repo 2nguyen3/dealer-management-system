@@ -7,7 +7,7 @@ last day of the previous month, so exclusion and month boundaries are always exe
 from decimal import Decimal
 
 import pytest
-from sqlalchemy import event
+from sqlalchemy import event, text
 from sqlalchemy.orm import Session
 
 from app.common.pagination import CursorCodec
@@ -26,6 +26,171 @@ def reports(engine):
 
 def by_id(response, field):
     return {getattr(row, field): row for row in response.items}
+
+
+@pytest.fixture
+def distinct_agency_types(engine, world):
+    with engine.begin() as connection:
+        connection.execute(
+            text('UPDATE dms.agency SET "typeId"=2 WHERE id=:id'),
+            {"id": world.second_agency},
+        )
+
+
+def test_sales_product_lines_distinct_issues_ward_scope_and_global_denominator(
+    reports, ledger, world, dates, stocked, distinct_agency_types
+):
+    ledger.post("STOCK_ISSUE", issue(world.agency, (world.noodles, 1), (world.rice, "1.5")))
+    ledger.post("STOCK_ISSUE", issue(world.agency, (world.rice, "0.5")))
+    ledger.post("STOCK_ISSUE", issue(world.agency, (world.noodles, 2)))
+    ledger.post("STOCK_ISSUE", issue(world.second_agency, (world.noodles, 1), (world.rice, 2)))
+    cancelled = ledger.post("STOCK_ISSUE", issue(world.agency, (world.rice, 3)))
+    ledger.cancel("STOCK_ISSUE", cancelled)
+    ledger.draft("STOCK_ISSUE", issue(world.agency, (world.rice, 4)))
+    ledger.post(
+        "STOCK_ISSUE", issue(world.agency, (world.rice, 1), business_date=dates["previousLast"])
+    )
+    filters = {
+        "agencyIds": [str(world.agency), str(world.second_agency)],
+        "typeIds": [1, 2],
+        "wardIds": [1, 2],
+        "productIds": [str(world.rice)],
+    }
+    selected = reports.read("sales", dates["start"], dates["end"], filters=filters, limit=1)
+    assert selected.pagination.hasMore and len(selected.items) == 1
+    assert selected.totals.model_dump(mode="json") == {
+        "numberOfIssues": 3,
+        "salesAmount": "81600",
+        "companySalesAmount": "489600",
+    }
+    mine = selected.items[0]
+    assert mine.agencyId == str(world.agency)
+    assert (mine.numberOfIssues, mine.salesAmount, mine.salesRate) == (2, 40800, Decimal("8.3333"))
+    narrowed_filters = filters | {
+        "wardId": 1,
+        "typeId": 1,
+        "productIds": [str(world.rice), str(world.noodles)],
+        "productId": str(world.rice),
+    }
+    narrowed = reports.read("sales", dates["start"], dates["end"], filters=narrowed_filters)
+    assert [(row.agencyId, row.numberOfIssues, row.salesAmount) for row in narrowed.items] == [
+        (str(world.agency), 2, 40800)
+    ]
+    assert narrowed.totals.companySalesAmount == 489600
+    all_lines = reports.read(
+        "sales",
+        dates["start"],
+        dates["end"],
+        filters=filters | {"wardId": 1, "productIds": [str(world.rice), str(world.noodles)]},
+    )
+    assert all_lines.totals.numberOfIssues == 3  # Four matched lines in only three issues.
+    assert all_lines.totals.salesAmount == 346800
+    for restriction in (
+        {"wardId": 3},
+        {"wardId": 1, "wardIds": [2]},
+        {"productId": str(world.noodles)},
+        {"productIds": [str(world.unpriced)]},
+        {"typeId": 2, "wardId": 1},
+    ):
+        empty = reports.read("sales", dates["start"], dates["end"], filters=filters | restriction)
+        assert empty.items == [] and empty.totals.salesAmount == empty.totals.numberOfIssues == 0
+        assert empty.totals.companySalesAmount == 489600
+    export = reports.read("sales", dates["start"], dates["end"], filters=filters, export=True)
+    assert len(export["rows"]) == 2
+    assert export["totals"] == selected.totals.model_dump(mode="json")
+    assert export["filters"]["productIds"] == [str(world.rice)]
+
+
+def test_product_sales_type_and_ward_scope_denominator_ignores_only_product(
+    reports, ledger, world, dates, stocked, distinct_agency_types
+):
+    ledger.post("STOCK_ISSUE", issue(world.agency, (world.noodles, 2), (world.rice, "1.5")))
+    ledger.post("STOCK_ISSUE", issue(world.second_agency, (world.noodles, 1), (world.rice, 2)))
+    filters = {
+        "agencyIds": [str(world.agency), str(world.second_agency)],
+        "typeIds": [1, 2],
+        "wardIds": [1, 2],
+        "productIds": [str(world.rice)],
+    }
+    selected = reports.read("product-sales", dates["start"], dates["end"], filters=filters)
+    assert selected.items[0].soldQuantity == Decimal("3.5")
+    assert selected.totals.salesAmount == 71400
+    assert selected.totals.allProductsSalesAmount == 377400
+    for scope in ({"typeId": 1}, {"wardId": 1}, {"typeIds": [1]}, {"wardIds": [1]}):
+        scoped = filters | scope
+        result = reports.read("product-sales", dates["start"], dates["end"], filters=scoped)
+        assert result.items[0].soldQuantity == Decimal("1.5")
+        assert result.items[0].numberOfIssues == 1
+        assert result.totals.salesAmount == 30600
+        assert result.totals.allProductsSalesAmount == 234600
+        export = reports.read(
+            "product-sales", dates["start"], dates["end"], filters=scoped, export=True
+        )
+        assert export["totals"] == result.totals.model_dump(mode="json")
+    missing_product = reports.read(
+        "product-sales",
+        dates["start"],
+        dates["end"],
+        filters=filters | {"wardId": 1, "productId": str(world.noodles)},
+    )
+    assert missing_product.items == [] and missing_product.totals.salesAmount == 0
+    assert missing_product.totals.allProductsSalesAmount == 234600
+    for scope in (
+        {"typeId": 1, "typeIds": [2]},
+        {"wardId": 1, "wardIds": [2]},
+        {"typeIds": [2], "wardIds": [1]},
+    ):
+        empty = reports.read("product-sales", dates["start"], dates["end"], filters=filters | scope)
+        assert empty.items == [] and empty.totals.allProductsSalesAmount == 0
+
+
+def test_collections_type_and_ward_restrict_actual_receipts_and_export_scope(
+    reports, ledger, world, dates, stocked, distinct_agency_types
+):
+    for agency in (world.agency, world.second_agency):
+        ledger.post("STOCK_ISSUE", issue(agency, (world.noodles, 2)))
+    ledger.post("PAYMENT_RECEIPT", payment(world.agency, 10000, "CASH"))
+    ledger.post("PAYMENT_RECEIPT", payment(world.agency, 20000, "BANK_TRANSFER"))
+    ledger.online(world.agency, 30000)
+    ledger.post("PAYMENT_RECEIPT", payment(world.second_agency, 40000, "CASH"))
+    ledger.online(world.second_agency, 50000)
+    filters = {
+        "agencyIds": [str(world.agency), str(world.second_agency)],
+        "typeIds": [1, 2],
+        "wardIds": [1, 2],
+        "receiptTypes": ["CASH", "ONLINE", "BANK_TRANSFER"],
+    }
+    all_receipts = reports.read("collections", dates["start"], dates["end"], filters=filters)
+    assert all_receipts.totals.totalAmount == 150000 and all_receipts.totals.receiptCount == 5
+    for scope in ({"typeId": 1}, {"wardId": 1}, {"typeIds": [1]}, {"wardIds": [1]}):
+        scoped = filters | scope
+        result = reports.read("collections", dates["start"], dates["end"], filters=scoped)
+        assert result.totals.model_dump(mode="json") == {
+            "receiptCount": 3,
+            "cashAmount": "10000",
+            "bankTransferAmount": "20000",
+            "onlineAmount": "30000",
+            "totalAmount": "60000",
+        }
+        assert result.items[0].receiptCount == 3 and result.items[0].totalAmount == 60000
+        export = reports.read(
+            "collections", dates["start"], dates["end"], filters=scoped, export=True
+        )
+        assert export["totals"] == result.totals.model_dump(mode="json")
+    online = reports.read(
+        "collections",
+        dates["start"],
+        dates["end"],
+        filters=filters | {"typeId": 2, "wardId": 2, "receiptType": "ONLINE"},
+    )
+    assert online.totals.receiptCount == 1 and online.totals.totalAmount == 50000
+    for scope in (
+        {"typeId": 1, "typeIds": [2]},
+        {"wardId": 1, "wardIds": [2]},
+        {"typeIds": [2], "wardIds": [1]},
+    ):
+        empty = reports.read("collections", dates["start"], dates["end"], filters=filters | scope)
+        assert empty.items == [] and empty.totals.receiptCount == empty.totals.totalAmount == 0
 
 
 def test_plural_sales_and_debt_intersections_keep_company_scope(
@@ -187,8 +352,9 @@ def test_plural_cursor_reorders_equivalently_and_rejects_changed_selection(
     assert error.value.code == "INVALID_CURSOR"
 
 
+@pytest.mark.parametrize("kind", ["sales", "product-sales", "collections"])
 def test_plural_query_count_and_read_only_plan_are_independent_of_selection_size(
-    reports, ledger, world, dates, stocked
+    kind, reports, ledger, world, dates, stocked
 ):
     ledger.post("STOCK_ISSUE", issue(world.agency, (world.noodles, 1)))
     statements = []
@@ -201,16 +367,28 @@ def test_plural_query_count_and_read_only_plan_are_independent_of_selection_size
         for count in (1, 50):
             before = len(statements)
             reports.read(
-                "sales",
+                kind,
                 dates["start"],
                 dates["end"],
-                filters={"agencyIds": [str(world.agency + i) for i in range(count)]},
+                filters={
+                    "agencyIds": [str(world.agency + i) for i in range(count)],
+                    "typeIds": list(range(1, count + 1)),
+                    "wardIds": list(range(1, count + 1)),
+                    **(
+                        {"productIds": [str(world.noodles + i) for i in range(count)]}
+                        if kind != "collections"
+                        else {}
+                    ),
+                },
             )
             assert len(statements) - before == 1
     finally:
         event.remove(reports.session.bind, "before_cursor_execute", capture)
     statement, parameters = statements[-1]
     assert len(parameters["agencyIds"]) == 50
+    assert len(parameters["typeIds"]) == len(parameters["wardIds"]) == 50
+    if kind != "collections":
+        assert len(parameters["productIds"]) == 50
     # EXPLAIN without ANALYZE only plans this read, against the disposable test DB.
     plan = (
         reports.session.connection()
