@@ -64,6 +64,9 @@ Workspace pages follow main header, controls, content. `PageHeader` portals the
 page title, guide, favourite and actions into the single shell header through
 `PageHeaderHostContext`; no secondary title banner is rendered in the page.
 Route-backed catalogue/administration tabs remain in the content area.
+The header is compact and icon-free; actions follow a wrapping inline order rather
+than fixed grid areas. Sidebar group labels have no decorative function counts,
+and KPI cards have no default first-card emphasis.
 The sidebar is 304px wide and becomes a drawer below 1200px. Tables scroll within their own
 panel; segmented controls wrap on narrow screens. Reduced motion disables entry
 effects, and charts render immediately rather than waiting for draw animations.
@@ -80,6 +83,27 @@ filters and cursor pagination. Their totals remain explicitly page-scoped.
 Operational lists retain their tables, forms and essential context, not duplicate
 chart dashboards. Catalogue, rules, users, permissions, audit logs and profile do
 not have analytics dashboards. Reports retain their existing route and export flow.
+
+Entity filters in reports and Dashboard use checkbox multi-selects. Selection stays
+in the popup until dismissed; the trigger shows one label or a selection count,
+never a growing row of chips. Checkbox changes stage the filter bar. One Apply
+commits it and one Clear resets it. Forms that require a single entity still use
+the single-value picker. Periods, sorting and page size remain single selections.
+The report query adapter sends one GET per affected report with repeated plural
+parameters for multiple values (up to 50 per dimension), preserving the old scalar
+path for one value. SQL owns totals and the matching full PDF/XLSX exports; the UI
+does not fan out requests or combine partially fetched reports. Catalogue popups
+debounce search, abort stale requests, and load the next 20 options only on request.
+
+The assistant has a 480px compact view and an expanded 1100px conversation/result
+workspace, which switches views on phones. Robot, cat, fox and owl mascots and an
+effects switch persist separately in `agentra-assistant-appearance`; the existing
+show/hide/position preference is unchanged. Reactions are finite and honor reduced
+motion. Existing reply tables can be viewed as column/line charts without inventing
+totals or combining units. Unsafe or non-numeric values remain exact table text;
+result view/metric choices survive expanding and collapsing. The renderer boundary
+is ready for future app content, but no external MCP App, arbitrary HTML, script or
+iframe runtime is enabled and the chat API is unchanged.
 
 Authentication uses a centered form and a locally hosted campus photograph from
 the official UIT website; the source URL is recorded in `AuthLayout.tsx`. Profile
@@ -115,6 +139,11 @@ account; credentials and session tokens are never written to the artifacts.
 selection, dropdown hit testing, keyboard handling and estimates at five widths;
 all non-auth API mutations are blocked. `node src/test/workspace_chrome_browser.cjs`
 checks the single header, sidebar, colour editor and light/dark filter controls.
+`node src/test/feedback_browser.cjs` checks compact header geometry, neutral KPIs,
+reachable refresh controls and absence of resize-triggered report requests after a
+single dashboard load. `node src/test/assistant_browser.cjs` uses intercepted API
+fixtures to verify mascots, effect preferences, responsive workspace/chart state
+and safe result rendering without calling a live model or writing business data.
 
 ## Interface languages
 
