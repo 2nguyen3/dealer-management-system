@@ -6,7 +6,7 @@ from app.core.exceptions import ApiError, AuthError
 from app.modules.auth.service import AuthService, utc_now
 from app.modules.auth.tokens import decode_access_token
 from app.modules.dashboard.repository import DashboardRepository
-from app.modules.dashboard.schemas import DashboardResponse, Month
+from app.modules.dashboard.schemas import DashboardFilters, DashboardResponse, Month
 
 DRAFT_READERS = {
     "stockReceipts": {"stock.receipt.prepare", "stock.receipt.post"},
@@ -50,8 +50,13 @@ class DashboardService:
         self.engine, self.settings, self.delivery = engine, settings, delivery
         self.limiter = limiter
 
-    def get(self, token, month):
+    def get(self, token, month, filters=None):
         bounds, months = month_bounds(month)
+        try:
+            filters = DashboardFilters.model_validate(filters or {})
+        except ValidationError:
+            raise ApiError(422, "VALIDATION_FAILED", "Invalid dashboard filters") from None
+        scope = {"filters": filters} if any(filters.model_dump().values()) else {}
         decode_access_token(self.settings, token, utc_now())
         with self.engine.connect() as connection:
             connection = connection.execution_options(
@@ -72,15 +77,16 @@ class DashboardService:
                     if not allowed.intersection(readers):
                         continue
                     if section == "agencies":
-                        result[section] = repo.agencies()
+                        result[section] = repo.agencies(**scope)
                     elif section == "sales":
-                        result[section] = repo.sales(bounds, months)
+                        result[section] = repo.sales(bounds, months, **scope)
                     elif section == "collections":
-                        result[section] = repo.collections(bounds)
+                        result[section] = repo.collections(bounds, **scope)
                     elif section == "debt":
-                        result[section] = repo.debt()
+                        result[section] = repo.debt(**scope)
                     else:
                         result[section] = repo.drafts(
-                            [key for key, codes in DRAFT_READERS.items() if allowed & codes]
+                            [key for key, codes in DRAFT_READERS.items() if allowed & codes],
+                            **scope,
                         )
                 return DashboardResponse.model_validate(result)
