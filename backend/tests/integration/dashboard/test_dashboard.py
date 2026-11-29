@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import event, text
 
 from tests.integration.reports.conftest import issue, payment, receipt
 
@@ -115,6 +116,166 @@ def test_previous_month_selection_keeps_current_balances(login, activity, dates)
     # Debt and drafts are current state, independent of the selected month.
     assert body["debt"]["totalDebt"] == "1156000"
     assert body["drafts"]["stockReceipts"] == 2
+
+
+def test_selected_agency_changes_authoritative_snapshot(login, activity, dates, world):
+    client = login("manager")
+    params = {"month": month_of(dates["today"])}
+    original = client.get("/api/v1/dashboard", params=params).json()
+    response = client.get(
+        "/api/v1/dashboard", params=params | {"agencyIds": str(world.second_agency)}
+    )
+    assert response.status_code == 200, response.text
+    selected = response.json()
+    assert selected["sales"]["salesAmount"] == "102000"
+    assert selected["sales"]["salesAmount"] != original["sales"]["salesAmount"]
+    assert selected["sales"]["issueCount"] == 1
+    assert selected["sales"]["monthlyTrend"][-2]["salesAmount"] == "0"
+    assert selected["agencies"] == {"total": 1, "active": 1}
+    assert selected["debt"]["totalDebt"] == "82000"
+    assert selected["collections"]["totalAmount"] == "20000"
+    assert selected["drafts"] == {"stockReceipts": 2, "stockIssues": 0, "paymentReceipts": 0}
+
+
+def test_product_lines_scope_sales_not_debt_collections_or_payment_drafts(
+    login, activity, dates, world, ledger
+):
+    ledger.post("STOCK_ISSUE", issue(world.agency, (world.noodles, 1), (world.rice, "1.25")))
+    ledger.post(
+        "STOCK_ISSUE",
+        issue(
+            world.agency,
+            (world.noodles, 1),
+            (world.rice, "0.5"),
+            business_date=dates["previousLast"],
+        ),
+    )
+    ledger.draft("STOCK_ISSUE", issue(world.agency, (world.noodles, 1), (world.rice, "0.5")))
+    ledger.draft("STOCK_RECEIPT", receipt((world.noodles, 1, 100000), (world.rice, "0.5", 20000)))
+    client = login("manager")
+    params = {"month": month_of(dates["today"]), "agencyIds": str(world.agency)}
+    all_products = client.get("/api/v1/dashboard", params=params).json()
+    rice = client.get("/api/v1/dashboard", params=params | {"productIds": str(world.rice)}).json()
+    assert (rice["sales"]["salesAmount"], rice["sales"]["issueCount"]) == ("25500", 1)
+    assert rice["sales"]["monthlyTrend"][-2]["salesAmount"] == "10200"
+    assert rice["sales"]["topProducts"][0]["soldQuantity"] == "1.25"
+    assert rice["sales"]["topProducts"][0]["numberOfIssues"] == 1
+    assert len(rice["sales"]["topProducts"]) == 1
+    for section in ("agencies", "debt", "collections"):
+        assert rice[section] == all_products[section]
+    assert rice["drafts"] == {"stockReceipts": 2, "stockIssues": 1, "paymentReceipts": 1}
+    both = client.get(
+        "/api/v1/dashboard",
+        params=list(params.items())
+        + [("productIds", str(world.rice)), ("productIds", str(world.noodles))],
+    ).json()
+    assert both["sales"] == all_products["sales"]
+    assert both["sales"]["issueCount"] == 2  # two lines of one issue count once
+    assert both["drafts"] == all_products["drafts"]
+    missing = client.get(
+        "/api/v1/dashboard", params=params | {"productIds": str(world.unpriced)}
+    ).json()
+    assert missing["sales"]["salesAmount"] == "0" and missing["sales"]["topProducts"] == []
+    assert missing["drafts"] == {"stockReceipts": 0, "stockIssues": 0, "paymentReceipts": 1}
+    assert missing["debt"] == all_products["debt"]
+    assert missing["collections"] == all_products["collections"]
+
+
+def test_all_dimensions_intersect_and_repeated_ids_union(login, activity, dates, world, engine):
+    with engine.begin() as connection:
+        connection.execute(
+            text('UPDATE dms.agency SET "typeId"=2 WHERE id=:id'), {"id": world.second_agency}
+        )
+    client = login("manager")
+    params = [("month", month_of(dates["today"]))]
+    union = client.get(
+        "/api/v1/dashboard",
+        params=params
+        + [
+            ("agencyIds", str(world.agency)),
+            ("agencyIds", str(world.second_agency)),
+            ("typeIds", "1"),
+            ("typeIds", "2"),
+            ("wardIds", "1"),
+            ("wardIds", "2"),
+        ],
+    ).json()
+    assert union["agencies"] == {"total": 2, "active": 2}
+    assert union["sales"]["salesAmount"] == "306000"
+    assert union["collections"]["totalAmount"] == "170000"
+    for dimension in ("typeIds", "wardIds"):
+        narrowed = client.get("/api/v1/dashboard", params=params + [(dimension, "2")]).json()
+        assert narrowed["agencies"] == {"total": 1, "active": 1}
+        assert narrowed["sales"]["salesAmount"] == "102000"
+        assert narrowed["debt"]["totalDebt"] == "82000"
+        assert narrowed["collections"]["totalAmount"] == "20000"
+        assert narrowed["drafts"] == {"stockReceipts": 2, "stockIssues": 0, "paymentReceipts": 0}
+    contradictory = client.get(
+        "/api/v1/dashboard",
+        params=params
+        + [
+            ("agencyIds", str(world.second_agency)),
+            ("typeIds", "1"),
+            ("wardIds", "2"),
+            ("productIds", str(world.noodles)),
+        ],
+    ).json()
+    assert contradictory["agencies"] == {"total": 0, "active": 0}
+    assert contradictory["sales"]["salesAmount"] == "0"
+    assert contradictory["collections"]["receiptCount"] == 0
+    assert contradictory["debt"]["totalDebt"] == "0"
+    assert contradictory["drafts"] == {"stockReceipts": 1, "stockIssues": 0, "paymentReceipts": 0}
+
+
+def test_snapshot_query_count_is_constant_for_one_and_fifty_choices(
+    login, activity, dates, world, engine
+):
+    client = login("manager")
+    statements = []
+
+    def capture(connection, cursor, statement, parameters, context, executemany):
+        statements.append((statement, parameters))
+
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        counts = []
+        for size in (1, 50):
+            statements.clear()
+            response = client.get(
+                "/api/v1/dashboard",
+                params=[("month", month_of(dates["today"]))]
+                + [
+                    (field, str(value))
+                    for field in ("agencyIds", "typeIds", "wardIds", "productIds")
+                    for value in range(1, size + 1)
+                ],
+            )
+            assert response.status_code == 200, response.text
+            counts.append(len(statements))
+            projections = [(sql, values) for sql, values in statements if "ANY(CAST(" in sql]
+            assert len(projections) == 7
+            for sql, values in projections:
+                assert "CAST(%(" in sql and "ANY(" in sql
+                assert any(
+                    isinstance(value, list) and len(value) == size for value in values.values()
+                )
+        assert counts[0] == counts[1]
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+
+
+@pytest.mark.parametrize("month", ["0001-01", "9999-12"])
+def test_filtered_snapshot_preserves_postgresql_month_boundaries(login, activity, world, month):
+    response = login("manager").get(
+        "/api/v1/dashboard",
+        params={"month": month, "agencyIds": str(world.agency), "productIds": str(world.noodles)},
+    )
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["sales"]["salesAmount"] == "0"
+    assert body["sales"]["issueCount"] == 0
+    assert body["sales"]["monthlyTrend"][-1]["month"] == month
+    assert body["debt"]["totalDebt"] == "1074000"
 
 
 def test_over_limit_and_prepaid_agencies(login, ledger, world, dates, stocked):
