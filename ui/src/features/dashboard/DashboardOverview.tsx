@@ -32,6 +32,7 @@ import { formatDateTime, formatQuantity, formatVND } from '../../lib/formatters'
 import { useAuth } from '../authentication/useAuth'
 import {
   reports,
+  MAX_REPORT_SELECTIONS,
   month as validMonth,
   vietnamMonth,
   type ReportKind,
@@ -49,11 +50,11 @@ import {
   monthChoices,
   monthLabel,
   productLabel,
+  reportSelection,
   shortMonthLabel,
   trendDelta,
   visualFilters,
   type FilterKey,
-  type FilterValue,
   type Filters,
 } from './model'
 import { Slicers } from './Slicers'
@@ -96,10 +97,10 @@ function delta(ratio: number | null, upIsGood: boolean) {
 function filterNote(kind: ReportKind, filters: Filters): string | null {
   const keys = visualFilters(kind)
   const applied = (Object.keys(filterNames) as FilterKey[]).filter(
-    (key) => filters[key] && keys.includes(key),
+    (key) => filters[key].length > 0 && keys.includes(key),
   )
   const ignored = (Object.keys(filterNames) as FilterKey[]).filter(
-    (key) => filters[key] && !keys.includes(key),
+    (key) => filters[key].length > 0 && !keys.includes(key),
   )
   if (!applied.length && !ignored.length) return null
   return [
@@ -136,6 +137,8 @@ export function DashboardOverview({
   )
   const [monthError, setMonthError] = useState<string | null>(null)
   const [filters, setFilters] = useState<Filters>(emptyFilters)
+  const [draftFilters, setDraftFilters] = useState<Filters>(emptyFilters)
+  const [filterError, setFilterError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
   const scope = JSON.stringify([user?.id, grantKey, reload])
 
@@ -154,27 +157,27 @@ export function DashboardOverview({
   const productReport = useReport(query('product-sales'), scope)
   const collectionsReport = useReport(query('collections'), scope)
   const inventoryReport = useReport(query('inventory'), scope)
-  const productId = filters.productId?.id
+  const productIds = reportSelection(filters.productId)
   const productFocus = useReport(
-    productId && reportAllowed('product-sales')
+    filters.productId.length > 0 && reportAllowed('product-sales')
       ? buildReportQuery(
           'product-sales',
           selectedMonth,
           filters,
-          { productId },
-          '1',
+          { productId: productIds },
+          String(Math.max(1, filters.productId.length)),
         )
       : null,
     scope,
   )
   const stockFocus = useReport(
-    productId && reportAllowed('inventory')
+    filters.productId.length > 0 && reportAllowed('inventory')
       ? buildReportQuery(
           'inventory',
           selectedMonth,
           filters,
-          { productId },
-          '1',
+          { productId: productIds },
+          String(Math.max(1, filters.productId.length)),
         )
       : null,
     scope,
@@ -194,8 +197,8 @@ export function DashboardOverview({
   const periodLabel = t('Tháng {monthLabel}', {
     monthLabel: monthLabel(selectedMonth),
   })
-  const selectedAgency = filters.agencyId?.id ?? null
-  const selectedProduct = filters.productId?.id ?? null
+  const selectedAgencies = new Set(filters.agencyId)
+  const selectedProducts = new Set(filters.productId)
 
   const anyAgencyReport = (
     ['sales', 'debt', 'product-sales', 'collections'] as ReportKind[]
@@ -216,14 +219,43 @@ export function DashboardOverview({
     productId: reportAllowed('product-sales') || reportAllowed('inventory'),
   }
 
-  function setFilter(key: FilterKey, value: FilterValue | null) {
-    setFilters((current) => ({ ...current, [key]: value }))
+  function setFilter(key: FilterKey, values: string[]) {
+    setFilterError(null)
+    setDraftFilters((current) => ({ ...current, [key]: values }))
   }
-  function toggle(key: 'agencyId' | 'productId', value: FilterValue) {
-    setFilters((current) => ({
-      ...current,
-      [key]: current[key]?.id === value.id ? null : value,
-    }))
+  function applyFilters() {
+    const invalid = (Object.keys(draftFilters) as FilterKey[]).find(
+      (key) => draftFilters[key].length > MAX_REPORT_SELECTIONS,
+    )
+    if (invalid) {
+      setFilterError(
+        t('Chọn tối đa {count} giá trị cho {value}.', {
+          count: MAX_REPORT_SELECTIONS,
+          value: filterNames[invalid],
+        }),
+      )
+      return
+    }
+    setFilterError(null)
+    setFilters(draftFilters)
+  }
+  function toggle(key: 'agencyId' | 'productId', id: string) {
+    const selected = filters[key]
+    if (!selected.includes(id) && selected.length >= MAX_REPORT_SELECTIONS) {
+      setFilterError(
+        t('Chọn tối đa {count} giá trị cho {value}.', {
+          count: MAX_REPORT_SELECTIONS,
+          value: filterNames[key],
+        }),
+      )
+      return
+    }
+    setFilterError(null)
+    const values = selected.includes(id)
+      ? selected.filter((value) => value !== id)
+      : [...selected, id]
+    setFilters((current) => ({ ...current, [key]: values }))
+    setDraftFilters((current) => ({ ...current, [key]: values }))
   }
   function changeMonth(value: string) {
     if (!validMonth(value)) {
@@ -246,7 +278,7 @@ export function DashboardOverview({
             label={t('Doanh số')}
             {...money(sales.salesAmount)}
             icon={<TrendingUp />}
-            trendColor="var(--primary-foreground)"
+            trendColor="var(--chart-1)"
             {...delta(trendDelta(trend, selectedMonth, 'salesAmount'), true)}
             trend={trend.map((point) => toNumber(point.salesAmount))}
           />
@@ -411,7 +443,7 @@ export function DashboardOverview({
       }),
     }))
   const pickProduct = (row: ReportRow) =>
-    toggle('productId', { id: String(row.productId), label: productLabel(row) })
+    toggle('productId', String(row.productId))
 
   const debtFromReport = reportAllowed('debt')
   const debtSource = debtFromReport
@@ -451,7 +483,7 @@ export function DashboardOverview({
           : String(row.agencyCode),
     }))
   const pickAgency = (row: { readonly [key: string]: unknown }) =>
-    toggle('agencyId', { id: String(row.agencyId), label: agencyLabel(row) })
+    toggle('agencyId', String(row.agencyId))
   const pickAgencyBar = (rows: ReportRow[], datum: BarDatum) => {
     const row = rows.find((item) => String(item.agencyId) === datum.id)
     if (row) pickAgency(row)
@@ -532,58 +564,63 @@ export function DashboardOverview({
       .join(' · ') || null
 
   // ---------------------------------------------------------------- focus
-  const focusAgencySales = selectedAgency
-    ? salesRows.find((row) => String(row.agencyId) === selectedAgency)
-    : undefined
-  const focusAgencyDebt = selectedAgency
-    ? debtReport.page?.items.find(
-        (row) => String(row.agencyId) === selectedAgency,
-      )
-    : undefined
-  const focusProductSales = productFocus.page?.items[0]
-  const focusProductStock = stockFocus.page?.items[0]
-  const focusItems: { label: string; value: string }[] = []
-  if (selectedAgency) {
-    if (focusAgencySales)
-      focusItems.push(
-        {
-          label: t('Doanh số của đại lý'),
-          value: formatVND(String(focusAgencySales.salesAmount)),
-        },
-        {
-          label: t('Tỷ lệ doanh số'),
-          value: `${formatQuantity(String(focusAgencySales.salesRate))} %`,
-        },
-      )
-    if (focusAgencyDebt)
-      focusItems.push({
-        label: t('Nợ cuối kỳ của đại lý'),
-        value: formatVND(String(focusAgencyDebt.closingDebt)),
-      })
-    if (collectionTotals)
-      focusItems.push({
-        label: t('Đã thu từ đại lý'),
-        value: formatVND(String(collectionTotals.totalAmount)),
-      })
+  const focusItems: { context: string; label: string; value: string }[] = []
+  for (const row of salesRows.filter((row) =>
+    selectedAgencies.has(String(row.agencyId)),
+  )) {
+    focusItems.push(
+      {
+        context: agencyLabel(row),
+        label: t('Doanh số của đại lý'),
+        value: formatVND(String(row.salesAmount)),
+      },
+      {
+        context: agencyLabel(row),
+        label: t('Tỷ lệ doanh số'),
+        value: `${formatQuantity(String(row.salesRate))} %`,
+      },
+    )
   }
-  if (selectedProduct) {
-    if (focusProductSales)
-      focusItems.push(
-        {
-          label: t('Mặt hàng: số lượng bán'),
-          value: `${formatQuantity(String(focusProductSales.soldQuantity))} ${String(focusProductSales.unitName)}`,
-        },
-        {
-          label: t('Mặt hàng: doanh số'),
-          value: formatVND(String(focusProductSales.salesAmount)),
-        },
-      )
-    if (focusProductStock)
-      focusItems.push({
-        label: t('Mặt hàng: tồn cuối kỳ'),
-        value: `${formatQuantity(String(focusProductStock.closingStock))} ${String(focusProductStock.unitName)}`,
-      })
+  for (const row of (debtReport.page?.items ?? []).filter((row) =>
+    selectedAgencies.has(String(row.agencyId)),
+  )) {
+    focusItems.push({
+      context: agencyLabel(row),
+      label: t('Nợ cuối kỳ của đại lý'),
+      value: formatVND(String(row.closingDebt)),
+    })
   }
+  if (selectedAgencies.size && collectionTotals)
+    focusItems.push({
+      context: t('{count} đã chọn', { count: selectedAgencies.size }),
+      label: t('Đã thu từ đại lý'),
+      value: formatVND(String(collectionTotals.totalAmount)),
+    })
+  for (const row of productFocus.page?.items ?? []) {
+    focusItems.push(
+      {
+        context: productLabel(row),
+        label: t('Mặt hàng: số lượng bán'),
+        value: `${formatQuantity(String(row.soldQuantity))} ${String(row.unitName)}`,
+      },
+      {
+        context: productLabel(row),
+        label: t('Mặt hàng: doanh số'),
+        value: formatVND(String(row.salesAmount)),
+      },
+    )
+  }
+  for (const row of stockFocus.page?.items ?? []) {
+    focusItems.push({
+      context: productLabel(row),
+      label: t('Mặt hàng: tồn cuối kỳ'),
+      value: `${formatQuantity(String(row.closingStock))} ${String(row.unitName)}`,
+    })
+  }
+  const focusLoading = productFocus.loading || stockFocus.loading
+  const focusError = [productFocus.error, stockFocus.error]
+    .filter(Boolean)
+    .join(' · ')
 
   const refreshing =
     snapshot.loading ||
@@ -593,6 +630,8 @@ export function DashboardOverview({
       productReport,
       collectionsReport,
       inventoryReport,
+      productFocus,
+      stockFocus,
     ].some((state) => state.loading)
 
   const retry = () => setReload((n) => n + 1)
@@ -606,31 +645,6 @@ export function DashboardOverview({
         actions={
           admitted && (
             <>
-              <p
-                role="status"
-                className="text-xs text-muted-foreground tabular-nums"
-              >
-                {data ? (
-                  <>
-                    {t('{periodLabel} · Cập nhật lúc', { periodLabel })}{' '}
-                    <time
-                      dateTime={data.asOf}
-                      className="font-medium text-foreground"
-                    >
-                      {formatDateTime(data.asOf)}
-                    </time>
-                  </>
-                ) : snapshot.loading ? (
-                  t('Đang tải dữ liệu…')
-                ) : (
-                  periodLabel
-                )}
-              </p>
-              <InfoTip label={t('Phạm vi số liệu')}>
-                {t(
-                  'Chỉ số tính cho toàn công ty và chỉ gồm phiếu đã ghi sổ. Công nợ, đại lý và phiếu nháp là số hiện tại; doanh số và thu tiền theo tháng đã chọn.',
-                )}
-              </InfoTip>
               <Button
                 variant="outline"
                 size="sm"
@@ -654,16 +668,46 @@ export function DashboardOverview({
           </Alert>
         ) : (
           <>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <p role="status" className="tabular-nums">
+                {data ? (
+                  <>
+                    {t('{periodLabel} · Cập nhật lúc', { periodLabel })}{' '}
+                    <time
+                      dateTime={data.asOf}
+                      className="font-medium text-foreground"
+                    >
+                      {formatDateTime(data.asOf)}
+                    </time>
+                  </>
+                ) : snapshot.loading ? (
+                  t('Đang tải dữ liệu…')
+                ) : (
+                  periodLabel
+                )}
+              </p>
+              <InfoTip label={t('Phạm vi số liệu')}>
+                {t(
+                  'Chỉ số tính cho toàn công ty và chỉ gồm phiếu đã ghi sổ. Công nợ, đại lý và phiếu nháp là số hiện tại; doanh số và thu tiền theo tháng đã chọn.',
+                )}
+              </InfoTip>
+            </div>
             <Slicers
               month={selectedMonth}
               months={months}
               onMonth={changeMonth}
-              filters={filters}
+              filters={draftFilters}
               available={slicers}
               onFilter={setFilter}
-              onReset={() => setFilters(emptyFilters)}
+              onApply={applyFilters}
+              onReset={() => {
+                setDraftFilters(emptyFilters)
+                setFilters(emptyFilters)
+                setFilterError(null)
+              }}
             />
             {monthError && <Alert type="error">{monthError}</Alert>}
+            {filterError && <Alert type="error">{filterError}</Alert>}
 
             <section aria-label={t('Chỉ số chính')} className="space-y-3">
               {snapshot.error ? (
@@ -710,17 +754,8 @@ export function DashboardOverview({
                   )}
                   {kpis.length > 0 && (
                     <Stagger className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 @min-[1440px]:grid-cols-6 [&_[data-slot=card]]:h-full [&_[data-slot=card]]:p-4">
-                      {kpis.map((kpi, index) => (
-                        <StaggerItem
-                          key={kpi.key}
-                          className={
-                            index === 0
-                              ? '[&>[data-slot=card]]:bg-primary [&>[data-slot=card]]:text-primary-foreground [&_p]:text-primary-foreground [&_.text-muted-foreground]:text-primary-foreground/80 [&_[aria-hidden=true].bg-muted]:bg-primary-foreground/15 [&_[aria-hidden=true].bg-muted]:text-primary-foreground [&_[class*=bg-success]]:bg-card [&_[class*=bg-destructive]]:bg-card'
-                              : undefined
-                          }
-                        >
-                          {kpi.node}
-                        </StaggerItem>
+                      {kpis.map((kpi) => (
+                        <StaggerItem key={kpi.key}>{kpi.node}</StaggerItem>
                       ))}
                     </Stagger>
                   )}
@@ -728,7 +763,8 @@ export function DashboardOverview({
               )}
             </section>
 
-            {focusItems.length > 0 && (
+            {(focusItems.length > 0 ||
+              (selectedProducts.size > 0 && slicers.productId)) && (
               <section
                 aria-label={t('Đối tượng đang chọn')}
                 className="animate-in rounded-[18px] border bg-card p-4 duration-300 fade-in-0 slide-in-from-top-1"
@@ -738,17 +774,40 @@ export function DashboardOverview({
                     className="size-4 text-primary"
                     aria-hidden="true"
                   />
-                  {[filters.agencyId?.label, filters.productId?.label]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  {t('Đối tượng đang chọn')} ·{' '}
+                  {t('{count} đã chọn', {
+                    count: selectedAgencies.size + selectedProducts.size,
+                  })}
                 </h2>
+                {focusLoading && <p role="status">{t('Đang tải dữ liệu…')}</p>}
+                {focusError && (
+                  <Alert type="error">
+                    {focusError}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        if (productFocus.error) productFocus.retry()
+                        if (stockFocus.error) stockFocus.retry()
+                      }}
+                    >
+                      {t('Thử lại')}
+                    </Button>
+                  </Alert>
+                )}
+                {!focusLoading && !focusError && !focusItems.length && (
+                  <p>{t('Không có kết quả phù hợp.')}</p>
+                )}
                 <dl className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
                   {focusItems.map((item) => (
                     <div
-                      key={item.label}
+                      key={`${item.context}-${item.label}`}
                       className="rounded-lg border bg-card/80 px-3 py-2 shadow-xs"
                     >
                       <dt className="text-xs text-muted-foreground">
+                        <span className="block font-medium text-foreground">
+                          {item.context}
+                        </span>
                         {item.label}
                       </dt>
                       <dd className="text-lg font-semibold tabular-nums">
@@ -925,7 +984,7 @@ export function DashboardOverview({
                           key: String(row.productId),
                           label: String(row.productName),
                           detail: String(row.productCode),
-                          selected: String(row.productId) === selectedProduct,
+                          selected: selectedProducts.has(String(row.productId)),
                           onSelect: () => pickProduct(row),
                           selectLabel: t('Lọc theo mặt hàng {productLabel}', {
                             productLabel: productLabel(row),
@@ -947,7 +1006,7 @@ export function DashboardOverview({
                     <RankedBarChart
                       data={productBars}
                       seriesLabel={t('Doanh số')}
-                      selectedId={selectedProduct}
+                      selectedIds={selectedProducts}
                       onSelect={(datum) => {
                         const row = productSource.rows.find(
                           (item) => String(item.productId) === datum.id,
@@ -987,7 +1046,7 @@ export function DashboardOverview({
                           key: String(row.agencyId),
                           label: String(row.agencyName),
                           detail: String(row.agencyCode),
-                          selected: String(row.agencyId) === selectedAgency,
+                          selected: selectedAgencies.has(String(row.agencyId)),
                           onSelect: () => pickAgency(row),
                           selectLabel: t('Lọc theo đại lý {agencyLabel}', {
                             agencyLabel: agencyLabel(row),
@@ -1009,7 +1068,7 @@ export function DashboardOverview({
                     <RankedBarChart
                       data={salesBars}
                       seriesLabel={t('Doanh số')}
-                      selectedId={selectedAgency}
+                      selectedIds={selectedAgencies}
                       onSelect={(datum) => pickAgencyBar(salesRows, datum)}
                     />
                   </VisualCard>
@@ -1053,7 +1112,7 @@ export function DashboardOverview({
                           key: String(row.agencyId),
                           label: String(row.agencyName),
                           detail: String(row.agencyCode),
-                          selected: String(row.agencyId) === selectedAgency,
+                          selected: selectedAgencies.has(String(row.agencyId)),
                           onSelect: () => pickAgency(row),
                           selectLabel: t('Lọc theo đại lý {agencyLabel}', {
                             agencyLabel: agencyLabel(row),
@@ -1070,7 +1129,7 @@ export function DashboardOverview({
                         debtFromReport ? t('Nợ cuối kỳ') : t('Dư nợ hiện tại')
                       }
                       color="var(--chart-3)"
-                      selectedId={selectedAgency}
+                      selectedIds={selectedAgencies}
                       onSelect={(datum) =>
                         pickAgencyBar(debtSource.rows, datum)
                       }
@@ -1134,7 +1193,9 @@ export function DashboardOverview({
                             key: String(row.productId),
                             label: String(row.productName),
                             detail: `${String(row.productCode)} · ${String(row.unitName)}`,
-                            selected: String(row.productId) === selectedProduct,
+                            selected: selectedProducts.has(
+                              String(row.productId),
+                            ),
                             onSelect: () => pickProduct(row),
                             selectLabel: t('Lọc theo mặt hàng {productLabel}', {
                               productLabel: productLabel(row),
@@ -1162,7 +1223,7 @@ export function DashboardOverview({
                           data={stockBars}
                           seriesLabel={t('Tồn cuối kỳ')}
                           color="var(--chart-7)"
-                          selectedId={selectedProduct}
+                          selectedIds={selectedProducts}
                           onSelect={(datum) => {
                             const row = stockRows.find(
                               (item) => String(item.productId) === datum.id,
@@ -1208,13 +1269,8 @@ export function DashboardOverview({
                           sales: salesReport.page?.totals,
                           debt: debtReport.page?.totals,
                         }}
-                        selectedId={selectedAgency}
-                        onSelect={(row) =>
-                          toggle('agencyId', {
-                            id: row.agencyId,
-                            label: `${row.agencyCode} — ${row.agencyName}`,
-                          })
-                        }
+                        selectedIds={selectedAgencies}
+                        onSelect={(row) => toggle('agencyId', row.agencyId)}
                       />
                     </div>
                   </VisualCard>
