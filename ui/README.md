@@ -86,8 +86,14 @@ filters and cursor pagination. Their totals remain explicitly page-scoped.
 Operational lists retain their tables, forms and essential context, not duplicate
 chart dashboards. Catalogue, rules, users, permissions, audit logs and profile do
 not have analytics dashboards. Reports retain their existing route and export flow.
-Dashboard selections highlight existing visuals; there is no additional
-selected-object KPI strip or extra report reads for that removed strip.
+Dashboard selections scope the authoritative snapshot and related report queries,
+not just highlight loaded rows. Agency/type/ward scope affects the applicable
+KPIs, trend and reports; product scope uses selected line amounts and distinct
+issues for sales. Current debt, receipts, agency counts and PT drafts cannot be
+allocated to products; warehouse stock cannot be allocated to agencies. Those
+exceptions are labelled, not fabricated. There is no selected-object KPI strip or
+per-entity focus-query fan-out. Filtered values display immediately without a count-up
+animation, and canonical unchanged selections do not refetch.
 
 Entity filters in reports and Dashboard use checkbox multi-selects. Selection stays
 in the popup until dismissed; the trigger shows one label or a selection count,
@@ -149,6 +155,11 @@ reachable refresh controls and absence of resize-triggered report requests after
 single dashboard load. `node src/test/assistant_browser.cjs` uses intercepted API
 fixtures to verify mascots, effect preferences, responsive workspace/chart state
 and safe result rendering without calling a live model or writing business data.
+`node src/test/dashboard_filters_browser.cjs` checks real server-to-screen changes:
+agency/product selections change KPI, trend and chart data; Clear restores the
+unfiltered snapshot; staging, identical Apply and resize do not refetch. It verifies
+one request per affected source, explicit unsupported-dimension notes, and absence
+of selected-object cards without writing business data.
 
 ## Interface languages
 
