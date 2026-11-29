@@ -268,6 +268,7 @@ export function AssistantResultCard({
                   updateState({ metricKey: event.currentTarget.value })
                 }
                 className="h-8 min-w-0 text-xs"
+                contentClassName="z-[80]"
               />
               <ToggleGroup
                 type="single"
