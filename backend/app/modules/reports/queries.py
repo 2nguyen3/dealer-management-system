@@ -39,19 +39,33 @@ def total_columns(kind):
 
 
 SALES = f"""
-WITH issues AS MATERIALIZED (
-  SELECT d."agencyId", count(*) AS "numberOfIssues", sum(d."totalAmount") AS "salesAmount"
+WITH period_issues AS MATERIALIZED (
+  SELECT d.id, d."agencyId", d."totalAmount"
   FROM dms.document d
   WHERE d.kind='STOCK_ISSUE' AND d.status='POSTED'
     AND d."businessDate">=CAST(:fromDate AS date) AND d."businessDate"<CAST(:toDate AS date)
+), issues AS (
+  -- Preserve document totals when no product is selected (the original report).
+  SELECT d."agencyId", count(*) AS "numberOfIssues", sum(d."totalAmount") AS "salesAmount"
+  FROM period_issues d
+  WHERE CAST(:productId AS bigint) IS NULL AND CAST(:productIds AS bigint[]) IS NULL
+  GROUP BY d."agencyId"
+  UNION ALL
+  -- A selected product contributes only its lines, but an issue counts once per agency.
+  SELECT d."agencyId", count(DISTINCT d.id) AS "numberOfIssues",
+    sum(l."lineAmount") AS "salesAmount"
+  FROM period_issues d JOIN dms.document_line l ON l."documentId"=d.id
+  WHERE (CAST(:productId AS bigint) IS NOT NULL OR CAST(:productIds AS bigint[]) IS NOT NULL)
+    AND {selection_where('l."productId"', "productId", "productIds", "bigint")}
   GROUP BY d."agencyId"
 ), company AS (
-  SELECT coalesce(sum("salesAmount"),0) AS gross FROM issues
+  SELECT coalesce(sum("totalAmount"),0) AS gross FROM period_issues
 ), filtered AS (
   SELECT i.*, a.code AS "agencyCode", a.name AS "agencyName"
   FROM issues i JOIN dms.agency a ON a.id=i."agencyId"
   WHERE {selection_where("a.id", "agencyId", "agencyIds", "bigint")}
     AND {selection_where('a."typeId"', "typeId", "typeIds", "integer")}
+    AND {selection_where('a."wardId"', "wardId", "wardIds", "integer")}
 )
 SELECT statement_timestamp() AS "__generatedAt", company.gross AS "__companySalesAmount",
   {total_columns("sales")},
@@ -127,9 +141,12 @@ WITH amounts AS MATERIALIZED (
   SELECT l."productId", count(DISTINCT d.id) AS "numberOfIssues",
     sum(l.quantity) AS "soldQuantity", sum(l."lineAmount") AS "salesAmount"
   FROM dms.document d JOIN dms.document_line l ON l."documentId"=d.id
+  JOIN dms.agency a ON a.id=d."agencyId"
   WHERE d.kind='STOCK_ISSUE' AND d.status='POSTED'
     AND d."businessDate">=CAST(:fromDate AS date) AND d."businessDate"<CAST(:toDate AS date)
     AND {selection_where('d."agencyId"', "agencyId", "agencyIds", "bigint")}
+    AND {selection_where('a."typeId"', "typeId", "typeIds", "integer")}
+    AND {selection_where('a."wardId"', "wardId", "wardIds", "integer")}
   GROUP BY l."productId"
 ), scope AS (
   SELECT coalesce(sum("salesAmount"),0) AS gross FROM amounts
@@ -152,11 +169,13 @@ WITH filtered AS (
       AS "bankTransferAmount",
     coalesce(sum(d."totalAmount") FILTER (WHERE d."receiptType"='ONLINE'),0) AS "onlineAmount",
     sum(d."totalAmount") AS "totalAmount"
-  FROM dms.document d
+  FROM dms.document d JOIN dms.agency a ON a.id=d."agencyId"
   WHERE d.kind='PAYMENT_RECEIPT' AND d.status='POSTED'
     AND d."businessDate">=CAST(:fromDate AS date) AND d."businessDate"<CAST(:toDate AS date)
     AND {selection_where('d."agencyId"', "agencyId", "agencyIds", "bigint")}
     AND {selection_where('d."receiptType"', "receiptType", "receiptTypes", "text")}
+    AND {selection_where('a."typeId"', "typeId", "typeIds", "integer")}
+    AND {selection_where('a."wardId"', "wardId", "wardIds", "integer")}
   GROUP BY d."businessDate"
 )
 SELECT statement_timestamp() AS "__generatedAt", {total_columns("collections")}, f.*
