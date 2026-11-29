@@ -8,6 +8,10 @@ import {
 import { isAssistantUnavailable } from '../features/chatbot/api'
 import { AssistantCompanion } from '../features/chatbot/AssistantCompanion'
 import {
+  resetAssistantAppearanceForTests,
+  setAssistantAppearance,
+} from '../features/chatbot/appearance'
+import {
   parseChatbotReply,
   type ChatbotReply,
 } from '../features/chatbot/contract'
@@ -126,6 +130,7 @@ beforeEach(() => {
   localStorage.clear()
   sessionStorage.setItem('agentra-assistant-greeted', '1')
   resetAssistantPlacementForTests()
+  resetAssistantAppearanceForTests()
 })
 
 afterEach(() => {
@@ -373,5 +378,122 @@ describe('AssistantCompanion', () => {
       expect(screen.queryByTestId('assistant-companion')).toBeNull(),
     )
     expect(assistantPlacement().hidden).toBe(true)
+  })
+
+  it('uses finite idle/sleep timers without polling and cleans up timers on unmount', () => {
+    vi.useFakeTimers()
+    try {
+      setAssistantAppearance({ effects: false })
+      const interval = vi.spyOn(window, 'setInterval')
+      const { container, unmount } = renderCompanion()
+      expect(interval).not.toHaveBeenCalled()
+      act(() => vi.advanceTimersByTime(120_001))
+      expect(container.querySelector('[data-mood="sleep"]')).toBeTruthy()
+      // The sleep deadline is one-shot, not a recurring idle wake-up.
+      expect(vi.getTimerCount()).toBe(0)
+      fireEvent.keyDown(window, { key: 'a' })
+      expect(container.querySelector('[data-mood="idle"]')).toBeTruthy()
+      expect(vi.getTimerCount()).toBe(1)
+      unmount()
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps pending requests single-flight, preserves the transcript through expand/collapse and resets history', async () => {
+    let resolve: (value: api.ApiResponse<unknown>) => void = () => {}
+    const fetch = vi.spyOn(api, 'apiFetch').mockReturnValue(
+      new Promise<api.ApiResponse<unknown>>((done) => {
+        resolve = done
+      }),
+    )
+    renderCompanion(['debt.read', 'agency.read'])
+    openPanel()
+    ask('First question')
+    expect(screen.getByLabelText('Trợ lý đang trả lời')).toBeTruthy()
+    ask('Duplicate request')
+    expect(fetch).toHaveBeenCalledOnce()
+    fireEvent.click(screen.getByRole('button', { name: 'Mở rộng' }))
+    await act(async () => resolve({ data: answered, status: 200, etag: null }))
+    expect(screen.getByText(answered.answer)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Thu gọn' }))
+    expect(screen.getByText('First question')).toBeTruthy()
+    expect(screen.getByText('DL-101')).toBeTruthy()
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'Tùy chọn trợ lý' }),
+      { button: 0, ctrlKey: false },
+    )
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /Cuộc trò chuyện mới/ }),
+    )
+    expect(screen.queryByText(answered.answer)).toBeNull()
+    fetch.mockResolvedValue({ data: answered, status: 200, etag: null })
+    ask('New question')
+    await screen.findByText(answered.answer)
+    expect(fetch).toHaveBeenLastCalledWith(
+      '/chatbot/messages',
+      expect.objectContaining({
+        body: {
+          messages: [{ role: 'user', content: 'New question' }],
+          locale: 'vi',
+        },
+      }),
+    )
+  })
+
+  it('aborts pending work on reset and never shows a cancelled-request error', async () => {
+    let reject: (error: Error) => void = () => {}
+    const fetch = vi.spyOn(api, 'apiFetch').mockReturnValue(
+      new Promise<api.ApiResponse<unknown>>((_resolve, fail) => {
+        reject = fail
+      }),
+    )
+    renderCompanion()
+    openPanel()
+    ask('Pending question')
+    const signal = fetch.mock.calls[0]?.[1]?.signal
+    expect(signal?.aborted).toBe(false)
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'Tùy chọn trợ lý' }),
+      { button: 0, ctrlKey: false },
+    )
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /Cuộc trò chuyện mới/ }),
+    )
+    expect(signal?.aborted).toBe(true)
+    await act(async () => reject(new DOMException('Aborted', 'AbortError')))
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText('Pending question')).toBeNull()
+    expect(screen.getByText('Chào An!')).toBeTruthy()
+  })
+
+  it('drops conversation on account switch and unmount aborts the old request', async () => {
+    const fetch = vi
+      .spyOn(api, 'apiFetch')
+      .mockReturnValue(new Promise(() => {}))
+    const first = auth(['debt.read'])
+    const content = (context: AuthContextValue) => (
+      <MemoryRouter>
+        <AuthContext.Provider value={context}>
+          <AssistantCompanion />
+        </AuthContext.Provider>
+      </MemoryRouter>
+    )
+    const { rerender } = render(content(first))
+    openPanel()
+    ask('Private question')
+    const signal = fetch.mock.calls[0]?.[1]?.signal
+    rerender(
+      content({
+        ...first,
+        user: { ...first.user!, id: '8', fullName: 'Nguyễn Bình' },
+      }),
+    )
+    expect(signal?.aborted).toBe(true)
+    expect(screen.queryByText('Private question')).toBeNull()
+    openPanel()
+    expect(screen.getByText('Chào Bình!')).toBeTruthy()
+    expect(screen.queryByLabelText('Trợ lý đang trả lời')).toBeNull()
   })
 })
