@@ -4,6 +4,8 @@
 import { percentChange, toNumber } from '../../lib/chart'
 import {
   reports,
+  appendReportFilters,
+  month as validMonth,
   type ReportKind,
   type ReportPage,
   type ReportQuery,
@@ -82,39 +84,47 @@ export function reportSelection(values: string[]): string | string[] {
   return values.length > 1 ? values : (values[0] ?? '')
 }
 
-/**
- * Each report visual's request. Agency/product selections that the visual
- * itself plots are highlighted client-side (Power BI cross-highlight) rather
- * than sent as a server filter, so the other entities stay visible but dimmed.
- */
+/** Each visual sends every dimension its authoritative report can apply. */
 export const reportPlan: Record<
   ReportKind,
   { sort: string; limit: string; server: FilterKey[] }
 > = {
-  sales: { sort: '-salesAmount', limit: '100', server: ['typeId'] },
+  sales: {
+    sort: '-salesAmount',
+    limit: '100',
+    server: ['agencyId', 'typeId', 'wardId', 'productId'],
+  },
   debt: {
     sort: '-closingDebt',
     limit: '100',
-    server: ['typeId', 'wardId'],
+    server: ['agencyId', 'typeId', 'wardId'],
   },
-  'product-sales': { sort: '-salesAmount', limit: '10', server: ['agencyId'] },
+  'product-sales': {
+    sort: '-salesAmount',
+    limit: '10',
+    server: ['agencyId', 'typeId', 'wardId', 'productId'],
+  },
   collections: {
     sort: 'businessDate',
     limit: '100',
-    server: ['agencyId'],
+    server: ['agencyId', 'typeId', 'wardId'],
   },
-  inventory: { sort: 'closingStock', limit: '8', server: [] },
+  inventory: { sort: 'closingStock', limit: '8', server: ['productId'] },
 }
 
-/** Filters a visual reacts to: server filters plus its highlighted entity. */
+/** Scope notes reflect server-side filtering, not client-only highlighting. */
 export function visualFilters(kind: ReportKind): FilterKey[] {
-  const highlight: FilterKey[] =
-    kind === 'sales' || kind === 'debt'
-      ? ['agencyId']
-      : kind === 'product-sales' || kind === 'inventory'
-        ? ['productId']
-        : []
-  return [...reportPlan[kind].server, ...highlight]
+  return reportPlan[kind].server
+}
+
+export function buildSnapshotPath(
+  selectedMonth: string,
+  filters: Filters,
+): string {
+  if (!validMonth(selectedMonth)) throw new Error(t('Chọn tháng hợp lệ.'))
+  const params = new URLSearchParams({ month: selectedMonth })
+  appendReportFilters(params, filters, Object.keys(filterNames))
+  return `/dashboard?${params}`
 }
 
 export function buildReportQuery(
