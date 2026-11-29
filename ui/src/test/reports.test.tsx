@@ -6,7 +6,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nativeSelectBridge } from './selectTestUtils'
 import { ReportsPage } from '../features/reports/ReportsPage'
 import {
@@ -90,7 +91,10 @@ function response(path: string) {
 /** Non-report reads: picker searches, including the wards catalogue. */
 function lookup(path: string) {
   const items = path.startsWith('/wards')
-    ? [{ id: 1, code: '26740', name: 'Phường Sài Gòn', kind: 'WARD' }]
+    ? [
+        { id: 1, code: '26740', name: 'Phường Sài Gòn', kind: 'WARD' },
+        { id: 2, code: '26741', name: 'Phường Bến Thành', kind: 'WARD' },
+      ]
     : pickerRows
   return {
     data: {
@@ -109,16 +113,26 @@ function reportCalls() {
     .mocked(api.apiFetch)
     .mock.calls.filter(([path]) => String(path).startsWith('/reports/'))
 }
-/** Picks a record through the searchable picker instead of typing an ID. */
+function filterTrigger(label: string) {
+  return screen.getByRole('button', { name: new RegExp(`^${label} `) })
+}
+/** Selects the actual filter checkbox, never a native single-select bridge. */
 async function choose(label: string, id: string) {
+  const user = userEvent.setup()
   pickerRows = [{ id, code: `PK-${id}`, name: 'Bản ghi chọn' }]
-  const input = screen.getByRole('combobox', { name: label })
-  fireEvent.focus(input)
-  fireEvent.click(await screen.findByText(`PK-${id} — Bản ghi chọn`))
-  expect((input as HTMLInputElement).value).toBe(`PK-${id} — Bản ghi chọn`)
+  const trigger = filterTrigger(label)
+  await user.click(trigger)
+  const checkbox = await screen.findByRole('checkbox', {
+    name: `PK-${id} — Bản ghi chọn`,
+  })
+  await user.click(checkbox)
+  expect(checkbox.getAttribute('aria-checked')).toBe('true')
+  expect(trigger.textContent).toBe(`PK-${id} — Bản ghi chọn`)
+  await user.click(trigger)
 }
 
 describe('authoritative reports', { timeout: 20000 }, () => {
+  afterEach(() => vi.unstubAllGlobals())
   beforeEach(() => {
     vi.restoreAllMocks()
     pickerRows = []
@@ -348,10 +362,7 @@ describe('authoritative reports', { timeout: 20000 }, () => {
     expect(first).toContain(`toDate=${previous.toDate}`)
     expect(first).toContain('agencyId=5')
     fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }))
-    expect(
-      (screen.getByRole('combobox', { name: 'Đại lý' }) as HTMLInputElement)
-        .value,
-    ).toBe('')
+    expect(filterTrigger('Đại lý').textContent).toBe('Tất cả')
     apply()
     await waitFor(() => expect(reportCalls()).toHaveLength(2))
     const second = reportCalls()[1]![0]
@@ -367,20 +378,23 @@ describe('authoritative reports', { timeout: 20000 }, () => {
     await sourceRow()
     expect(reportCalls()[0]![0]).toContain('typeId=3')
     openTab('debt')
-    const ward = await screen.findByRole('combobox', { name: 'Phường/xã' })
-    expect(ward.getAttribute('placeholder')).toBe('Tất cả phường/xã')
-    fireEvent.focus(ward)
-    fireEvent.change(ward, { target: { value: 'Sài' } })
+    const ward = filterTrigger('Phường/xã')
+    expect(ward.textContent).toBe('Tất cả phường/xã')
+    fireEvent.click(ward)
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Tìm kiếm' }), {
+      target: { value: 'Sài' },
+    })
     fireEvent.click(
-      await screen.findByRole('option', { name: /Phường Sài Gòn/ }),
+      await screen.findByRole('checkbox', { name: 'Phường Sài Gòn' }),
     )
-    expect((ward as HTMLInputElement).value).toBe('Phường Sài Gòn')
+    expect(ward.textContent).toBe('Phường Sài Gòn')
     const search = vi
       .mocked(api.apiFetch)
       .mock.calls.map(([path]) => String(path))
       .filter((path) => path.startsWith('/wards?'))
       .at(-1)
     expect(search).toContain(`q=${encodeURIComponent('Sài')}`)
+    fireEvent.click(ward)
     apply()
     await waitFor(() => expect(reportCalls()).toHaveLength(2))
     expect(reportCalls()[1]![0]).toContain('wardId=1')
@@ -476,20 +490,22 @@ describe('authoritative reports', { timeout: 20000 }, () => {
   it('filters collections by a receipt type choice and by agency', async () => {
     render(<ReportsPage />)
     openTab('collections')
-    const type = nativeSelectBridge(
-      screen.getByRole('combobox', { name: 'Hình thức thu' }),
-    )
-    expect(Array.from(type.options).map((o) => o.value)).toEqual([
-      '',
-      'CASH',
-      'BANK_TRANSFER',
-      'ONLINE',
+    const type = filterTrigger('Hình thức thu')
+    fireEvent.click(type)
+    expect(screen.getAllByRole('checkbox').map((o) => o.textContent)).toEqual([
+      'Tất cả',
+      'Tiền mặt',
+      'Chuyển khoản',
+      'Trực tuyến (VNPAY)',
     ])
     expect(
       nativeSelectBridge(screen.getByRole('combobox', { name: 'Sắp xếp' }))
         .value,
     ).toBe('businessDate')
-    fireEvent.change(type, { target: { value: 'ONLINE' } })
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Trực tuyến (VNPAY)' }),
+    )
+    fireEvent.click(type)
     await choose('Đại lý', '4')
     apply()
     await screen.findByRole('region', { name: reports.collections.label })
@@ -499,17 +515,242 @@ describe('authoritative reports', { timeout: 20000 }, () => {
     expect(path).toContain('agencyId=4')
     expect(path).toContain('sort=businessDate')
     // Back to "all" omits the parameter entirely.
-    fireEvent.change(
-      nativeSelectBridge(
-        screen.getByRole('combobox', { name: 'Hình thức thu' }),
-      ),
-      {
-        target: { value: '' },
-      },
-    )
+    fireEvent.click(type)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tất cả' }))
+    fireEvent.click(type)
     apply()
     await waitFor(() => expect(reportCalls()).toHaveLength(2))
     expect(reportCalls()[1]![0]).not.toContain('receiptType')
+  })
+
+  it.each([
+    {
+      kind: 'product-sales' as const,
+      field: 'productId',
+      plural: 'productIds',
+      label: 'Mặt hàng',
+      names: ['PK-10 — Hàng thứ mười', 'PK-2 — Hàng thứ hai'],
+      ids: ['2', '10'],
+    },
+    {
+      kind: 'debt' as const,
+      field: 'wardId',
+      plural: 'wardIds',
+      label: 'Phường/xã',
+      names: ['Phường Bến Thành', 'Phường Sài Gòn'],
+      ids: ['1', '2'],
+    },
+  ])(
+    'stages two $field values, exports the same server selection, and resets cursors only on apply',
+    async ({ kind, field, plural, label, names, ids }) => {
+      vi.stubGlobal(
+        'URL',
+        class extends URL {
+          static createObjectURL = vi.fn(() => 'blob:report')
+          static revokeObjectURL = vi.fn()
+        },
+      )
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+        () => {},
+      )
+      const download = vi.spyOn(api, 'apiDownload')
+      vi.mocked(api.apiFetch).mockImplementation(async (path) => {
+        const result = route(path)
+        if (path.startsWith('/reports/'))
+          (result.data as { pagination: unknown }).pagination = {
+            limit: 25,
+            hasMore: true,
+            nextCursor: 'multi+cursor/=',
+          }
+        return result as never
+      })
+      pickerRows = [
+        { id: '10', code: 'PK-10', name: 'Hàng thứ mười' },
+        { id: '2', code: 'PK-2', name: 'Hàng thứ hai' },
+      ]
+      render(<ReportsPage />)
+      openTab(kind)
+      const trigger = filterTrigger(label)
+      fireEvent.click(trigger)
+      for (const name of names)
+        fireEvent.click(await screen.findByRole('checkbox', { name }))
+      expect(trigger.textContent).toBe('2 đã chọn')
+      expect(reportCalls()).toHaveLength(0)
+      // Options are loaded once, not one request for each selected ID.
+      expect(api.apiFetch).toHaveBeenCalledTimes(1)
+      fireEvent.click(trigger)
+      apply()
+      await screen.findByRole('region', { name: reports[kind].label })
+      expect(reportCalls()).toHaveLength(1)
+      const firstPath = reportCalls()[0]![0]
+      const json = new URL(firstPath, 'http://t')
+      expect(json.searchParams.getAll(plural)).toEqual(ids)
+      expect(json.searchParams.has(field)).toBe(false)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Trang tiếp' }))
+      await waitFor(() => expect(reportCalls()).toHaveLength(2))
+      await screen.findByRole('region', { name: reports[kind].label })
+      expect(reportCalls()[1]![0]).toContain('cursor=multi%2Bcursor%2F%3D')
+      for (const key of ['sort', 'limit', 'cursor'])
+        json.searchParams.delete(key)
+      for (const format of ['pdf', 'xlsx'] as const) {
+        download.mockResolvedValueOnce({
+          data: new Blob(['binary'], { type: exports.reportMedia[format] }),
+          status: 200,
+          etag: null,
+        })
+        await exportAs(format)
+        await waitFor(() => expect(exportTrigger().disabled).toBe(false))
+        const [path, options] = download.mock.calls.at(-1)!
+        expect(path).toBe(json.pathname + json.search)
+        expect(options?.headers).toEqual({
+          Accept: exports.reportMedia[format],
+        })
+      }
+      expect(download).toHaveBeenCalledTimes(2)
+      expect(reportCalls()).toHaveLength(2)
+
+      fireEvent.click(trigger)
+      fireEvent.click(await screen.findByRole('checkbox', { name: names[0] }))
+      expect(reportCalls()).toHaveLength(2)
+      expect(exportTrigger().disabled).toBe(true)
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Trang trước',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false)
+      fireEvent.click(trigger)
+      apply()
+      await waitFor(() => expect(reportCalls()).toHaveLength(3))
+      await screen.findByRole('region', { name: reports[kind].label })
+      const scalar = new URL(reportCalls()[2]![0], 'http://t')
+      expect(scalar.searchParams.has('cursor')).toBe(false)
+      expect(scalar.searchParams.has(plural)).toBe(false)
+      expect(scalar.searchParams.get(field)).toBe(kind === 'debt' ? '1' : '2')
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Trang trước',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(true)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }))
+      expect(reportCalls()).toHaveLength(3)
+      expect(exportTrigger().disabled).toBe(true)
+      expect(filterTrigger(label).textContent).toBe(
+        kind === 'debt' ? 'Tất cả phường/xã' : 'Tất cả',
+      )
+      apply()
+      await waitFor(() => expect(reportCalls()).toHaveLength(4))
+      const unfiltered = new URL(reportCalls()[3]![0], 'http://t')
+      expect(unfiltered.searchParams.has(field)).toBe(false)
+      expect(unfiltered.searchParams.has(plural)).toBe(false)
+      expect(unfiltered.searchParams.has('cursor')).toBe(false)
+    },
+  )
+
+  it('stages multiple receipt channels with one shared apply and no empty enum parameter', async () => {
+    render(<ReportsPage />)
+    openTab('collections')
+    const trigger = filterTrigger('Hình thức thu')
+    fireEvent.click(trigger)
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Trực tuyến (VNPAY)' }),
+    )
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tiền mặt' }))
+    expect(trigger.textContent).toBe('2 đã chọn')
+    expect(reportCalls()).toHaveLength(0)
+    expect(screen.getAllByRole('button', { name: 'Áp dụng' })).toHaveLength(1)
+    fireEvent.click(trigger)
+    apply()
+    await screen.findByRole('region', { name: reports.collections.label })
+    const multi = new URL(reportCalls()[0]![0], 'http://t')
+    expect(multi.searchParams.getAll('receiptTypes')).toEqual([
+      'CASH',
+      'ONLINE',
+    ])
+    expect(multi.searchParams.has('receiptType')).toBe(false)
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tất cả' }))
+    expect(reportCalls()).toHaveLength(1)
+    fireEvent.click(trigger)
+    apply()
+    await waitFor(() => expect(reportCalls()).toHaveLength(2))
+    expect(reportCalls()[1]![0]).not.toContain('receiptType')
+  })
+
+  it('rejects 51 selected products and sends one report GET for 50 or one selected product', async () => {
+    vi.mocked(api.apiFetch).mockImplementation(async (path) => {
+      if (!path.startsWith('/products?')) return route(path) as never
+      const offset = Number(
+        new URL(path, 'http://t').searchParams.get('cursor') ?? '0',
+      )
+      const next = offset + 20 < 51 ? String(offset + 20) : null
+      return {
+        data: {
+          items: Array.from({ length: Math.min(20, 51 - offset) }, (_, i) => ({
+            id: String(offset + i + 1),
+            name: `Hàng ${offset + i + 1}`,
+          })),
+          pagination: { limit: 20, hasMore: next !== null, nextCursor: next },
+        },
+        status: 200,
+        etag: null,
+      } as never
+    })
+    render(<ReportsPage />)
+    openTab('inventory')
+    const trigger = filterTrigger('Mặt hàng')
+    fireEvent.click(trigger)
+    for (let offset = 0; offset < 51; offset += 20) {
+      await screen.findByRole('checkbox', { name: `Hàng ${offset + 1}` })
+      for (let n = offset + 1; n <= Math.min(offset + 20, 51); n++)
+        fireEvent.click(screen.getByRole('checkbox', { name: `Hàng ${n}` }))
+      if (offset < 40)
+        fireEvent.click(
+          within(screen.getByRole('dialog', { name: 'Mặt hàng' })).getByRole(
+            'button',
+            { name: 'Trang tiếp' },
+          ),
+        )
+    }
+    expect(trigger.textContent).toBe('51 đã chọn')
+    expect(api.apiFetch).toHaveBeenCalledTimes(3)
+    expect(reportCalls()).toHaveLength(0)
+    fireEvent.click(trigger)
+    apply()
+    await screen.findByText('Chọn tối đa 50 giá trị cho ID mặt hàng.')
+    expect(reportCalls()).toHaveLength(0)
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hàng 51' }))
+    fireEvent.click(trigger)
+    apply()
+    await screen.findByRole('region', { name: reports.inventory.label })
+    expect(reportCalls()).toHaveLength(1)
+    expect(
+      new URL(reportCalls()[0]![0], 'http://t').searchParams.getAll(
+        'productIds',
+      ),
+    ).toHaveLength(50)
+    // Clearing then choosing one remains a draft, with the legacy singular path on Apply.
+    fireEvent.click(trigger)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Tất cả' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hàng 1' }))
+    expect(reportCalls()).toHaveLength(1)
+    fireEvent.click(trigger)
+    apply()
+    await waitFor(() => expect(reportCalls()).toHaveLength(2))
+    const scalar = new URL(reportCalls()[1]![0], 'http://t')
+    expect(scalar.searchParams.get('productId')).toBe('1')
+    expect(scalar.searchParams.has('productIds')).toBe(false)
+    expect(
+      vi
+        .mocked(api.apiFetch)
+        .mock.calls.some(([path]) => /^\/products\//.test(path)),
+    ).toBe(false)
   })
 
   it('shows loading skeletons until the report arrives', async () => {
