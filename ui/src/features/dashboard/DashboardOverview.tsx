@@ -15,7 +15,7 @@ import {
   GradientAreaChart,
   LegendList,
 } from '../../components/charts/MebiusCharts'
-import { CountUp, Stagger, StaggerItem } from '../../components/motion/Motion'
+import { Stagger, StaggerItem } from '../../components/motion/Motion'
 import { Card } from '../../components/shadcn/card'
 import { Skeleton } from '../../components/shadcn/skeleton'
 import { Alert } from '../../components/ui/Alert'
@@ -73,16 +73,16 @@ const sectionLabels: Record<Section, string> = {
 const VS_PREVIOUS = t('so với tháng trước')
 const TOP = 10
 
-/** Compact animated money value; the exact amount stays for screen readers. */
+/** Show filtered values immediately; preserve the exact amount for screen readers. */
 function money(value: string) {
   return {
-    value: <CountUp value={toNumber(value)} format={formatCompactVND} />,
+    value: formatCompactVND(toNumber(value)),
     exactValue: formatVND(value),
   }
 }
 
 function count(value: number) {
-  return <CountUp value={value} format={formatPlain} />
+  return formatPlain(value)
 }
 
 /** KPI delta props; without a comparable previous month show a plain hint. */
@@ -92,8 +92,10 @@ function delta(ratio: number | null, upIsGood: boolean) {
     : { delta: { ratio, upIsGood, label: VS_PREVIOUS } }
 }
 
-function filterNote(kind: ReportKind, filters: Filters): string | null {
-  const keys = visualFilters(kind)
+function scopeNote(
+  keys: readonly FilterKey[],
+  filters: Filters,
+): string | null {
   const applied = (Object.keys(filterNames) as FilterKey[]).filter(
     (key) => filters[key].length > 0 && keys.includes(key),
   )
@@ -115,6 +117,26 @@ function filterNote(kind: ReportKind, filters: Filters): string | null {
   ]
     .filter(Boolean)
     .join(' · ')
+}
+
+function filterNote(kind: ReportKind, filters: Filters): string | null {
+  return scopeNote(visualFilters(kind), filters)
+}
+
+function scopedHint(
+  hint: ReactNode,
+  keys: readonly FilterKey[],
+  filters: Filters,
+): ReactNode {
+  const note = scopeNote(keys, filters)
+  return note ? (
+    <>
+      {hint}
+      <span className="mt-1 block leading-relaxed">{note}</span>
+    </>
+  ) : (
+    hint
+  )
 }
 
 export function DashboardOverview({
@@ -149,7 +171,7 @@ export function DashboardOverview({
   const query = (kind: ReportKind) =>
     reportAllowed(kind) ? buildReportQuery(kind, selectedMonth, filters) : null
 
-  const snapshot = useSnapshot(selectedMonth, admitted, scope)
+  const snapshot = useSnapshot(selectedMonth, admitted, scope, filters)
   const salesReport = useReport(query('sales'), scope)
   const debtReport = useReport(query('debt'), scope)
   const productReport = useReport(query('product-sales'), scope)
@@ -181,12 +203,12 @@ export function DashboardOverview({
       anyAgencyReport &&
       (grants.has('agency.read') || grants.has('agency.manage')),
     typeId:
-      (reportAllowed('sales') || reportAllowed('debt')) &&
+      anyAgencyReport &&
       ['agency_type.manage', 'agency.read', 'agency.manage'].some((g) =>
         grants.has(g),
       ),
     wardId:
-      reportAllowed('debt') &&
+      anyAgencyReport &&
       (grants.has('agency.read') || grants.has('agency.manage')),
     // reports.read (implied by reportAllowed) also admits GET /products.
     productId: reportAllowed('product-sales') || reportAllowed('inventory'),
@@ -253,6 +275,11 @@ export function DashboardOverview({
             icon={<TrendingUp />}
             trendColor="var(--chart-1)"
             {...delta(trendDelta(trend, selectedMonth, 'salesAmount'), true)}
+            hint={scopedHint(
+              delta(trendDelta(trend, selectedMonth, 'salesAmount'), true).hint,
+              visualFilters('sales'),
+              filters,
+            )}
             trend={trend.map((point) => toNumber(point.salesAmount))}
           />
         ),
@@ -265,6 +292,11 @@ export function DashboardOverview({
             value={count(sales.issueCount)}
             icon={<ReceiptText />}
             {...delta(trendDelta(trend, selectedMonth, 'issueCount'), true)}
+            hint={scopedHint(
+              delta(trendDelta(trend, selectedMonth, 'issueCount'), true).hint,
+              visualFilters('sales'),
+              filters,
+            )}
             trend={trend.map((point) => point.issueCount)}
             trendColor="var(--chart-2)"
           />
@@ -280,9 +312,13 @@ export function DashboardOverview({
           label={t('Tiền đã thu')}
           {...money(collections.totalAmount)}
           icon={<HandCoins />}
-          hint={t('{count} phiếu thu trong tháng', {
-            count: formatPlain(collections.receiptCount),
-          })}
+          hint={scopedHint(
+            t('{count} phiếu thu trong tháng', {
+              count: formatPlain(collections.receiptCount),
+            }),
+            visualFilters('collections'),
+            filters,
+          )}
         />
       ),
     })
@@ -295,7 +331,7 @@ export function DashboardOverview({
           label={t('Tổng công nợ')}
           {...money(debt.totalDebt)}
           icon={<Landmark />}
-          hint={
+          hint={scopedHint(
             BigInt(debt.prepaidAmount) > 0n
               ? t('{count} đại lý đang nợ · trả trước {prepaid}', {
                   count: formatPlain(debt.agenciesInDebt),
@@ -303,8 +339,10 @@ export function DashboardOverview({
                 })
               : t('{count} đại lý đang nợ', {
                   count: formatPlain(debt.agenciesInDebt),
-                })
-          }
+                }),
+            visualFilters('debt'),
+            filters,
+          )}
         />
       ),
     })
@@ -321,13 +359,15 @@ export function DashboardOverview({
             </>
           }
           icon={<Store />}
-          hint={
+          hint={scopedHint(
             agencies.total
               ? t('{value} tổng số', {
                   value: formatPercent(agencies.active / agencies.total),
                 })
-              : t('Chưa có đại lý')
-          }
+              : t('Chưa có đại lý'),
+            ['agencyId', 'typeId', 'wardId'],
+            filters,
+          )}
         />
       ),
     })
@@ -346,11 +386,27 @@ export function DashboardOverview({
           value={count(parts.reduce((sum, [, value]) => sum + value, 0))}
           icon={<FilePen />}
           hint={
-            parts.length
-              ? parts
-                  .map(([prefix, value]) => `${prefix} ${formatPlain(value)}`)
-                  .join(' · ')
-              : t('Chưa ghi sổ')
+            <>
+              {parts.length
+                ? parts
+                    .map(([prefix, value]) => `${prefix} ${formatPlain(value)}`)
+                    .join(' · ')
+                : t('Chưa ghi sổ')}
+              {parts.map(([prefix]) => {
+                const keys: FilterKey[] =
+                  prefix === 'PN'
+                    ? ['productId']
+                    : prefix === 'PT'
+                      ? ['agencyId', 'typeId', 'wardId']
+                      : ['agencyId', 'typeId', 'wardId', 'productId']
+                const note = scopeNote(keys, filters)
+                return note ? (
+                  <span key={prefix} className="mt-1 block leading-relaxed">
+                    {prefix} · {note}
+                  </span>
+                ) : null
+              })}
+            </>
           }
         />
       ),
@@ -399,7 +455,7 @@ export function DashboardOverview({
           error: snapshot.error,
           retry: () => setReload((n) => n + 1),
           rows: sales?.topProducts ?? [],
-          note: t('Toàn công ty'),
+          note: filterNote('product-sales', filters) ?? t('Toàn công ty'),
         }
       : null
   const productBars: BarDatum[] = (productSource?.rows ?? [])
@@ -437,7 +493,8 @@ export function DashboardOverview({
             (row) => toNumber(row.debt) > 0,
           ) as unknown as ReportRow[],
           amountKey: 'debt',
-          note: t('Dư nợ hiện tại, toàn công ty'),
+          note:
+            filterNote('debt', filters) ?? t('Dư nợ hiện tại, toàn công ty'),
         }
       : null
   const debtBars: BarDatum[] = (debtSource?.rows ?? [])
@@ -500,7 +557,7 @@ export function DashboardOverview({
                 value: collections[part.key],
               }))
             : [],
-          note: t('Toàn công ty'),
+          note: filterNote('collections', filters) ?? t('Toàn công ty'),
         }
       : null
   const cashBars: BarDatum[] = (cashSource?.items ?? []).map((item) => ({
@@ -599,8 +656,25 @@ export function DashboardOverview({
                 )}
               </p>
               <InfoTip label={t('Phạm vi số liệu')}>
-                {t(
-                  'Chỉ số tính cho toàn công ty và chỉ gồm phiếu đã ghi sổ. Công nợ, đại lý và phiếu nháp là số hiện tại; doanh số và thu tiền theo tháng đã chọn.',
+                {Object.values(filters).some((values) => values.length) ? (
+                  <>
+                    <p>
+                      {t('Doanh số')}: {filterNote('sales', filters)}
+                    </p>
+                    <p>
+                      {t('Công nợ')}: {filterNote('debt', filters)}
+                    </p>
+                    <p>
+                      {t('Thu tiền')}: {filterNote('collections', filters)}
+                    </p>
+                    <p>
+                      {t('Xuất nhập tồn')}: {filterNote('inventory', filters)}
+                    </p>
+                  </>
+                ) : (
+                  t(
+                    'Chỉ số tính cho toàn công ty và chỉ gồm phiếu đã ghi sổ. Công nợ, đại lý và phiếu nháp là số hiện tại; doanh số và thu tiền theo tháng đã chọn.',
+                  )
                 )}
               </InfoTip>
             </div>
@@ -684,7 +758,10 @@ export function DashboardOverview({
                 <StaggerItem className="md:col-span-12 xl:col-span-8">
                   <VisualCard
                     title={t('Xu hướng doanh số')}
-                    description={t('12 tháng gần nhất · toàn công ty')}
+                    description={
+                      filterNote('sales', filters) ??
+                      t('12 tháng gần nhất · toàn công ty')
+                    }
                     loading={snapshot.loading}
                     error={snapshot.error}
                     onRetry={retry}
@@ -737,9 +814,12 @@ export function DashboardOverview({
                 <StaggerItem className="md:col-span-6 xl:col-span-4">
                   <VisualCard
                     title={t('Cơ cấu thu tiền')}
-                    description={t('{periodLabel} · toàn công ty', {
-                      periodLabel,
-                    })}
+                    description={
+                      filterNote('collections', filters) ??
+                      t('{periodLabel} · toàn công ty', {
+                        periodLabel,
+                      })
+                    }
                     loading={snapshot.loading}
                     error={snapshot.error}
                     onRetry={retry}
