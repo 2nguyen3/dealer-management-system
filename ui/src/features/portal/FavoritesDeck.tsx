@@ -28,7 +28,7 @@ import {
 } from '@/components/shadcn/popover'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { t } from '@/lib/i18n/core'
-import { areaOf, DESCRIPTIONS } from './catalogue'
+import { DESCRIPTIONS } from './catalogue'
 import { favoritableItems } from './favorites'
 import type { FavoritesApi } from './useFavorites'
 
@@ -94,7 +94,7 @@ export function FavoritesDeck({ favorites }: { favorites: FavoritesApi }) {
           axis="y"
           values={favorites.favorites}
           onReorder={favorites.reorder}
-          className="grid gap-2"
+          className="grid min-w-0 grid-cols-1 gap-2"
           aria-label={t('Chức năng yêu thích')}
         >
           {favorites.favorites.map((path, index) => (
@@ -126,7 +126,6 @@ function FavoriteRow({
   const controls = useDragControls()
   const reduce = useReducedMotion()
   const label = routeLabel(path)
-  const area = areaOf(path)
   const Icon = navigationIcons[path] ?? FileText
   return (
     <Reorder.Item
@@ -134,7 +133,7 @@ function FavoriteRow({
       dragListener={false}
       dragControls={controls}
       layout={reduce ? undefined : 'position'}
-      className="flex items-center gap-2 rounded-xl border bg-card p-2 shadow-xs"
+      className="grid min-w-0 grid-cols-[2rem_2.5rem_minmax(0,1fr)] items-center gap-2 rounded-[18px] bg-card p-2 shadow-[var(--card-shadow)] sm:flex"
       data-testid="favorite-row"
     >
       <button
@@ -147,11 +146,7 @@ function FavoriteRow({
         <GripVertical className="size-4" />
       </button>
       <span
-        className="flex size-10 shrink-0 items-center justify-center rounded-xl"
-        style={{
-          background: `color-mix(in oklab, ${area.color} 14%, transparent)`,
-          color: area.color,
-        }}
+        className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted text-muted-foreground"
         aria-hidden="true"
       >
         <Icon className="size-5" />
@@ -167,7 +162,7 @@ function FavoriteRow({
           </span>
         )}
       </Link>
-      <div className="flex shrink-0 items-center gap-1">
+      <div className="col-span-2 col-start-2 flex shrink-0 items-center justify-end gap-1 sm:col-auto">
         <Button
           type="button"
           variant="ghost"
