@@ -21,12 +21,35 @@ from tests.reports.test_service import GENERATED, sales_rows, service_with_rows
 from tests.support.contract import SOURCE
 
 SELECTIONS = {
-    "sales": {"agencyIds": ["10", "2", "10"], "typeIds": [2, 1, 2]},
+    "sales": {
+        "agencyIds": ["10", "2", "10"],
+        "typeIds": [2, 1, 2],
+        "wardIds": [2, 1, 2],
+        "productIds": ["10", "2", "10"],
+    },
     "debt": {"agencyIds": ["10", "2"], "typeIds": [2, 1], "wardIds": [2, 1]},
     "inventory": {"productIds": ["10", "2"]},
-    "product-sales": {"productIds": ["10", "2"], "agencyIds": ["10", "2"]},
-    "collections": {"agencyIds": ["10", "2"], "receiptTypes": ["ONLINE", "CASH"]},
+    "product-sales": {
+        "productIds": ["10", "2"],
+        "agencyIds": ["10", "2"],
+        "typeIds": [2, 1],
+        "wardIds": [2, 1],
+    },
+    "collections": {
+        "agencyIds": ["10", "2"],
+        "receiptTypes": ["ONLINE", "CASH"],
+        "typeIds": [2, 1],
+        "wardIds": [2, 1],
+    },
 }
+NEW_DIMENSIONS = [
+    ("sales", "wardIds"),
+    ("sales", "productIds"),
+    ("product-sales", "typeIds"),
+    ("product-sales", "wardIds"),
+    ("collections", "typeIds"),
+    ("collections", "wardIds"),
+]
 
 
 @pytest.mark.parametrize("kind", REPORTS)
@@ -75,10 +98,39 @@ def test_cap_is_fifty_entries_before_deduplication(model, name, value):
         model.model_validate({name: [value] * 51})
 
 
-@pytest.mark.parametrize("kind", ["sales", "product-sales"])
-def test_unsupported_ward_dimension_is_not_added(kind):
+@pytest.mark.parametrize(
+    ("kind", "dimension"),
+    [("debt", "productIds"), ("collections", "productIds"), ("inventory", "agencyIds")],
+)
+def test_nonallocatable_dimensions_are_not_added(kind, dimension):
     with pytest.raises(ValidationError):
-        REPORTS[kind].filters.model_validate({"wardIds": [1]})
+        REPORTS[kind].filters.model_validate({dimension: ["1"]})
+
+
+@pytest.mark.parametrize(("kind", "dimension"), NEW_DIMENSIONS)
+def test_new_dimensions_validate_cap_and_bind_canonical_cursor_scope(kind, dimension):
+    model = REPORTS[kind].filters
+    values = ["2", "1", "2"]
+    canonical = ["1", "2"] if dimension == "productIds" else [1, 2]
+    assert getattr(model.model_validate({dimension: values}), dimension) == canonical
+    assert getattr(model.model_validate({dimension: ["1"] * 50}), dimension) == canonical[:1]
+    for invalid in (
+        ["1"] * 51,
+        ["0"],
+        ["1 OR 1=1"],
+        ["2147483648"] if dimension != "productIds" else ["9223372036854775808"],
+    ):
+        with pytest.raises(ValidationError):
+            model.model_validate({dimension: invalid})
+    service = service_with_rows(kind, [example_row(kind, str(i)) for i in (1, 2, 3)])
+    first = service.read(kind, START, END, filters={dimension: values}, limit=1)
+    cursor = first.pagination.nextCursor
+    reordered = service.read(kind, START, END, filters={dimension: ["1", "2"]}, cursor=cursor)
+    assert len(reordered.items) == 2
+    for filters in ({dimension: ["1"]}, {dimension: values, dimension[:-1]: "1"}, {}):
+        with pytest.raises(ApiError) as error:
+            service.read(kind, START, END, filters=filters, cursor=cursor)
+        assert error.value.code == "INVALID_CURSOR"
 
 
 def test_cursors_bind_full_canonical_arrays_and_preserve_legacy_empty_scope():
@@ -146,14 +198,24 @@ def test_repository_uses_one_bound_set_query_independent_of_selection_count(kind
     record.update(__companySalesAmount=0, __allProductsSalesAmount=0)
     result = session.execute.return_value
     result.mappings.return_value = [record]
-    dimension = "productIds" if kind == "inventory" else "agencyIds"
-    filters = {dimension: [str(i) for i in range(1, count + 1)]}
+    filters = {
+        dimension: ["CASH"] * count
+        if dimension == "receiptTypes"
+        else [str(i) for i in range(1, count + 1)]
+        for dimension in SELECTIONS[kind]
+    }
     ReportQueries(session).read(kind, START, END, filters)
     session.execute.assert_called_once()
     statement, parameters = session.execute.call_args.args
-    assert parameters[dimension] == list(range(1, count + 1))
     compiled = str(statement.compile(dialect=postgresql.dialect()))
-    assert "=ANY(CAST(%(" + dimension + ")s AS bigint[]))" in compiled
+    for dimension in filters:
+        if dimension == "receiptTypes":
+            assert parameters[dimension] == ["CASH"] * count
+            sql_type = "text"
+        else:
+            assert parameters[dimension] == list(range(1, count + 1))
+            sql_type = "integer" if dimension in {"typeIds", "wardIds"} else "bigint"
+        assert f"=ANY(CAST(%({dimension})s AS {sql_type}[]))" in compiled
     assert str(statement) == REPORT_SQL[kind]
     result.close.assert_called_once()
 
@@ -219,6 +281,27 @@ def test_http_invalid_ids_never_execute_report_query(value):
         )
     assert response.status_code == 422
     service.queries.read.assert_not_called()
+
+
+@pytest.mark.parametrize(("kind", "dimension"), NEW_DIMENSIONS)
+def test_http_new_dimensions_validate_before_query_and_preserve_scalar_intersection(
+    kind, dimension
+):
+    service = service_with_rows(kind, [example_row(kind)])
+    base = [("fromDate", START.isoformat()), ("toDate", END.isoformat())]
+    with report_client(service) as client:
+        for invalid in ([(dimension, "0")], [(dimension, "1")] * 51):
+            assert client.get(f"/reports/{kind}", params=base + invalid).status_code == 422
+        service.queries.read.assert_not_called()
+        response = client.get(
+            f"/reports/{kind}",
+            params=base + [(dimension, "2"), (dimension, "1"), (dimension[:-1], "2")],
+        )
+    assert response.status_code == 200
+    actual = service.queries.read.call_args.args[3]
+    expected = ["1", "2"] if dimension == "productIds" else [1, 2]
+    assert actual[dimension] == expected
+    assert actual[dimension[:-1]] == expected[1]
 
 
 def test_http_array_cap_and_openapi_query_arrays():
