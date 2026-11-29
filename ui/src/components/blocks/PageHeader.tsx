@@ -1,8 +1,7 @@
-import { createElement, useContext, type ReactNode } from 'react'
+import { useContext, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
 import {
-  PageIconContext,
   PageHeaderHostContext,
   PageNavigationContext,
   PageToolsContext,
@@ -13,7 +12,7 @@ export interface PageHeaderProps {
   description?: ReactNode
   eyebrow?: string
   actions?: ReactNode
-  /** Title icon; defaults to the route's navigation icon, `false` hides it. */
+  /** Page callers may pass an icon; the compact main header does not display it. */
   icon?: ReactNode | false
   className?: string
 }
@@ -23,17 +22,11 @@ export function PageHeader({
   title,
   eyebrow,
   actions,
-  icon,
   className,
 }: PageHeaderProps) {
-  const RouteIcon = useContext(PageIconContext)
   const tools = useContext(PageToolsContext)
   const navigation = useContext(PageNavigationContext)
   const host = useContext(PageHeaderHostContext)
-  const tile =
-    icon === false
-      ? null
-      : (icon ?? (RouteIcon ? createElement(RouteIcon) : null))
   const heading = (
     <div
       className={cn(
@@ -43,26 +36,17 @@ export function PageHeader({
         className,
       )}
     >
-      <div
-        data-slot="page-title"
-        className="flex min-w-0 items-center gap-3 [grid-area:title]"
-      >
-        {tile && (
-          <span
-            aria-hidden="true"
-            data-testid="page-header-icon"
-            className="hidden size-9 shrink-0 items-center justify-center rounded-[11px] bg-muted text-muted-foreground sm:flex [&_svg]:size-[18px]"
-          >
-            {tile}
-          </span>
-        )}
+      <div data-slot="page-title" className="workspace-page-title min-w-0">
         <div className="min-w-0 space-y-1">
-          {eyebrow && (
+          {!host && eyebrow && (
             <p className="text-[10px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
               {eyebrow}
             </p>
           )}
-          <h1 className="text-[22px] leading-tight font-bold tracking-[-0.02em] text-foreground sm:text-2xl">
+          <h1
+            title={title}
+            className="truncate text-lg leading-snug font-semibold tracking-[-0.02em] text-foreground sm:text-xl"
+          >
             {title}
           </h1>
         </div>
@@ -70,7 +54,7 @@ export function PageHeader({
       {(actions || tools) && (
         <div
           data-slot="page-actions"
-          className="workspace-header-actions flex min-w-0 flex-wrap items-center gap-2 [grid-area:actions]"
+          className="workspace-header-actions flex min-w-0 flex-wrap items-center gap-2"
         >
           {tools}
           {actions}
