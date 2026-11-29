@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from app.common.catalogue_http import responses
 from app.common.schemas import BusinessDate, CatalogParameter, Id
@@ -15,6 +15,9 @@ from app.modules.reports.schemas import (
     InventoryReportResponse,
     ProductSalesReportResponse,
     ReceiptType,
+    ReportCatalogIds,
+    ReportIds,
+    ReportReceiptTypes,
     SalesReportResponse,
 )
 from app.modules.reports.service import ReportService
@@ -29,6 +32,14 @@ DebtReader = Annotated[
 ]
 # inventory.read was merged into product viewing (0011); reports.read alone admits it.
 InventoryReader = Annotated[Principal, Depends(require_permissions(all_of=("reports.read",)))]
+SELECTION_DESCRIPTION = (
+    "Repeat this query key for OR values (maximum 50 entries before deduplication). "
+    "Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. "
+    "Omission is unfiltered. Order and duplicates do not affect cursor scope."
+)
+IdSelection = Annotated[ReportIds | None, Query(description=SELECTION_DESCRIPTION)]
+CatalogSelection = Annotated[ReportCatalogIds | None, Query(description=SELECTION_DESCRIPTION)]
+ReceiptSelection = Annotated[ReportReceiptTypes | None, Query(description=SELECTION_DESCRIPTION)]
 
 
 def report_contract(permissions, sorts, default):
@@ -130,6 +141,8 @@ def get_sales_report(
     toDate: BusinessDate,
     agencyId: Id | None = None,
     typeId: CatalogParameter | None = None,
+    agencyIds: IdSelection = None,
+    typeIds: CatalogSelection = None,
 ):
     return read_report(
         "sales",
@@ -138,7 +151,7 @@ def get_sales_report(
         service,
         fromDate,
         toDate,
-        {"agencyId": agencyId, "typeId": typeId},
+        {"agencyId": agencyId, "typeId": typeId, "agencyIds": agencyIds, "typeIds": typeIds},
     )
 
 
@@ -163,6 +176,9 @@ def get_debt_report(
     agencyId: Id | None = None,
     typeId: CatalogParameter | None = None,
     wardId: CatalogParameter | None = None,
+    agencyIds: IdSelection = None,
+    typeIds: CatalogSelection = None,
+    wardIds: CatalogSelection = None,
 ):
     return read_report(
         "debt",
@@ -171,7 +187,14 @@ def get_debt_report(
         service,
         fromDate,
         toDate,
-        {"agencyId": agencyId, "typeId": typeId, "wardId": wardId},
+        {
+            "agencyId": agencyId,
+            "typeId": typeId,
+            "wardId": wardId,
+            "agencyIds": agencyIds,
+            "typeIds": typeIds,
+            "wardIds": wardIds,
+        },
     )
 
 
@@ -192,9 +215,16 @@ def get_inventory_report(
     fromDate: BusinessDate,
     toDate: BusinessDate,
     productId: Id | None = None,
+    productIds: IdSelection = None,
 ):
     return read_report(
-        "inventory", request, response, service, fromDate, toDate, {"productId": productId}
+        "inventory",
+        request,
+        response,
+        service,
+        fromDate,
+        toDate,
+        {"productId": productId, "productIds": productIds},
     )
 
 
@@ -218,6 +248,8 @@ def get_product_sales_report(
     toDate: BusinessDate,
     productId: Id | None = None,
     agencyId: Id | None = None,
+    productIds: IdSelection = None,
+    agencyIds: IdSelection = None,
 ):
     return read_report(
         "product-sales",
@@ -226,7 +258,12 @@ def get_product_sales_report(
         service,
         fromDate,
         toDate,
-        {"productId": productId, "agencyId": agencyId},
+        {
+            "productId": productId,
+            "agencyId": agencyId,
+            "productIds": productIds,
+            "agencyIds": agencyIds,
+        },
     )
 
 
@@ -250,6 +287,8 @@ def get_collections_report(
     toDate: BusinessDate,
     agencyId: Id | None = None,
     receiptType: ReceiptType | None = None,
+    agencyIds: IdSelection = None,
+    receiptTypes: ReceiptSelection = None,
 ):
     return read_report(
         "collections",
@@ -258,5 +297,10 @@ def get_collections_report(
         service,
         fromDate,
         toDate,
-        {"agencyId": agencyId, "receiptType": receiptType},
+        {
+            "agencyId": agencyId,
+            "receiptType": receiptType,
+            "agencyIds": agencyIds,
+            "receiptTypes": receiptTypes,
+        },
     )
