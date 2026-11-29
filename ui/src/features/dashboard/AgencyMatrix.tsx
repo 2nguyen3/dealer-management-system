@@ -27,13 +27,13 @@ export function AgencyMatrix({
   rows,
   sources,
   totals,
-  selectedId,
+  selectedIds,
   onSelect,
 }: {
   rows: MatrixRow[]
   sources: { sales: boolean; debt: boolean }
   totals: { sales?: ReportRow; debt?: ReportRow }
-  selectedId: string | null
+  selectedIds: ReadonlySet<string>
   onSelect: (row: MatrixRow) => void
 }) {
   const columns = matrixColumns.filter((column) => sources[column.source])
@@ -76,14 +76,14 @@ export function AgencyMatrix({
       </thead>
       <tbody>
         {sorted.map((row) => {
-          const selected = row.agencyId === selectedId
+          const selected = selectedIds.has(row.agencyId)
           return (
             <tr
               key={row.agencyId}
               aria-selected={selected || undefined}
               className={cn(
                 selected && 'bg-accent',
-                selectedId && !selected && 'opacity-55',
+                selectedIds.size > 0 && !selected && 'opacity-55',
               )}
             >
               <th
