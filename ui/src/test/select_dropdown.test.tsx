@@ -49,6 +49,18 @@ function Controlled({
 }
 
 describe('themed selection dropdown', () => {
+  it('supports a foreground popup layer without passing it to native form fields', async () => {
+    const user = userEvent.setup()
+    const { container } = render(
+      <Select label="Metric" options={options} contentClassName="z-[80]" />,
+    )
+    await user.click(screen.getByRole('combobox', { name: 'Metric' }))
+    expect(screen.getByRole('listbox').className).toContain('z-[80]')
+    expect(
+      container.querySelector('select')?.hasAttribute('contentClassName'),
+    ).toBe(false)
+  })
+
   it('dispatches an actual native event with exact target/currentTarget values, including empty filters', async () => {
     const user = userEvent.setup()
     const values: string[] = []
