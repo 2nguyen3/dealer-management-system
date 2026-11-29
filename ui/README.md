@@ -70,6 +70,9 @@ and KPI cards have no default first-card emphasis.
 The sidebar is 304px wide and becomes a drawer below 1200px. Tables scroll within their own
 panel; segmented controls wrap on narrow screens. Reduced motion disables entry
 effects, and charts render immediately rather than waiting for draw animations.
+Document filter bars size columns from their actual available width: PN/PX/PT fit
+one row on wide workspaces, without a fixed four-column cap. Assistant metric
+menus explicitly use the foreground overlay layer above the chat window.
 Selection menus and entity pickers use portals so scrolling dialogs cannot clip
 their options. Goods lines use container-based layout rather than the viewport
 breakpoint: the product field keeps its space alongside compact numeric columns,
@@ -83,6 +86,8 @@ filters and cursor pagination. Their totals remain explicitly page-scoped.
 Operational lists retain their tables, forms and essential context, not duplicate
 chart dashboards. Catalogue, rules, users, permissions, audit logs and profile do
 not have analytics dashboards. Reports retain their existing route and export flow.
+Dashboard selections highlight existing visuals; there is no additional
+selected-object KPI strip or extra report reads for that removed strip.
 
 Entity filters in reports and Dashboard use checkbox multi-selects. Selection stays
 in the popup until dismissed; the trigger shows one label or a selection count,
