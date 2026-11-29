@@ -56,6 +56,7 @@ import {
   useHintsEnabled,
 } from '@/components/guide/preferences'
 import { ASSISTANT_PERMISSIONS } from '../chatbot/contract'
+import { AssistantAppearancePicker } from '../chatbot/AssistantAppearancePicker'
 import {
   setAssistantPlacement,
   useAssistantPlacement,
@@ -404,6 +405,9 @@ export function ProfilePage() {
                     }
                   />
                 </div>
+              )}
+              {hasPermission(ASSISTANT_PERMISSIONS) && (
+                <AssistantAppearancePicker />
               )}
             </CardContent>
           </Card>
