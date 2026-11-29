@@ -7,11 +7,11 @@ now additionally accept repeated query parameters:
 
 | Report                   | Plural filters                    |
 | ------------------------ | --------------------------------- |
-| `/reports/sales`         | `agencyIds`, `typeIds`            |
+| `/reports/sales`         | `agencyIds`, `typeIds`, `wardIds`, `productIds` |
 | `/reports/debt`          | `agencyIds`, `typeIds`, `wardIds` |
 | `/reports/inventory`     | `productIds`                      |
-| `/reports/product-sales` | `productIds`, `agencyIds`         |
-| `/reports/collections`   | `agencyIds`, `receiptTypes`       |
+| `/reports/product-sales` | `productIds`, `agencyIds`, `typeIds`, `wardIds` |
+| `/reports/collections`   | `agencyIds`, `typeIds`, `wardIds`, `receiptTypes` |
 
 For example, `productIds=1&productIds=2` selects either product. Values within one
 dimension use OR; different dimensions use AND. Maximum 50 supplied entries per
@@ -28,6 +28,15 @@ uses all products within the selected agency scope, not only selected products.
 Permissions, date intervals, pagination semantics, database schema and posting rules
 are unchanged. Normal tests are offline; SQL/HTTP integration uses an explicitly
 disposable PostgreSQL test database, never runtime `DB_*` as a fallback.
+
+`GET /dashboard` accepts `agencyIds`, `typeIds`, `wardIds` and `productIds` with the
+same bounded-set semantics. Its snapshot and twelve-month trend now reflect the
+selection. Selected products contribute their line amounts, with distinct issue
+counts. Agency counts, current debt, receipts and PT drafts cannot be allocated to
+products and ignore product selection; PN drafts have no agency and ignore agency,
+type and ward selection. The UI labels these exceptions. The original month-only
+request, response shape, section projection and read-only repeatable-read transaction
+remain compatible. Query counts do not grow with the number of selected IDs.
 
 PN/PX/PT, online-payment requests and reports reuse the existing Agentra logo and
 bundled Vietnamese font in PDF/HTML output, with running headers, `Trang X/Y`
