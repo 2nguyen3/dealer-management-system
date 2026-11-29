@@ -87,7 +87,7 @@ export function Slicers({
         )}
       </div>
       <div className="mt-3 flex flex-wrap justify-end gap-2">
-        <Button variant="outline" size="sm" onClick={onApply}>
+        <Button size="sm" onClick={onApply}>
           {t('Áp dụng')}
         </Button>
         <Button
