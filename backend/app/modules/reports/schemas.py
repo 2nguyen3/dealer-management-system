@@ -60,16 +60,17 @@ class ReportInterval(ApiModel):
         return self
 
 
-class SalesFilters(ReportFilters):
+class AgencyFilters(ReportFilters):
     agencyId: Id | None = None
     typeId: CatalogParameter | None = None
+    wardId: CatalogParameter | None = None
     agencyIds: ReportIds | None = None
     typeIds: ReportCatalogIds | None = None
-
-
-class DebtFilters(SalesFilters):
-    wardId: CatalogParameter | None = None
     wardIds: ReportCatalogIds | None = None
+
+
+class DebtFilters(AgencyFilters):
+    pass
 
 
 class InventoryFilters(ReportFilters):
@@ -77,15 +78,16 @@ class InventoryFilters(ReportFilters):
     productIds: ReportIds | None = None
 
 
-class ProductSalesFilters(InventoryFilters):
-    agencyId: Id | None = None
-    agencyIds: ReportIds | None = None
+class SalesFilters(AgencyFilters, InventoryFilters):
+    pass
 
 
-class CollectionsFilters(ReportFilters):
-    agencyId: Id | None = None
+class ProductSalesFilters(AgencyFilters, InventoryFilters):
+    pass
+
+
+class CollectionsFilters(AgencyFilters):
     receiptType: ReceiptType | None = None
-    agencyIds: ReportIds | None = None
     receiptTypes: ReportReceiptTypes | None = None
 
 
