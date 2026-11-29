@@ -62,17 +62,13 @@ export function monthPeriod(value: string): {
 // ---------------------------------------------------------------- slicers
 
 export type FilterKey = 'agencyId' | 'typeId' | 'wardId' | 'productId'
-export interface FilterValue {
-  id: string
-  label: string
-}
-export type Filters = Record<FilterKey, FilterValue | null>
+export type Filters = Record<FilterKey, string[]>
 
 export const emptyFilters: Filters = {
-  agencyId: null,
-  typeId: null,
-  wardId: null,
-  productId: null,
+  agencyId: [],
+  typeId: [],
+  wardId: [],
+  productId: [],
 }
 
 export const filterNames: Record<FilterKey, string> = {
@@ -82,11 +78,8 @@ export const filterNames: Record<FilterKey, string> = {
   productId: t('Mặt hàng'),
 }
 
-export function activeFilters(filters: Filters): [FilterKey, FilterValue][] {
-  return (Object.keys(filterNames) as FilterKey[]).flatMap((key) => {
-    const value = filters[key]
-    return value ? [[key, value] as [FilterKey, FilterValue]] : []
-  })
+export function reportSelection(values: string[]): string | string[] {
+  return values.length > 1 ? values : (values[0] ?? '')
 }
 
 /**
@@ -128,12 +121,12 @@ export function buildReportQuery(
   kind: ReportKind,
   selectedMonth: string,
   filters: Filters,
-  overrides: Partial<Record<FilterKey, string>> = {},
+  overrides: Partial<Record<FilterKey, string | string[]>> = {},
   limit = reportPlan[kind].limit,
 ): ReportQuery {
-  const query: Record<string, string> = {}
+  const query: Record<string, string | string[]> = {}
   for (const key of reportPlan[kind].server) {
-    const value = filters[key]?.id
+    const value = reportSelection(filters[key])
     if (value) query[key] = value
   }
   for (const [key, value] of Object.entries(overrides))
