@@ -1,3 +1,6 @@
+from base64 import b64encode
+from copy import deepcopy
+from html import unescape
 from io import BytesIO
 from unittest.mock import patch
 
@@ -8,6 +11,10 @@ from reportlab.pdfbase import pdfmetrics
 from app.core.exceptions import ApiError
 from app.modules.document_history.printing import (
     FONT,
+    FONT_PATH,
+    GOODS_SIGNATURES,
+    LOGO_PATH,
+    SIGNATURES,
     amount_in_words,
     document_rows,
     negotiate,
@@ -246,3 +253,89 @@ def test_payment_receipt_has_amount_words_and_signature_lines():
         assert expected in text
     goods = dict(document_rows(issue())[1])
     assert "Số tiền bằng chữ" not in goods
+
+
+@pytest.mark.parametrize(
+    "kind,code", [("STOCK_RECEIPT", "PN-2"), ("STOCK_ISSUE", "PX-7"), ("PAYMENT_RECEIPT", "PT-8")]
+)
+@pytest.mark.parametrize("status", ["DRAFT", "POSTED", "CANCELLED"])
+def test_branded_exports_preserve_all_printed_fields_and_projection(kind, code, status):
+    document = issue(
+        kind=kind,
+        code=code,
+        status=status,
+        receiptType="CASH" if kind == "PAYMENT_RECEIPT" else None,
+        lines=[] if kind == "PAYMENT_RECEIPT" else issue()["lines"],
+    )
+    original = deepcopy(document)
+    title, metadata, rows = document_rows(document)
+    with patch("urllib.request.urlopen", side_effect=AssertionError("No URL fetching")):
+        html = print_document(document, "text/html")[0].decode()
+        pdf = PdfReader(BytesIO(print_document(document, "application/pdf")[0]))
+    text = " ".join(page.extract_text() for page in pdf.pages)
+    normalized = " ".join(text.split())
+    for value in [
+        title,
+        *(value for _, value in metadata),
+        *(cell for row in rows for cell in row),
+    ]:
+        assert " ".join(str(value).split()) in normalized
+        assert str(value) in unescape(html)
+    roles = SIGNATURES if kind == "PAYMENT_RECEIPT" else GOODS_SIGNATURES
+    assert all(role in text and role in html for role in roles)
+    assert "data:image/png;base64," + b64encode(LOGO_PATH.read_bytes()).decode() in html
+    assert "data:font/ttf;base64," + b64encode(FONT_PATH.read_bytes()).decode() in html
+    assert any(image.image.size == (320, 234) for image in pdf.pages[0].images)
+    assert pdf.metadata.author == "Agentra" and pdf.metadata.title == title
+    assert document == original
+    assert "VAT" not in text and "Mã số thuế" not in text
+    for index, page in enumerate(pdf.pages, 1):
+        assert f"Agentra · Trang {index}/{len(pdf.pages)}" in page.extract_text()
+
+
+def assert_pdf_text_within_page(page):
+    """Check rendered text extents, including right-aligned numbers and running furniture."""
+    width, height = float(page.mediabox.width), float(page.mediabox.height)
+
+    def visit(text, cm, tm, font, size):
+        if not text.strip():
+            return
+        x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
+        y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+        length = max(pdfmetrics.stringWidth(line, FONT, size) for line in text.splitlines())
+        assert 35 <= x <= width - 35, (text, x)
+        assert x + length <= width - 35, (text, x + length)
+        assert 18 <= y <= height - 18, (text, y)
+
+    page.extract_text(visitor_text=visit)
+
+
+def test_multipage_document_has_running_brand_page_totals_and_no_overflow():
+    document = issue(
+        note="Ghi chú đầy đủ & chi tiết. " * 20,
+        lines=[
+            {**issue()["lines"][0], "lineNo": i, "productName": "Sữa đậu nành dài " * 8}
+            for i in range(1, 61)
+        ],
+    )
+    pages = PdfReader(BytesIO(print_document(document, "application/pdf")[0])).pages
+    assert len(pages) > 2
+    for index, page in enumerate(pages, 1):
+        text = page.extract_text()
+        assert f"Agentra · Trang {index}/{len(pages)}" in text
+        if index > 1:
+            assert "Agentra · Phiếu xuất hàng PX-7" in text
+        assert text.count("STT") <= 1  # No second partial-row table header at the page bottom.
+        assert_pdf_text_within_page(page)
+
+
+def test_exceptionally_tall_product_name_still_continues_without_dropping_text():
+    name = "Sữa đậu nành đủ dưỡng chất " * 200
+    document = issue(lines=[{**issue()["lines"][0], "productName": name}])
+    pages = PdfReader(BytesIO(print_document(document, "application/pdf")[0])).pages
+    text = " ".join(page.extract_text() for page in pages)
+    assert len(pages) > 2
+    assert text.count("dưỡng") == name.count("dưỡng")
+    assert text.count("chất") == name.count("chất")
+    for page in pages:
+        assert_pdf_text_within_page(page)
