@@ -1,5 +1,40 @@
 # Agentra backend
 
+## Current Report Filters And Documents - 2026-11-29
+
+The current simplified application still exposes 93 API operations on schema head 0011. The older checkpoints below are historical. Existing report GET operations
+now additionally accept repeated query parameters:
+
+| Report                   | Plural filters                    |
+| ------------------------ | --------------------------------- |
+| `/reports/sales`         | `agencyIds`, `typeIds`            |
+| `/reports/debt`          | `agencyIds`, `typeIds`, `wardIds` |
+| `/reports/inventory`     | `productIds`                      |
+| `/reports/product-sales` | `productIds`, `agencyIds`         |
+| `/reports/collections`   | `agencyIds`, `receiptTypes`       |
+
+For example, `productIds=1&productIds=2` selects either product. Values within one
+dimension use OR; different dimensions use AND. Maximum 50 supplied entries per
+dimension, validated before deduplication. Omit empty selections. Existing singular
+parameters remain valid; a singular and plural filter together are intersected.
+IDs are canonicalized numerically and receipt types lexically before cursor signing.
+Reordering the same selection preserves cursor scope; changing it invalidates it.
+
+JSON and complete PDF/XLSX exports share those filters. One parameterized SQL
+statement uses array `ANY` predicates and exact aggregate/window totals regardless
+of whether 1 or 50 IDs are selected. There is no per-ID query loop or browser-side
+aggregation. Sales still uses company-wide sales as its denominator; product sales
+uses all products within the selected agency scope, not only selected products.
+Permissions, date intervals, pagination semantics, database schema and posting rules
+are unchanged. Normal tests are offline; SQL/HTTP integration uses an explicitly
+disposable PostgreSQL test database, never runtime `DB_*` as a fallback.
+
+PN/PX/PT, online-payment requests and reports reuse the existing Agentra logo and
+bundled Vietnamese font in PDF/HTML output, with running headers, `Trang X/Y`
+footers and document signature areas. Business fields, totals, QR eligibility and
+payment warnings remain unchanged. These are the application's actual documents,
+not newly invented VAT/tax invoices.
+
 ## Current Source Review - 2026-10-30
 
 1088offline tests pass; reports/dashboard/API/responses have exact717statements/
