@@ -185,7 +185,7 @@ export const reports: Record<
   sales: {
     label: t('Doanh số đại lý (BM6.1)'),
     permission: 'sales.read',
-    filters: ['agencyId', 'typeId'],
+    filters: ['agencyId', 'typeId', 'wardId', 'productId'],
     sorts: [
       'agencyId',
       '-agencyId',
@@ -217,7 +217,7 @@ export const reports: Record<
   'product-sales': {
     label: t('Doanh số mặt hàng'),
     permission: 'sales.read',
-    filters: ['productId', 'agencyId'],
+    filters: ['productId', 'agencyId', 'typeId', 'wardId'],
     sorts: [
       '-salesAmount',
       'salesAmount',
@@ -230,7 +230,7 @@ export const reports: Record<
   collections: {
     label: t('Thu tiền theo ngày'),
     permission: 'debt.read',
-    filters: ['agencyId', 'receiptType'],
+    filters: ['agencyId', 'typeId', 'wardId', 'receiptType'],
     sorts: ['businessDate', '-businessDate', 'totalAmount', '-totalAmount'],
   },
 }
@@ -287,27 +287,13 @@ const pluralFilters: Record<string, string> = {
   receiptType: 'receiptTypes',
 }
 
-export function reportPath(
-  query: ReportQuery,
-  cursor: string | null = null,
-  exporting = false,
-): string {
-  if (
-    !businessDate(query.fromDate) ||
-    !businessDate(query.toDate) ||
-    query.fromDate >= query.toDate
-  )
-    throw new Error(
-      t(
-        'Chọn khoảng ngày hợp lệ [từ ngày, đến ngày), không bao gồm ngày cuối.',
-      ),
-    )
-  const params = new URLSearchParams({
-    fromDate: query.fromDate,
-    toDate: query.toDate,
-  })
-  for (const key of reports[query.kind].filters) {
-    const value = query.filters[key]
+export function appendReportFilters(
+  params: URLSearchParams,
+  filters: ReportQuery['filters'],
+  keys: readonly string[],
+) {
+  for (const key of keys) {
+    const value = filters[key]
     if (!value) continue
     const label = key === 'agencyId' ? t('ID đại lý') : labels[key]
     const values = Array.isArray(value) ? Array.from(value) : [value]
@@ -351,6 +337,28 @@ export function reportPath(
       for (const item of canonical) params.append(pluralFilters[key]!, item)
     } else params.set(key, value)
   }
+}
+
+export function reportPath(
+  query: ReportQuery,
+  cursor: string | null = null,
+  exporting = false,
+): string {
+  if (
+    !businessDate(query.fromDate) ||
+    !businessDate(query.toDate) ||
+    query.fromDate >= query.toDate
+  )
+    throw new Error(
+      t(
+        'Chọn khoảng ngày hợp lệ [từ ngày, đến ngày), không bao gồm ngày cuối.',
+      ),
+    )
+  const params = new URLSearchParams({
+    fromDate: query.fromDate,
+    toDate: query.toDate,
+  })
+  appendReportFilters(params, query.filters, reports[query.kind].filters)
   if (!exporting) {
     if (
       !reports[query.kind].sorts.includes(query.sort) ||
