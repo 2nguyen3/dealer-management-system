@@ -139,14 +139,8 @@ function WorkspaceSidebar({
         <nav aria-label={t('Điều hướng nghiệp vụ')}>
           {groups.map((group) => (
             <SidebarGroup key={group.key} className="gap-1.5 pb-3">
-              <SidebarGroupLabel className="flex justify-between gap-2 text-[10px] font-bold tracking-[0.1em] text-muted-foreground uppercase">
+              <SidebarGroupLabel className="text-[10px] font-bold tracking-[0.1em] text-muted-foreground uppercase">
                 <span>{group.title}</span>
-                <span
-                  className="inline-flex size-5 items-center justify-center rounded-full bg-muted text-[10px] font-semibold tracking-normal tabular-nums"
-                  aria-hidden="true"
-                >
-                  {group.entries.length}
-                </span>
               </SidebarGroupLabel>
               <SidebarGroupContent>
                 <SidebarMenu className="gap-1">
@@ -354,13 +348,13 @@ export function ShellLayout() {
         <SidebarInset className="workspace min-w-0 bg-background">
           {/* Solid (not blurred) bar: a backdrop blur would be recomputed on
               every scroll frame over long tables and charts. */}
-          <header className="workspace-topbar sticky top-0 z-20 shrink-0 border-b border-border bg-card px-4 py-4 md:px-7">
+          <header className="workspace-topbar sticky top-0 z-20 shrink-0 border-b border-border bg-card px-4 py-2.5 md:px-7">
             <SidebarTrigger
-              className="-ms-1 [grid-area:menu]"
+              className="-ms-1 shrink-0"
               aria-label={t('Mở hoặc thu gọn menu')}
             />
             <div ref={setHeaderHost} className="contents" />
-            <div className="flex items-center gap-1 [grid-area:theme]">
+            <div className="workspace-header-theme flex shrink-0 items-center gap-1">
               <ModeToggle />
             </div>
           </header>
