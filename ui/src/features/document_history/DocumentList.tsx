@@ -151,20 +151,20 @@ export function DocumentList({
       <Card className="gap-0 p-3 shadow-xs sm:p-4">
         <form
           aria-label={t('Bộ lọc chứng từ')}
-          className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4"
+          className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] items-end gap-3"
           onSubmit={(event) => {
             event.preventDefault()
             apply(draft)
           }}
         >
-          <div className="grid min-w-0 gap-1.5 sm:col-span-2 lg:col-span-2 xl:col-span-1">
+          <div className="grid min-w-0 gap-1.5">
             <Label
               htmlFor={searchId}
               className="text-[13px] text-foreground/85"
             >
               {t('Tìm chứng từ')}
             </Label>
-            <InputGroup className="bg-card">
+            <InputGroup>
               <InputGroupAddon>
                 <Search aria-hidden="true" />
               </InputGroupAddon>
