@@ -34,6 +34,7 @@ export interface SelectProps extends Omit<
   error?: string
   helperText?: string
   placeholder?: string
+  contentClassName?: string
 }
 
 export const Select = forwardRef<HTMLSelectElement, SelectProps>(
@@ -47,6 +48,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
       className = '',
       required,
       placeholder,
+      contentClassName,
       value,
       defaultValue,
       disabled,
@@ -217,7 +219,12 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(
               {selected?.label}
             </SelectValue>
           </SelectTrigger>
-          <SelectContent position="popper" align="start" collisionPadding={8}>
+          <SelectContent
+            position="popper"
+            align="start"
+            collisionPadding={8}
+            className={contentClassName}
+          >
             {options.map((option, index) => (
               <Fragment key={index}>
                 {option.separatorBefore && <SelectSeparator />}
