@@ -108,12 +108,21 @@ describe('dashboard model', () => {
         'http://test',
       ).searchParams
     expect(params('sales').get('typeId')).toBe('3')
-    expect(params('sales').get('agencyId')).toBeNull()
+    expect(params('sales').get('agencyId')).toBe('2')
+    expect(params('sales').get('wardId')).toBe('5')
+    expect(params('sales').get('productId')).toBe('11')
     expect(params('debt').get('wardId')).toBe('5')
     expect(params('product-sales').get('agencyId')).toBe('2')
-    expect(params('product-sales').get('productId')).toBeNull()
+    expect(params('product-sales').get('productId')).toBe('11')
+    expect(params('product-sales').get('typeId')).toBe('3')
+    expect(params('product-sales').get('wardId')).toBe('5')
     expect(params('product-sales').get('limit')).toBe('10')
-    expect(params('collections').get('typeId')).toBeNull()
+    expect(params('collections').get('typeId')).toBe('3')
+    expect(params('collections').get('wardId')).toBe('5')
+    expect(params('collections').has('productId')).toBe(false)
+    expect(params('debt').has('productId')).toBe(false)
+    expect(params('inventory').get('productId')).toBe('11')
+    expect(params('inventory').has('agencyId')).toBe(false)
     expect(params('collections').get('agencyId')).toBe('2')
     expect(params('collections').get('sort')).toBe('businessDate')
     expect(params('sales').get('sort')).toBe('-salesAmount')
@@ -164,13 +173,16 @@ describe('dashboard model', () => {
         'http://test',
       ).searchParams
     expect(params('sales').getAll('typeIds')).toEqual(['3', '4'])
-    expect(params('sales').has('agencyIds')).toBe(false)
-    expect(params('sales').has('wardIds')).toBe(false)
+    expect(params('sales').getAll('agencyIds')).toEqual(['1', '2'])
+    expect(params('sales').getAll('wardIds')).toEqual(['5', '6'])
+    expect(params('sales').getAll('productIds')).toEqual(['11', '12'])
     expect(params('debt').getAll('wardIds')).toEqual(['5', '6'])
     expect(params('product-sales').getAll('agencyIds')).toEqual(['1', '2'])
-    expect(params('product-sales').has('productIds')).toBe(false)
+    expect(params('product-sales').getAll('productIds')).toEqual(['11', '12'])
     expect(params('collections').getAll('agencyIds')).toEqual(['1', '2'])
-    expect(params('inventory').has('productIds')).toBe(false)
+    expect(params('collections').getAll('typeIds')).toEqual(['3', '4'])
+    expect(params('collections').getAll('wardIds')).toEqual(['5', '6'])
+    expect(params('inventory').getAll('productIds')).toEqual(['11', '12'])
     const fifty = Array.from({ length: 50 }, (_, index) => String(index + 1))
     const query = buildReportQuery(
       'inventory',
@@ -641,7 +653,7 @@ describe(
       expect(callsTo('/reports/sales?')[1]!.get('typeId')).toBe('3')
       await waitFor(() => expect(callsTo('/reports/debt?').length).toBe(2))
       expect(callsTo('/reports/debt?')[1]!.get('typeId')).toBe('3')
-      expect(callsTo('/reports/product-sales?').length).toBe(1)
+      expect(callsTo('/reports/product-sales?').length).toBe(2)
       expect(
         screen.getByRole('button', { name: /Loại đại lý LDL-1 — Loại 1/ }),
       ).toBeTruthy()
@@ -649,7 +661,7 @@ describe(
         screen.queryByRole('list', { name: 'Bộ lọc đang áp dụng' }),
       ).toBeNull()
       expect(card('Mặt hàng bán chạy').textContent).toContain(
-        'Không áp dụng: Loại đại lý',
+        'Theo bộ lọc: Loại đại lý',
       )
 
       const ward = screen.getByRole('button', {
@@ -664,7 +676,7 @@ describe(
       fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
       await waitFor(() => expect(callsTo('/reports/debt?').length).toBe(3))
       expect(callsTo('/reports/debt?')[2]!.get('wardId')).toBe('5')
-      expect(callsTo('/reports/sales?').length).toBe(2)
+      expect(callsTo('/reports/sales?').length).toBe(3)
       expect(
         screen.getByRole('button', { name: /Phường\/xã .*Phường Sài Gòn/ }),
       ).toBeTruthy()
@@ -772,9 +784,9 @@ describe(
       productQueries.forEach((params) =>
         expect(params.getAll('agencyIds')).toEqual(['1', '2']),
       )
-      expect(productQueries[0]!.has('productIds')).toBe(false)
-      expect(callsTo('/reports/inventory?')).toHaveLength(1)
-      expect(callsTo('/dashboard?')).toHaveLength(1)
+      expect(productQueries[0]!.getAll('productIds')).toEqual(['11', '12'])
+      expect(callsTo('/reports/inventory?')).toHaveLength(2)
+      expect(callsTo('/dashboard?')).toHaveLength(2)
       expect(kpi('Doanh số').textContent).toContain('(1.500 ₫)')
       expect(
         card('Ma trận đại lý').querySelectorAll('tbody tr[aria-selected=true]'),
@@ -808,45 +820,36 @@ describe(
       )
     })
 
-    it('adds and removes agency members without replacing other chart selections', async () => {
+    it('filters agency chart rows on selection and restores them on deselection', async () => {
       await ready()
       const matrix = card('Ma trận đại lý')
       const first = within(matrix).getByRole('button', {
         name: 'Lọc theo đại lý DL-01 — Đại lý An Phú',
       })
-      const second = within(matrix).getByRole('button', {
-        name: 'Lọc theo đại lý DL-02 — Đại lý Bình Minh',
-      })
       fireEvent.click(first)
       await waitFor(() =>
         expect(callsTo('/reports/collections?')).toHaveLength(2),
       )
-      fireEvent.click(second)
+      const selected = await within(matrix).findByRole('button', {
+        name: 'Lọc theo đại lý DL-01 — Đại lý An Phú',
+      })
+      expect(selected.getAttribute('aria-pressed')).toBe('true')
+      expect(matrix.querySelectorAll('tbody tr')).toHaveLength(1)
+      expect(matrix.textContent).not.toContain('Đại lý Bình Minh')
+      fireEvent.click(selected)
       await waitFor(() =>
         expect(callsTo('/reports/collections?')).toHaveLength(3),
       )
-      expect(
-        callsTo('/reports/collections?').at(-1)!.getAll('agencyIds'),
-      ).toEqual(['1', '2'])
-      expect(first.getAttribute('aria-pressed')).toBe('true')
-      expect(second.getAttribute('aria-pressed')).toBe('true')
-      expect(matrix.querySelectorAll('tbody tr.opacity-55')).toHaveLength(0)
-      expect(
-        screen.getByRole('button', { name: 'Đại lý 2 đã chọn' }),
-      ).toBeTruthy()
-      fireEvent.click(first)
-      await waitFor(() =>
-        expect(callsTo('/reports/collections?')).toHaveLength(4),
+      expect(callsTo('/reports/collections?').at(-1)!.has('agencyId')).toBe(
+        false,
       )
-      expect(callsTo('/reports/collections?').at(-1)!.get('agencyId')).toBe('2')
-      expect(first.getAttribute('aria-pressed')).toBe('false')
-      expect(second.getAttribute('aria-pressed')).toBe('true')
-      expect(matrix.querySelectorAll('tbody tr.opacity-55')).toHaveLength(1)
-      expect(callsTo('/reports/sales?')).toHaveLength(1)
-      expect(callsTo('/reports/debt?')).toHaveLength(1)
+      await within(matrix).findByText('Đại lý Bình Minh')
+      expect(matrix.querySelectorAll('tbody tr')).toHaveLength(2)
+      expect(callsTo('/reports/sales?')).toHaveLength(3)
+      expect(callsTo('/reports/debt?')).toHaveLength(3)
     })
 
-    it('preserves local product membership without fetching removed summary cards', async () => {
+    it('applies product chart membership through the existing report reads', async () => {
       await ready()
       showTable('Mặt hàng bán chạy')
       const productCard = card('Mặt hàng bán chạy')
@@ -857,32 +860,37 @@ describe(
         name: 'Lọc theo mặt hàng MH-02 — Dầu ăn',
       })
       fireEvent.click(first)
-      expect(first.getAttribute('aria-pressed')).toBe('true')
-      fireEvent.click(second)
-      expect(callsTo('/reports/product-sales?')).toHaveLength(1)
-      expect(callsTo('/reports/inventory?')).toHaveLength(1)
-      expect(first.getAttribute('aria-pressed')).toBe('true')
-      expect(second.getAttribute('aria-pressed')).toBe('true')
+      await waitFor(() =>
+        expect(callsTo('/reports/product-sales?')).toHaveLength(2),
+      )
+      expect(callsTo('/reports/product-sales?').at(-1)!.get('productId')).toBe(
+        '11',
+      )
+      expect(callsTo('/reports/inventory?')).toHaveLength(2)
+      expect(callsTo('/reports/sales?')).toHaveLength(2)
+      expect(callsTo('/reports/debt?')).toHaveLength(1)
+      expect(callsTo('/reports/collections?')).toHaveLength(1)
       expect(
         screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
       ).toBeNull()
-      expect(productCard.textContent).toContain('13 Kg')
-      expect(productCard.textContent).toContain('7 Chai')
-      fireEvent.click(first)
-      expect(callsTo('/reports/product-sales?')).toHaveLength(1)
-      expect(first.getAttribute('aria-pressed')).toBe('false')
-      expect(second.getAttribute('aria-pressed')).toBe('true')
+      await within(productCard).findByText('13 Kg')
+      expect(productCard.textContent).not.toContain('7 Chai')
+      expect(second.isConnected).toBe(false)
+      fireEvent.click(
+        within(productCard).getByRole('button', {
+          name: 'Lọc theo mặt hàng MH-01 — Gạo thơm',
+        }),
+      )
+      await waitFor(() =>
+        expect(callsTo('/reports/product-sales?')).toHaveLength(3),
+      )
+      expect(callsTo('/reports/product-sales?').at(-1)!.has('productId')).toBe(
+        false,
+      )
+      await within(productCard).findByText('7 Chai')
     })
 
-    it('does not call removed focus-only endpoints when highlighting a product', async () => {
-      mockDashboardApi({
-        '/reports/': (path) => {
-          const params = new URL(path, 'http://test').searchParams
-          if (params.has('productId') || params.has('productIds'))
-            throw new Error('Removed summary endpoint must not be called')
-          return reportResponse(path)
-        },
-      })
+    it('uses existing report endpoints, not removed focus-only summaries', async () => {
       await ready()
       showTable('Mặt hàng bán chạy')
       fireEvent.click(
@@ -893,12 +901,16 @@ describe(
       expect(
         screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
       ).toBeNull()
-      expect(callsTo('/reports/product-sales?')).toHaveLength(1)
-      expect(callsTo('/reports/inventory?')).toHaveLength(1)
+      await waitFor(() =>
+        expect(callsTo('/reports/product-sales?')).toHaveLength(2),
+      )
+      expect(callsTo('/reports/inventory?')).toHaveLength(2)
+      expect(callsTo('/dashboard?')).toHaveLength(2)
       expect(
-        screen.queryByText('Removed summary endpoint must not be called'),
-      ).toBeNull()
-      expect(callsTo('/dashboard?')).toHaveLength(1)
+        vi
+          .mocked(api.apiFetch)
+          .mock.calls.every(([path]) => !path.includes('/summary')),
+      ).toBe(true)
     })
 
     it('rejects fifty-one staged selections without fetching reports and accepts fifty', async () => {
@@ -944,7 +956,7 @@ describe(
       expect(callsTo('/reports/debt?').at(-1)!.getAll('typeIds')).toHaveLength(
         50,
       )
-      expect(callsTo('/dashboard?')).toHaveLength(1)
+      expect(callsTo('/dashboard?')).toHaveLength(2)
     }, 60000)
 
     it('cross-filters by agency from the matrix and clears it from the bar', async () => {
@@ -963,12 +975,11 @@ describe(
         expect(callsTo('/reports/collections?').length).toBe(2),
       )
       expect(callsTo('/reports/collections?')[1]!.get('agencyId')).toBe('2')
-      // Highlight (not a server filter) on the visuals that plot agencies.
-      expect(callsTo('/reports/sales?').length).toBe(1)
+      expect(callsTo('/reports/sales?').length).toBe(2)
       const matrix = card('Ma trận đại lý')
       const selected = matrix.querySelector('tbody tr[aria-selected=true]')!
       expect(selected.textContent).toContain('Đại lý Bình Minh')
-      expect(matrix.querySelectorAll('tbody tr.opacity-55').length).toBe(1)
+      expect(matrix.querySelectorAll('tbody tr').length).toBe(1)
       expect(
         screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
       ).toBeNull()
@@ -999,18 +1010,29 @@ describe(
         'Lọc theo đại lý DL-01 — Đại lý An Phú',
       )
       fireEvent.click(button)
-      expect(button.getAttribute('aria-pressed')).toBe('true')
+      await waitFor(() => expect(callsTo('/reports/debt?')).toHaveLength(2))
+      const selectedButton = await within(
+        card('Đại lý nợ nhiều nhất'),
+      ).findByLabelText('Lọc theo đại lý DL-01 — Đại lý An Phú')
+      expect(selectedButton.getAttribute('aria-pressed')).toBe('true')
       expect(
         card('Ma trận đại lý').querySelectorAll('tbody tr[aria-selected=true]'),
       ).toHaveLength(1)
-      fireEvent.click(button)
-      expect(button.getAttribute('aria-pressed')).toBe('false')
+      fireEvent.click(selectedButton)
+      await waitFor(() => expect(callsTo('/reports/debt?')).toHaveLength(3))
+      expect(
+        (
+          await within(card('Đại lý nợ nhiều nhất')).findByLabelText(
+            'Lọc theo đại lý DL-01 — Đại lý An Phú',
+          )
+        ).getAttribute('aria-pressed'),
+      ).toBe('false')
       expect(
         screen.queryByRole('list', { name: 'Bộ lọc đang áp dụng' }),
       ).toBeNull()
     })
 
-    it('cross-highlights a product without adding a summary strip or extra API reads', async () => {
+    it('cross-filters a product without adding a summary strip', async () => {
       await ready()
       await within(card('Mặt hàng bán chạy')).findByLabelText(
         'Kiểu hiển thị Mặt hàng bán chạy',
@@ -1024,12 +1046,15 @@ describe(
       expect(
         screen.queryByRole('list', { name: 'Bộ lọc đang áp dụng' }),
       ).toBeNull()
-      expect(callsTo('/reports/inventory?')).toHaveLength(1)
-      expect(callsTo('/reports/product-sales?')).toHaveLength(1)
+      await waitFor(() =>
+        expect(callsTo('/reports/product-sales?')).toHaveLength(2),
+      )
+      expect(callsTo('/reports/inventory?')).toHaveLength(2)
       expect(
         screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
       ).toBeNull()
-      expect(card('Mặt hàng bán chạy').textContent).toContain('7 Chai')
+      await within(card('Mặt hàng bán chạy')).findByText('7 Chai')
+      expect(card('Mặt hàng bán chạy').textContent).not.toContain('13 Kg')
       expect(card('Mặt hàng bán chạy').textContent).toContain('700 ₫')
     })
 
