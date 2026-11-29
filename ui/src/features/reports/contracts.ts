@@ -273,9 +273,18 @@ export interface ReportQuery {
   kind: ReportKind
   fromDate: string
   toDate: string
-  filters: Record<string, string>
+  filters: Record<string, string | string[]>
   sort: string
   limit: string
+}
+
+export const MAX_REPORT_SELECTIONS = 50
+const pluralFilters: Record<string, string> = {
+  agencyId: 'agencyIds',
+  typeId: 'typeIds',
+  wardId: 'wardIds',
+  productId: 'productIds',
+  receiptType: 'receiptTypes',
 }
 
 export function reportPath(
@@ -300,19 +309,47 @@ export function reportPath(
   for (const key of reports[query.kind].filters) {
     const value = query.filters[key]
     if (!value) continue
-    const valid =
-      key === 'receiptType'
-        ? (RECEIPT_TYPES as readonly string[]).includes(value)
-        : key === 'typeId' || key === 'wardId'
-          ? /^[1-9][0-9]{0,9}$/.test(value) && BigInt(value) <= 2147483647n
-          : id(value)
-    if (!valid)
+    const label = key === 'agencyId' ? t('ID đại lý') : labels[key]
+    const values = Array.isArray(value) ? Array.from(value) : [value]
+    if (values.length > MAX_REPORT_SELECTIONS)
       throw new Error(
-        t('{value} không hợp lệ.', {
-          value: key === 'agencyId' ? t('ID đại lý') : labels[key],
+        t('Chọn tối đa {count} giá trị cho {value}.', {
+          count: MAX_REPORT_SELECTIONS,
+          value: label,
         }),
       )
-    params.set(key, value)
+    if (
+      !values.every(
+        (item) =>
+          typeof item === 'string' &&
+          (key === 'receiptType'
+            ? (RECEIPT_TYPES as readonly string[]).includes(item)
+            : key === 'typeId' || key === 'wardId'
+              ? /^[1-9][0-9]{0,9}$/.test(item) && BigInt(item) <= 2147483647n
+              : id(item)),
+      )
+    )
+      throw new Error(
+        t('{value} không hợp lệ.', {
+          value: label,
+        }),
+      )
+    if (Array.isArray(value)) {
+      const canonical = [...new Set(values)].sort((a, b) =>
+        key === 'receiptType'
+          ? a < b
+            ? -1
+            : a > b
+              ? 1
+              : 0
+          : BigInt(a) < BigInt(b)
+            ? -1
+            : BigInt(a) > BigInt(b)
+              ? 1
+              : 0,
+      )
+      for (const item of canonical) params.append(pluralFilters[key]!, item)
+    } else params.set(key, value)
   }
   if (!exporting) {
     if (
