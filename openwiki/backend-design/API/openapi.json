@@ -52953,6 +52953,53 @@
             }
           },
           {
+            "name": "agencyIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$"
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Agencyids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
+          },
+          {
+            "name": "typeIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "maximum": 2147483647,
+                    "minimum": 1
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Typeids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
+          },
+          {
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -53599,6 +53646,77 @@
             }
           },
           {
+            "name": "agencyIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$"
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Agencyids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
+          },
+          {
+            "name": "typeIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "maximum": 2147483647,
+                    "minimum": 1
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Typeids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
+          },
+          {
+            "name": "wardIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "maximum": 2147483647,
+                    "minimum": 1
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Wardids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
+          },
+          {
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -54207,6 +54325,29 @@
               ],
               "title": "Productid"
             }
+          },
+          {
+            "name": "productIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$"
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Productids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
           },
           {
             "name": "cursor",
@@ -54831,6 +54972,52 @@
               ],
               "title": "Agencyid"
             }
+          },
+          {
+            "name": "productIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$"
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Productids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
+          },
+          {
+            "name": "agencyIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$"
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Agencyids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
           },
           {
             "name": "cursor",
@@ -55462,6 +55649,56 @@
               ],
               "title": "Receipttype"
             }
+          },
+          {
+            "name": "agencyIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$"
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Agencyids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
+          },
+          {
+            "name": "receiptTypes",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "enum": [
+                      "CASH",
+                      "BANK_TRANSFER",
+                      "ONLINE"
+                    ],
+                    "type": "string"
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Receipttypes"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
           },
           {
             "name": "cursor",
