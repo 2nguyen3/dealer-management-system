@@ -28,6 +28,19 @@ termination requires zero debt and preserves history. Product-sales totals expos
 scope even when `productId` filters the displayed product rows. The existing
 payment admission/posted-debt and VNPAY confirmation guards remain authoritative.
 
+## Report filters and printing - 2026-11-29
+
+Current 29/11/2026 extension: the five existing report reads accept repeated plural
+filters (`agencyIds`, `typeIds`, `wardIds`, `productIds`, `receiptTypes`) only for
+dimensions already supported by each report. Maximum 50 raw values per dimension;
+deduplicate/sort canonically before cursor scope. OR within arrays, AND across
+dimensions and with a legacy scalar if both are supplied. JSON/PDF/XLSX share the
+scope. SQL uses bound `ANY` sets and exact statement-level totals; do not introduce
+per-selection API fan-out, N+1 DB reads or browser aggregation of partial pages.
+Company/all-product denominator definitions, permissions, schema and posting rules
+are unchanged. Document/report printing now shares the existing Agentra assets,
+running headers, page totals and signature areas without adding tax/VAT claims.
+
 ## Source review checkpoint - 2026-10-30
 
 1088offline pass; reports/dashboard/API/responses717stmt140branches exact100%.
