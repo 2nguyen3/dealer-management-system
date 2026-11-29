@@ -7,6 +7,7 @@ last day of the previous month, so exclusion and month boundaries are always exe
 from decimal import Decimal
 
 import pytest
+from sqlalchemy import event
 from sqlalchemy.orm import Session
 
 from app.common.pagination import CursorCodec
@@ -25,6 +26,198 @@ def reports(engine):
 
 def by_id(response, field):
     return {getattr(row, field): row for row in response.items}
+
+
+def test_plural_sales_and_debt_intersections_keep_company_scope(
+    reports, ledger, world, dates, stocked
+):
+    ledger.post("STOCK_ISSUE", issue(world.agency, (world.noodles, 2)))
+    ledger.post("STOCK_ISSUE", issue(world.second_agency, (world.noodles, 1)))
+    agencies = [str(world.second_agency), str(world.agency), str(world.agency)]
+    selected = reports.read(
+        "sales",
+        dates["start"],
+        dates["end"],
+        filters={"agencyIds": agencies, "typeIds": [1, 2]},
+        limit=1,
+    )
+    assert selected.totals.salesAmount == selected.totals.companySalesAmount == 306000
+    assert len(selected.items) == 1 and selected.pagination.hasMore
+    narrowed = reports.read(
+        "sales",
+        dates["start"],
+        dates["end"],
+        filters={"agencyIds": agencies, "agencyId": str(world.second_agency), "typeIds": [1]},
+    )
+    assert [row.agencyId for row in narrowed.items] == [str(world.second_agency)]
+    assert narrowed.totals.salesAmount == 102000
+    assert narrowed.totals.companySalesAmount == 306000
+    assert narrowed.items[0].salesRate == Decimal("33.3333")
+    for kind, filters in (
+        ("sales", {"agencyId": str(world.agency), "agencyIds": [str(world.second_agency)]}),
+        ("sales", {"agencyIds": agencies, "typeIds": [2]}),
+        ("debt", {"agencyIds": agencies, "typeIds": [1, 2], "wardIds": [2, 3]}),
+    ):
+        result = reports.read(kind, dates["start"], dates["end"], filters=filters)
+        expected = [str(world.second_agency)] if kind == "debt" else []
+        assert [row.agencyId for row in result.items] == expected
+    contradictory = reports.read(
+        "debt",
+        dates["start"],
+        dates["end"],
+        filters={"agencyIds": agencies, "wardId": 1, "wardIds": [2]},
+    )
+    assert contradictory.items == [] and contradictory.totals.closingDebt == 0
+
+
+def test_plural_product_scope_preserves_fractional_quantity_and_all_products_amount(
+    reports, ledger, world, dates, stocked
+):
+    ledger.post("STOCK_ISSUE", issue(world.agency, (world.noodles, 2), (world.rice, "1.5")))
+    ledger.post("STOCK_ISSUE", issue(world.second_agency, (world.noodles, 1)))
+    agencies = [str(world.agency), str(world.second_agency)]
+    filters = {"agencyIds": agencies, "productIds": [str(world.rice)]}
+    result = reports.read("product-sales", dates["start"], dates["end"], filters=filters)
+    assert [row.productId for row in result.items] == [str(world.rice)]
+    assert result.items[0].soldQuantity == Decimal("1.5")
+    assert result.totals.salesAmount == 30600
+    assert result.totals.allProductsSalesAmount == 336600
+    narrowed = reports.read(
+        "product-sales",
+        dates["start"],
+        dates["end"],
+        filters=filters | {"agencyId": str(world.agency)},
+    )
+    assert narrowed.totals.allProductsSalesAmount == 234600
+    exported = reports.read(
+        "product-sales",
+        dates["start"],
+        dates["end"],
+        filters=filters,
+        export=True,
+    )
+    assert exported["totals"] == result.totals.model_dump(mode="json")
+    inventory = reports.read(
+        "inventory",
+        dates["start"],
+        dates["end"],
+        filters={"productIds": [str(world.rice), str(world.noodles), str(world.rice)]},
+    )
+    assert {row.productId for row in inventory.items} == {str(world.rice), str(world.noodles)}
+    assert by_id(inventory, "productId")[str(world.rice)].issueQuantity == Decimal("1.5")
+    contradiction = reports.read(
+        "inventory",
+        dates["start"],
+        dates["end"],
+        filters={"productId": str(world.noodles), "productIds": [str(world.rice)]},
+    )
+    assert contradiction.items == []
+
+
+def test_plural_collections_receipt_types_and_agencies_compute_exact_amounts(
+    reports, ledger, world, dates, stocked
+):
+    for agency in (world.agency, world.second_agency):
+        ledger.post("STOCK_ISSUE", issue(agency, (world.noodles, 2)))
+    ledger.post("PAYMENT_RECEIPT", payment(world.agency, 10000, "CASH"))
+    ledger.post("PAYMENT_RECEIPT", payment(world.agency, 20000, "BANK_TRANSFER"))
+    ledger.online(world.agency, 30000)
+    ledger.post("PAYMENT_RECEIPT", payment(world.second_agency, 40000, "CASH"))
+    ledger.post("PAYMENT_RECEIPT", payment(world.second_agency, 50000, "BANK_TRANSFER"))
+    filters = {
+        "agencyIds": [str(world.agency), str(world.second_agency)],
+        "receiptTypes": ["BANK_TRANSFER", "CASH", "CASH"],
+    }
+    result = reports.read("collections", dates["start"], dates["end"], filters=filters)
+    assert result.totals.model_dump(mode="json") == {
+        "receiptCount": 4,
+        "cashAmount": "50000",
+        "bankTransferAmount": "70000",
+        "onlineAmount": "0",
+        "totalAmount": "120000",
+    }
+    export = reports.read("collections", dates["start"], dates["end"], filters=filters, export=True)
+    assert export["totals"] == result.totals.model_dump(mode="json")
+    scalar = reports.read(
+        "collections",
+        dates["start"],
+        dates["end"],
+        filters=filters | {"receiptType": "CASH", "agencyId": str(world.agency)},
+    )
+    assert scalar.totals.totalAmount == 10000 and scalar.totals.receiptCount == 1
+    contradiction = reports.read(
+        "collections",
+        dates["start"],
+        dates["end"],
+        filters=filters | {"receiptType": "ONLINE"},
+    )
+    assert contradiction.items == [] and contradiction.totals.totalAmount == 0
+
+
+def test_plural_cursor_reorders_equivalently_and_rejects_changed_selection(
+    reports, ledger, world, dates, stocked
+):
+    for agency in (world.agency, world.second_agency):
+        ledger.post("STOCK_ISSUE", issue(agency, (world.noodles, 1)))
+    agencies = [str(world.second_agency), str(world.agency), str(world.agency)]
+    first = reports.read(
+        "sales",
+        dates["start"],
+        dates["end"],
+        filters={"agencyIds": agencies},
+        limit=1,
+    )
+    second = reports.read(
+        "sales",
+        dates["start"],
+        dates["end"],
+        filters={"agencyIds": list(reversed(agencies))},
+        limit=1,
+        cursor=first.pagination.nextCursor,
+    )
+    assert len(second.items) == 1 and second.items[0].agencyId != first.items[0].agencyId
+    with pytest.raises(ApiError) as error:
+        reports.read(
+            "sales",
+            dates["start"],
+            dates["end"],
+            filters={"agencyIds": [str(world.agency)]},
+            cursor=first.pagination.nextCursor,
+        )
+    assert error.value.code == "INVALID_CURSOR"
+
+
+def test_plural_query_count_and_read_only_plan_are_independent_of_selection_size(
+    reports, ledger, world, dates, stocked
+):
+    ledger.post("STOCK_ISSUE", issue(world.agency, (world.noodles, 1)))
+    statements = []
+
+    def capture(connection, cursor, statement, parameters, context, executemany):
+        statements.append((statement, parameters))
+
+    event.listen(reports.session.bind, "before_cursor_execute", capture)
+    try:
+        for count in (1, 50):
+            before = len(statements)
+            reports.read(
+                "sales",
+                dates["start"],
+                dates["end"],
+                filters={"agencyIds": [str(world.agency + i) for i in range(count)]},
+            )
+            assert len(statements) - before == 1
+    finally:
+        event.remove(reports.session.bind, "before_cursor_execute", capture)
+    statement, parameters = statements[-1]
+    assert len(parameters["agencyIds"]) == 50
+    # EXPLAIN without ANALYZE only plans this read, against the disposable test DB.
+    plan = (
+        reports.session.connection()
+        .exec_driver_sql("EXPLAIN (FORMAT JSON) " + statement, parameters)
+        .scalar_one()
+    )
+    assert "Plan" in plan[0]
 
 
 # ------------------------------------------------------------------ sales ----
