@@ -54,7 +54,7 @@ def test_default_sort_totals_and_query_arguments():
     }
     assert result.generatedAt == GENERATED and result.fromDate == START
     service.queries.read.assert_called_once_with(
-        "sales", START, END, {"agencyId": "2", "typeId": 1}
+        "sales", START, END, {"agencyId": "2", "typeId": 1, "wardId": None, "productId": None}
     )
 
 
