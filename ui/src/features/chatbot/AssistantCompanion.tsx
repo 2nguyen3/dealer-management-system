@@ -13,6 +13,7 @@ import { localeDirection } from '@/lib/i18n/locales'
 import { cn } from '@/lib/utils'
 import { useAuth } from '../authentication/useAuth'
 import { AssistantPanel } from './AssistantPanel'
+import { useAssistantAppearance } from './appearance'
 import { ASSISTANT_PERMISSIONS } from './contract'
 import { PetMascot, type PetMood } from './PetMascot'
 import {
@@ -78,9 +79,12 @@ function Companion({
   hasPermission: Parameters<typeof AssistantPanel>[0]['hasPermission']
 }) {
   const reduce = useReducedMotion()
+  const appearance = useAssistantAppearance()
+  const animate = appearance.effects && !reduce
   const panelId = useId()
   const button = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
+  const [expanded, setExpanded] = useState(false)
   const [unread, setUnread] = useState(false)
   const [bubble, setBubble] = useState<string | null>(null)
   const [transient, setTransient] = useState<PetMood | null>(null)
@@ -91,7 +95,7 @@ function Companion({
     height: window.innerHeight,
   }))
   const openRef = useRef(open)
-  const lastActive = useRef(0)
+  const flashTimer = useRef<number | undefined>(undefined)
   const dragStart = useRef<{
     pointerX: number
     pointerY: number
@@ -106,12 +110,12 @@ function Companion({
   }, [open])
 
   const flash = useCallback((mood: PetMood, ms = 2600) => {
+    window.clearTimeout(flashTimer.current)
     setTransient(mood)
-    window.setTimeout(
-      () => setTransient((current) => (current === mood ? null : current)),
-      ms,
-    )
+    flashTimer.current = window.setTimeout(() => setTransient(null), ms)
   }, [])
+
+  useEffect(() => () => window.clearTimeout(flashTimer.current), [])
 
   const onSettled = useCallback(
     (outcome: ChatOutcome) => {
@@ -152,28 +156,28 @@ function Companion({
 
   // Falls asleep after a while without input; any input wakes it up.
   useEffect(() => {
+    let timer: number
     const wake = () => {
-      lastActive.current = Date.now()
+      window.clearTimeout(timer)
       setSleeping(false)
+      if (!open)
+        timer = window.setTimeout(() => setSleeping(true), SLEEP_AFTER_MS)
     }
-    lastActive.current = Date.now()
-    const check = window.setInterval(() => {
-      if (!openRef.current && Date.now() - lastActive.current > SLEEP_AFTER_MS)
-        setSleeping(true)
-    }, 10_000)
+    if (!open)
+      timer = window.setTimeout(() => setSleeping(true), SLEEP_AFTER_MS)
     window.addEventListener('pointerdown', wake)
     window.addEventListener('keydown', wake)
     return () => {
-      window.clearInterval(check)
+      window.clearTimeout(timer)
       window.removeEventListener('pointerdown', wake)
       window.removeEventListener('keydown', wake)
     }
-  }, [])
+  }, [open])
 
   // Eyes follow the pointer: at most one update per frame, written as CSS
   // variables on the button so the companion does not re-render on every move.
   useEffect(() => {
-    if (reduce) return
+    if (!animate || open) return
     let frame = 0
     let last = ''
     const onMove = (event: PointerEvent) => {
@@ -200,7 +204,7 @@ function Companion({
       window.removeEventListener('pointermove', onMove)
       if (frame) window.cancelAnimationFrame(frame)
     }
-  }, [reduce])
+  }, [animate, open])
 
   useEffect(() => {
     const onResize = () =>
@@ -232,7 +236,7 @@ function Companion({
 
   const close = () => {
     setOpen(false)
-    button.current?.focus()
+    window.requestAnimationFrame(() => button.current?.focus())
   }
 
   const onPointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
@@ -281,11 +285,18 @@ function Companion({
 
   // Panel: same side as the pet, above it when there is room.
   const narrow = viewport.width < 640
-  const panelBottom = Math.min(
-    bottom + PET + 12,
-    Math.max(12, viewport.height - 420),
+  const full = expanded || narrow
+  const panelBottom = full
+    ? 12
+    : Math.min(bottom + PET + 12, Math.max(12, viewport.height - 420))
+  const panelHeight = Math.max(
+    0,
+    Math.min(
+      full ? viewport.height - 24 : 680,
+      viewport.height - panelBottom - 12,
+    ),
   )
-  const panelHeight = Math.min(600, viewport.height - panelBottom - 12)
+  const panelWidth = Math.min(full ? 1100 : 480, viewport.width - 24)
 
   const petStyle = drag
     ? { left: drag.x, top: drag.y }
@@ -302,18 +313,22 @@ function Companion({
             key="panel"
             className="fixed z-[60] print:hidden"
             style={
-              narrow
-                ? { left: 12, right: 12, bottom: panelBottom }
+              full
+                ? {
+                    left: Math.max(12, (viewport.width - panelWidth) / 2),
+                    width: panelWidth,
+                    bottom: panelBottom,
+                  }
                 : {
                     bottom: panelBottom,
                     [onRight ? 'right' : 'left']: EDGE,
-                    width: 400,
+                    width: panelWidth,
                   }
             }
-            initial={reduce ? false : { opacity: 0, y: 16, scale: 0.96 }}
+            initial={!animate ? false : { opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reduce ? { opacity: 0 } : { opacity: 0, y: 12, scale: 0.97 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+            exit={!animate ? { opacity: 0 } : { opacity: 0, y: 8, scale: 0.98 }}
+            transition={{ duration: animate ? 0.18 : 0, ease: 'easeOut' }}
           >
             <AssistantPanel
               id={panelId}
@@ -329,7 +344,10 @@ function Companion({
                 toast(t('Đã ẩn trợ lý. Bật lại trong Hồ sơ → Giao diện.'))
               }}
               onClose={close}
-              style={{ height: Math.max(320, panelHeight) }}
+              mood={mood}
+              expanded={expanded}
+              onToggleExpanded={() => setExpanded((value) => !value)}
+              style={{ height: panelHeight }}
             />
           </motion.div>
         )}
@@ -339,6 +357,7 @@ function Companion({
         className="fixed z-[60] print:hidden"
         style={petStyle}
         data-testid="assistant-companion"
+        hidden={open && full}
       >
         <AnimatePresence>
           {bubble && !open && !drag && (
@@ -349,9 +368,10 @@ function Companion({
                 'absolute bottom-full mb-2 w-max max-w-[min(16rem,calc(100vw-2rem))] rounded-2xl border bg-popover px-3 py-2 text-xs leading-snug text-popover-foreground shadow-lg',
                 onRight ? 'right-1 rounded-br-sm' : 'left-1 rounded-bl-sm',
               )}
-              initial={reduce ? false : { opacity: 0, y: 6, scale: 0.9 }}
+              initial={!animate ? false : { opacity: 0, y: 6, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
+              transition={{ duration: animate ? 0.18 : 0 }}
             >
               <button
                 type="button"
@@ -382,20 +402,26 @@ function Companion({
             dragStart.current = null
             setDrag(null)
           }}
-          whileHover={reduce || drag ? undefined : { scale: 1.06, rotate: -3 }}
-          whileTap={reduce ? undefined : { scale: 0.94 }}
+          whileHover={
+            !animate || drag ? undefined : { scale: 1.04, rotate: -3 }
+          }
+          whileTap={!animate ? undefined : { scale: 0.96 }}
           className={cn(
-            'relative flex touch-none items-center justify-center rounded-full outline-none select-none',
+            'relative flex touch-none items-center justify-center rounded-[22px] bg-card shadow-[var(--card-shadow)] ring-1 ring-border outline-none select-none',
             'focus-visible:ring-4 focus-visible:ring-ring/40',
             drag ? 'cursor-grabbing' : 'cursor-pointer',
           )}
           style={{ width: PET, height: PET }}
         >
-          <PetMascot mood={mood} size={PET} />
+          <PetMascot
+            mood={mood}
+            size={PET - 8}
+            variant={appearance.mascot}
+            effects={appearance.effects}
+          />
           {unread && !open && (
             <span className="absolute top-1 end-1 flex size-3.5 items-center justify-center">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-rose-400 opacity-75 motion-reduce:animate-none" />
-              <span className="relative inline-flex size-2.5 rounded-full bg-rose-500 ring-2 ring-background" />
+              <span className="relative inline-flex size-2.5 rounded-full bg-info ring-2 ring-background" />
               <span className="sr-only">{t('Có câu trả lời mới')}</span>
             </span>
           )}
