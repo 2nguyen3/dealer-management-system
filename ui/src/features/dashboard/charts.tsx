@@ -61,21 +61,21 @@ function truncate(value: string, max = 16): string {
 
 /**
  * Ranked horizontal pill bars, one hue, on a muted track. Hovering a bar dims
- * the others; with `selectedId` the unselected bars stay dimmed. With
+ * the others; with `selectedIds` the unselected bars stay dimmed. With
  * `onSelect` a bar click cross-filters the dashboard.
  */
 export function RankedBarChart({
   data,
   seriesLabel,
   color = 'var(--chart-1)',
-  selectedId,
+  selectedIds,
   onSelect,
   className,
 }: {
   data: BarDatum[]
   seriesLabel: string
   color?: string
-  selectedId?: string | null
+  selectedIds?: ReadonlySet<string>
   onSelect?: (datum: BarDatum) => void
   className?: string
 }) {
@@ -164,7 +164,7 @@ export function RankedBarChart({
             const dimmed =
               hover !== null
                 ? hover !== index
-                : !!selectedId && datum.id !== selectedId
+                : !!selectedIds?.size && !selectedIds.has(datum.id)
             return (
               <Cell
                 key={datum.id}
