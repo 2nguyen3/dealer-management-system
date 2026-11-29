@@ -1,12 +1,20 @@
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import AfterValidator, Field, PlainSerializer, PlainValidator, model_serializer
+from pydantic import (
+    AfterValidator,
+    Field,
+    PlainSerializer,
+    PlainValidator,
+    field_validator,
+    model_serializer,
+)
 from pydantic.json_schema import SkipJsonSchema, WithJsonSchema
 
 from app.common.schemas import (
     AggregateMoney,
     ApiModel,
+    CatalogParameter,
     Id,
     Instant,
     Money,
@@ -36,6 +44,29 @@ Month = Annotated[
     AfterValidator(validate_month),
 ]
 Count = Annotated[int, Field(strict=True, ge=0)]
+DashboardIds = Annotated[list[Id], Field(max_length=50)]
+DashboardCatalogIds = Annotated[list[CatalogParameter], Field(max_length=50)]
+
+
+class DashboardFilters(ApiModel):
+    """OR within selections, AND across dimensions; cap raw entries before deduplication.
+
+    Product selection scopes sales and PN/PX drafts only. Agency counts, current debt,
+    collections and PT drafts cannot be allocated to products and ignore productIds.
+    PN drafts have no agency, so agency/type/ward selections do not narrow them.
+    """
+
+    agencyIds: DashboardIds | None = None
+    typeIds: DashboardCatalogIds | None = None
+    wardIds: DashboardCatalogIds | None = None
+    productIds: DashboardIds | None = None
+
+    @field_validator("*", mode="after")
+    @classmethod
+    def canonical_selection(cls, value):
+        return sorted(set(value), key=int) or None if value is not None else None
+
+
 # Debt as a percentage of the type limit, half-up to 2 decimals; may exceed 100 when a
 # cancelled payment or a lowered limit leaves an agency over its limit (QĐ7).
 DebtRatio = Annotated[
