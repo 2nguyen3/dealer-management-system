@@ -22,11 +22,20 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 
 from app.modules.document_history.printing import (
     FONT,
+    INK,
+    MUTED,
+    PAGE_MARGIN,
+    TOP_MARGIN,
     amount_in_words,
+    html_metadata,
+    html_page,
     negotiate,
     number,
-    page_footer,
+    numbered_canvas,
+    pdf_banner,
+    pdf_metadata,
     register_font,
+    running_header,
 )
 from app.modules.online_payments.vnpay import VN
 
@@ -113,9 +122,7 @@ def qr_drawing(url: str, size: int = QR_SIZE) -> Drawing:
 
 def render_html(payment) -> bytes:
     title, metadata, note = payment_rows(payment)
-    details = "".join(
-        f"<p><strong>{escape(key)}:</strong> {escape(str(value))}</p>" for key, value in metadata
-    )
+    details = html_metadata(metadata)
     url = payable_url(payment)
     qr = ""
     if url:
@@ -126,28 +133,21 @@ def render_html(payment) -> bytes:
             f'</figure><p class="link"><a href="{escape(url)}" rel="noreferrer">'
             "Mở trang thanh toán</a></p>"
         )
-    return (
-        f'<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>{escape(title)}</title>'
-        "<style>body{font-family:sans-serif;max-width:800px;margin:2rem auto;padding:1rem;"
-        "overflow-wrap:anywhere}.qr{margin:1.5rem 0;text-align:center}.qr svg{background:#fff}"
-        ".note{border-top:1px solid #777;margin-top:1.5rem;padding-top:.75rem;font-size:.9em}"
-        "@media print{body{margin:0}.link{display:none}}</style></head>"
-        f"<body><h1>{escape(title)}</h1>{details}{qr}<p>{escape(note)}</p>"
-        f'<p class="note">{escape(NOT_RECEIPT)}</p></body></html>'
-    ).encode()
+    return html_page(
+        title, f'{details}{qr}<p>{escape(note)}</p><p class="note">{escape(NOT_RECEIPT)}</p>'
+    )
 
 
 def render_pdf(payment) -> bytes:
     register_font()
     output = BytesIO()
     title, metadata, note = payment_rows(payment)
-    style = ParagraphStyle("Agentra", fontName=FONT, fontSize=10, leading=15, splitLongWords=True)
-    heading = ParagraphStyle("Heading", parent=style, fontSize=16, leading=22, spaceAfter=12)
-    centred = ParagraphStyle("Centred", parent=style, alignment=1, fontSize=9)
-    story = [Paragraph(escape(title), heading)]
-    story.extend(
-        Paragraph(f"{escape(key)}: {escape(str(value))}", style) for key, value in metadata
+    style = ParagraphStyle(
+        "Agentra", fontName=FONT, fontSize=9, leading=14, textColor=INK, splitLongWords=True
     )
+    centred = ParagraphStyle("Centred", parent=style, alignment=1, fontSize=8, textColor=MUTED)
+    width = A4[0] - 2 * PAGE_MARGIN
+    story = [pdf_banner(title, style, width), Spacer(1, 16), pdf_metadata(metadata, style, width)]
     url = payable_url(payment)
     if url:
         story.append(Spacer(1, 12))
@@ -164,13 +164,17 @@ def render_pdf(payment) -> bytes:
     SimpleDocTemplate(
         output,
         pagesize=A4,
-        rightMargin=36,
-        leftMargin=36,
-        topMargin=36,
-        bottomMargin=36,
+        rightMargin=PAGE_MARGIN,
+        leftMargin=PAGE_MARGIN,
+        topMargin=TOP_MARGIN,
+        bottomMargin=PAGE_MARGIN + 8,
         title=title,
         author="Agentra",
-    ).build(story, onFirstPage=page_footer, onLaterPages=page_footer)
+    ).build(
+        story,
+        onLaterPages=lambda canvas, doc: running_header(canvas, doc, title),
+        canvasmaker=numbered_canvas(title),
+    )
     return output.getvalue()
 
 
