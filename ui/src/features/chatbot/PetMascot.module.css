@@ -1,0 +1,124 @@
+.root {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  max-width: 100%;
+  vertical-align: middle;
+  isolation: isolate;
+}
+
+.drawing {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.pose {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 80%;
+}
+
+.shadow {
+  position: absolute;
+  inset-inline-start: 25%;
+  bottom: 5%;
+  width: 50%;
+  height: 7%;
+  border-radius: 50%;
+  background: var(--foreground);
+  opacity: 0.12;
+}
+
+.hand {
+  transform-box: fill-box;
+  transform-origin: 50% 85%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .root[data-effects='true'] .gaze {
+    transform: translate(
+      calc(var(--pet-look-x, 0) * 2px),
+      calc(var(--pet-look-y, 0) * 1.5px)
+    );
+    transition: transform 180ms ease-out;
+  }
+
+  .root[data-effects='true'] .gaze[data-thinking='true'] {
+    transform: translate(1.5px, -1.5px);
+  }
+
+  .root[data-effects='true'][data-mood='wave'] .hand {
+    animation: mascot-wave 700ms ease-in-out 1;
+  }
+
+  .root[data-effects='true'][data-mood='happy'] .pose {
+    animation: mascot-delight 560ms ease-out 1;
+  }
+
+  .root[data-effects='true'] .signal {
+    animation: mascot-consider 650ms ease-in-out 2;
+  }
+
+  .root[data-effects='true'] .sleep {
+    animation: mascot-sleep 1100ms ease-out 1;
+  }
+}
+
+@keyframes mascot-wave {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  25%,
+  65% {
+    transform: rotate(-115deg);
+  }
+  45%,
+  85% {
+    transform: rotate(-75deg);
+  }
+}
+
+@keyframes mascot-delight {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  35% {
+    transform: translateY(-3px) rotate(-4deg);
+  }
+  65% {
+    transform: translateY(-1px) rotate(3deg);
+  }
+}
+
+@keyframes mascot-consider {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@keyframes mascot-sleep {
+  0% {
+    transform: translateY(2px);
+    opacity: 0.3;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root *,
+  .root {
+    animation: none !important;
+    transition: none !important;
+  }
+}
