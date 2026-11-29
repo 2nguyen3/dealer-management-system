@@ -143,6 +143,10 @@ def get_sales_report(
     typeId: CatalogParameter | None = None,
     agencyIds: IdSelection = None,
     typeIds: CatalogSelection = None,
+    wardId: CatalogParameter | None = None,
+    wardIds: CatalogSelection = None,
+    productId: Id | None = None,
+    productIds: IdSelection = None,
 ):
     return read_report(
         "sales",
@@ -151,7 +155,16 @@ def get_sales_report(
         service,
         fromDate,
         toDate,
-        {"agencyId": agencyId, "typeId": typeId, "agencyIds": agencyIds, "typeIds": typeIds},
+        {
+            "agencyId": agencyId,
+            "typeId": typeId,
+            "agencyIds": agencyIds,
+            "typeIds": typeIds,
+            "wardId": wardId,
+            "wardIds": wardIds,
+            "productId": productId,
+            "productIds": productIds,
+        },
     )
 
 
@@ -250,6 +263,10 @@ def get_product_sales_report(
     agencyId: Id | None = None,
     productIds: IdSelection = None,
     agencyIds: IdSelection = None,
+    typeId: CatalogParameter | None = None,
+    typeIds: CatalogSelection = None,
+    wardId: CatalogParameter | None = None,
+    wardIds: CatalogSelection = None,
 ):
     return read_report(
         "product-sales",
@@ -263,6 +280,10 @@ def get_product_sales_report(
             "agencyId": agencyId,
             "productIds": productIds,
             "agencyIds": agencyIds,
+            "typeId": typeId,
+            "typeIds": typeIds,
+            "wardId": wardId,
+            "wardIds": wardIds,
         },
     )
 
@@ -289,6 +310,10 @@ def get_collections_report(
     receiptType: ReceiptType | None = None,
     agencyIds: IdSelection = None,
     receiptTypes: ReceiptSelection = None,
+    typeId: CatalogParameter | None = None,
+    typeIds: CatalogSelection = None,
+    wardId: CatalogParameter | None = None,
+    wardIds: CatalogSelection = None,
 ):
     return read_report(
         "collections",
@@ -302,5 +327,9 @@ def get_collections_report(
             "receiptType": receiptType,
             "agencyIds": agencyIds,
             "receiptTypes": receiptTypes,
+            "typeId": typeId,
+            "typeIds": typeIds,
+            "wardId": wardId,
+            "wardIds": wardIds,
         },
     )
