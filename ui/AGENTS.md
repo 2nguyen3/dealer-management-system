@@ -72,6 +72,16 @@ tables as safe tables or precision-guarded charts; this is not a remote MCP App
 runtime. `assistant_browser.cjs` uses intercepted fixtures; `feedback_browser.cjs`
 checks compact headers, neutral KPIs and constant data-request counts on resize.
 
+Dashboard filtering now scopes `GET /dashboard` itself as well as supported report
+queries; it must not be implemented as client-only highlighting. Sales supports
+agency/type/ward/product scope, product sales agency/type/ward/product, collections
+agency/type/ward, debt agency/type/ward, inventory product only. Product sales use
+selected line amounts and distinct issue counts; do not assign agency debt or
+receipts to individual products. Show unsupported dimensions explicitly per card.
+Canonical filter identities prevent no-op/resize refetches. Dashboard KPI values
+are not count-up animated, so new authoritative values appear immediately.
+`dashboard_filters_browser.cjs` verifies live KPI/response changes and bounded reads.
+
 ## Project purpose and current state
 
 **Agentra** is the app name. DMS means **Dealer Management System**, for managing the
