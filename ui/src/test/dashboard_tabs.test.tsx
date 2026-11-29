@@ -14,7 +14,7 @@ import { dashboardAdmission } from '../features/dashboard/contracts'
 import { ProductsPage } from '../features/products/ProductsPage'
 import * as api from '../lib/api'
 import * as cache from '../lib/cache'
-import { snapshotFixture } from './dashboardFixtures'
+import { mockDashboardApi, snapshotFixture } from './dashboardFixtures'
 import { detail, page, response, summary } from './goodsFixtures'
 
 const auth = vi.hoisted(() => ({
@@ -154,6 +154,32 @@ describe('Dashboard source tabs', { timeout: 20000 }, () => {
     ).toBe('true')
   })
 
+  it('aborts report visuals when leaving overview and makes no inactive report requests', async () => {
+    auth.allowedFunctions.push('reports.read')
+    mockDashboardApi({
+      '/products?': () => page(products),
+      '/units?': () => page([{ id: 1, code: 'DVT-1', name: 'Hộp' }]),
+    })
+    mount()
+    await screen.findByText('Đại lý Bình Minh', {
+      selector: 'span.font-medium',
+    })
+    const reports = vi
+      .mocked(api.apiFetch)
+      .mock.calls.filter(([path]) => path.startsWith('/reports/'))
+    expect(reports).toHaveLength(5)
+    activate('Mặt hàng')
+    await screen.findByRole('meter', { name: 'Mặt hàng đã có giá bán' })
+    expect(reports.every(([, options]) => options!.signal!.aborted)).toBe(true)
+    expect(
+      requests().filter((path) => path.startsWith('/reports/')),
+    ).toHaveLength(5)
+    expect(
+      screen.queryByRole('region', { name: 'Bộ lọc bảng điều khiển' }),
+    ).toBeNull()
+    expect(screen.queryByText('Ma trận đại lý')).toBeNull()
+  })
+
   it('keeps header, tabs and linked content in that order on every tab', async () => {
     mount()
     await screen.findByText(/Cập nhật lúc/)
@@ -182,7 +208,7 @@ describe('Dashboard source tabs', { timeout: 20000 }, () => {
     }
   })
 
-  it('balances six overview KPIs and fills only one hero with the primary accent', async () => {
+  it('balances six overview KPIs without emphasizing a hero', async () => {
     mount()
     await screen.findByText(/Cập nhật lúc/)
     const section = screen.getByRole('region', { name: 'Chỉ số chính' })
@@ -194,7 +220,7 @@ describe('Dashboard source tabs', { timeout: 20000 }, () => {
           '[&>[data-slot=card]]:bg-primary',
         ),
       ),
-    ).toHaveLength(1)
+    ).toHaveLength(0)
     expect(cards[0]!.parentElement?.parentElement?.className).toContain(
       'xl:grid-cols-3',
     )
