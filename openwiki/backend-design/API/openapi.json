@@ -53000,6 +53000,88 @@
             "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
           },
           {
+            "name": "wardId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wardid"
+            }
+          },
+          {
+            "name": "wardIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "maximum": 2147483647,
+                    "minimum": 1
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Wardids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
+          },
+          {
+            "name": "productId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{0,18}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Productid"
+            }
+          },
+          {
+            "name": "productIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$"
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Productids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
+          },
+          {
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -55020,6 +55102,90 @@
             "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
           },
           {
+            "name": "typeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Typeid"
+            }
+          },
+          {
+            "name": "typeIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "maximum": 2147483647,
+                    "minimum": 1
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Typeids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
+          },
+          {
+            "name": "wardId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wardid"
+            }
+          },
+          {
+            "name": "wardIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "maximum": 2147483647,
+                    "minimum": 1
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Wardids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
+          },
+          {
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -55701,6 +55867,90 @@
             "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
           },
           {
+            "name": "typeId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Typeid"
+            }
+          },
+          {
+            "name": "typeIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "maximum": 2147483647,
+                    "minimum": 1
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Typeids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
+          },
+          {
+            "name": "wardId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "maximum": 2147483647,
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Wardid"
+            }
+          },
+          {
+            "name": "wardIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "maximum": 2147483647,
+                    "minimum": 1
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope.",
+              "title": "Wardids"
+            },
+            "description": "Repeat this query key for OR values (maximum 50 entries before deduplication). Dimensions are ANDed; a corresponding legacy scalar intersects with this selection. Omission is unfiltered. Order and duplicates do not affect cursor scope."
+          },
+          {
             "name": "cursor",
             "in": "query",
             "schema": {
@@ -56264,6 +56514,7 @@
           "Dashboard"
         ],
         "summary": "Get Dashboard",
+        "description": "Agency/type/ward selections scope agencies, current debt, sales, collections and agency-applicable drafts. Product selections scope sales line amounts, distinct issues, monthly trend, top products and PN/PX drafts only; they do not scope agency counts, debt, collections or PT drafts because these cannot be allocated to products. PN drafts have no agency and ignore agency/type/ward selections.",
         "operationId": "getDashboard",
         "security": [
           {
@@ -56280,6 +56531,100 @@
               "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$",
               "title": "Month"
             }
+          },
+          {
+            "name": "agencyIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$"
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat for OR values, maximum 50 entries before deduplication. Dimensions are ANDed. Omission is unfiltered; order and duplicates do not affect scope. ",
+              "title": "Agencyids"
+            },
+            "description": "Repeat for OR values, maximum 50 entries before deduplication. Dimensions are ANDed. Omission is unfiltered; order and duplicates do not affect scope. "
+          },
+          {
+            "name": "typeIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "maximum": 2147483647,
+                    "minimum": 1
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat for OR values, maximum 50 entries before deduplication. Dimensions are ANDed. Omission is unfiltered; order and duplicates do not affect scope. ",
+              "title": "Typeids"
+            },
+            "description": "Repeat for OR values, maximum 50 entries before deduplication. Dimensions are ANDed. Omission is unfiltered; order and duplicates do not affect scope. "
+          },
+          {
+            "name": "wardIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "maximum": 2147483647,
+                    "minimum": 1
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat for OR values, maximum 50 entries before deduplication. Dimensions are ANDed. Omission is unfiltered; order and duplicates do not affect scope. ",
+              "title": "Wardids"
+            },
+            "description": "Repeat for OR values, maximum 50 entries before deduplication. Dimensions are ANDed. Omission is unfiltered; order and duplicates do not affect scope. "
+          },
+          {
+            "name": "productIds",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{0,18}$"
+                  },
+                  "maxItems": 50
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Repeat for OR values, maximum 50 entries before deduplication. Dimensions are ANDed. Omission is unfiltered; order and duplicates do not affect scope. ",
+              "title": "Productids"
+            },
+            "description": "Repeat for OR values, maximum 50 entries before deduplication. Dimensions are ANDed. Omission is unfiltered; order and duplicates do not affect scope. "
           }
         ],
         "responses": {
