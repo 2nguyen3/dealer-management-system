@@ -6,7 +6,7 @@ count. Periods are the half-open business-date interval ``[fromDate, toDate)``.
 
 from typing import Annotated, Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 
 from app.common.dates import validate_range
 from app.common.schemas import (
@@ -27,6 +27,27 @@ from app.common.schemas import (
 Count = Annotated[int, Field(strict=True, ge=0)]
 Text = Annotated[str, Field(strict=True)]
 ReceiptType = Literal["CASH", "BANK_TRANSFER", "ONLINE"]
+ReportIds = Annotated[list[Id], Field(max_length=50)]
+ReportCatalogIds = Annotated[list[CatalogParameter], Field(max_length=50)]
+ReportReceiptTypes = Annotated[list[ReceiptType], Field(max_length=50)]
+
+
+class ReportFilters(ApiModel):
+    """Plural values OR together; dimensions and legacy scalars intersect (AND).
+
+    The 50-entry cap applies before deduplication. Empty lists are unfiltered, like
+    omission. Canonical lists keep cursor scope independent of order/duplicates.
+    """
+
+    @field_validator("*", mode="after")
+    @classmethod
+    def canonical_selection(cls, value):
+        if isinstance(value, list):
+            return (
+                sorted(set(value), key=lambda item: int(item) if str(item).isdigit() else item)
+                or None
+            )
+        return value
 
 
 class ReportInterval(ApiModel):
@@ -39,26 +60,33 @@ class ReportInterval(ApiModel):
         return self
 
 
-class SalesFilters(ApiModel):
+class SalesFilters(ReportFilters):
     agencyId: Id | None = None
     typeId: CatalogParameter | None = None
+    agencyIds: ReportIds | None = None
+    typeIds: ReportCatalogIds | None = None
 
 
 class DebtFilters(SalesFilters):
     wardId: CatalogParameter | None = None
+    wardIds: ReportCatalogIds | None = None
 
 
-class InventoryFilters(ApiModel):
+class InventoryFilters(ReportFilters):
     productId: Id | None = None
+    productIds: ReportIds | None = None
 
 
 class ProductSalesFilters(InventoryFilters):
     agencyId: Id | None = None
+    agencyIds: ReportIds | None = None
 
 
-class CollectionsFilters(ApiModel):
+class CollectionsFilters(ReportFilters):
     agencyId: Id | None = None
     receiptType: ReceiptType | None = None
+    agencyIds: ReportIds | None = None
+    receiptTypes: ReportReceiptTypes | None = None
 
 
 class ReportPeriod(ReportInterval):
