@@ -1,4 +1,5 @@
 import re
+from copy import deepcopy
 from io import BytesIO
 from zipfile import ZipFile
 
@@ -6,8 +7,10 @@ import pytest
 from pypdf import PdfReader
 
 from app.core.exceptions import ApiError
+from app.modules.document_history.printing import FONT_PATH
 from app.modules.reports import exporting as exports
 from app.modules.reports.service import REPORTS
+from tests.document_history.test_printing import assert_pdf_text_within_page
 from tests.reports.test_schemas import END, START, example_row
 from tests.reports.test_service import service_with_rows
 
@@ -139,4 +142,51 @@ def test_exact_text_and_float_rejection():
 def test_font_registration_is_idempotent():
     exports.register_font()
     exports.register_font()
-    assert exports.FONT_PATH.is_file()
+    assert FONT_PATH.is_file()
+
+
+@pytest.mark.parametrize("kind", REPORTS)
+def test_pdf_brand_page_totals_and_exact_dataset_are_preserved(kind):
+    data = dataset(kind)
+    original = deepcopy(data)
+    reader = PdfReader(BytesIO(exports.render_pdf(data)))
+    text = " ".join(page.extract_text() for page in reader.pages)
+    assert "Agentra · Hệ thống quản lý phân phối" in text
+    for row in data["rows"]:
+        assert all(str(row[key]) in text for key, _ in data["columns"])
+    assert all(str(value) in text for value in (data["totals"] or {}).values())
+    assert any(image.image.size == (320, 234) for image in reader.pages[0].images)
+    for index, page in enumerate(reader.pages, 1):
+        assert f"Agentra · Trang {index}/{len(reader.pages)}" in page.extract_text()
+        assert_pdf_text_within_page(page)
+    assert data == original
+
+
+def test_long_report_repeats_brand_and_column_headings_without_overflow():
+    reader = PdfReader(BytesIO(exports.render_pdf(dataset("sales", 90))))
+    assert len(reader.pages) > 2
+    for index, page in enumerate(reader.pages, 1):
+        text = page.extract_text()
+        if index > 1:
+            assert "Agentra · Báo cáo doanh số tháng" in text
+        assert f"Trang {index}/{len(reader.pages)}" in text
+        assert_pdf_text_within_page(page)
+    assert "DL-90" in " ".join(page.extract_text() for page in reader.pages)
+
+
+def test_plural_filter_labels_display_all_ids_without_queries_or_changed_data():
+    data = dataset("debt")
+    data["filters"] = {
+        "agencyIds": [str(9000000000000000000 + i) for i in range(50)],
+        "typeIds": [1, 4],
+        "wardIds": [26740, 26800],
+    }
+    original = deepcopy(data)
+    reader = PdfReader(BytesIO(exports.render_pdf(data)))
+    text = " ".join(page.extract_text() for page in reader.pages)
+    assert "Đại lý (ID) = " in text and "Loại đại lý (ID) = 1, 4" in text
+    assert "Phường/xã (ID) = 26740, 26800" in text
+    assert all(value in text for value in data["filters"]["agencyIds"])
+    assert data == original
+    for page in reader.pages:
+        assert_pdf_text_within_page(page)
