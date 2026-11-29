@@ -12,7 +12,6 @@ from html import escape
 from io import BytesIO
 from itertools import zip_longest
 from pathlib import Path
-from threading import Lock
 from urllib.parse import quote
 
 import xlsxwriter
@@ -21,10 +20,7 @@ from reportlab.graphics.shapes import Drawing, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
-from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.pdfmetrics import stringWidth
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import (
     CondPageBreak,
     Image,
@@ -38,6 +34,18 @@ from reportlab.platypus import (
 
 from app.common.dates import VIETNAM
 from app.core.exceptions import ApiError
+from app.modules.document_history.printing import (
+    ACCENT,
+    BRAND_LINE,
+    FONT,
+    INK,
+    MUTED,
+    RULE,
+    STRIPE,
+    numbered_canvas,
+    register_font,
+    running_header,
+)
 from app.modules.reports.queries import IDENTITIES
 
 JSON_MEDIA = "application/json"
@@ -48,32 +56,23 @@ KINDS = set(IDENTITIES)
 XLSX_ROWS = 1048576
 COUNT_FIELDS = {"numberOfIssues", "receiptCount"}
 
-# Vietnamese glyphs: the bundled OFL Noto Sans (shared with document printing; Vercel
-# includeFiles ships app/modules/document_history/fonts). Same name, same file.
-FONT = "AgentraNotoSans"
-FONT_PATH = Path(__file__).parents[1] / "document_history" / "fonts" / "NotoSans-Regular.ttf"
-FONT_LOCK = Lock()
-
-
-def register_font():
-    with FONT_LOCK:
-        if FONT not in pdfmetrics.getRegisteredFontNames():
-            pdfmetrics.registerFont(TTFont(FONT, str(FONT_PATH)))
-
-
 # Branding. Assets ship inside the package: Docker copies app/, Vercel lists them
 # in vercel.json includeFiles next to the bundled NotoSans font.
 ASSETS = Path(__file__).parent / "assets"
 LOGO_PATH = ASSETS / "agentra-logo.png"
 ICON_PATH = ASSETS / "agentra-icon.png"
 LOGO_ASPECT = 234 / 320
-BRAND_LINE = "Agentra · Hệ thống quản lý phân phối"
 FILTER_LABELS = {
     "agencyId": "Đại lý (ID)",
     "productId": "Mặt hàng (ID)",
     "typeId": "Loại đại lý (ID)",
     "wardId": "Phường/xã (ID)",
     "receiptType": "Hình thức thu",
+    "agencyIds": "Đại lý (ID)",
+    "typeIds": "Loại đại lý (ID)",
+    "wardIds": "Phường/xã (ID)",
+    "productIds": "Mặt hàng (ID)",
+    "receiptTypes": "Hình thức thu",
 }
 NOTES = (
     "Chỉ tính chứng từ đã ghi sổ theo ngày chứng từ; phiếu nháp và phiếu đã hủy không được tính.",
@@ -253,7 +252,11 @@ def _generated_line(period):
 
 
 def _filter_line(filters):
-    parts = [f"{FILTER_LABELS.get(key, key)} = {_text(value)}" for key, value in filters.items()]
+    parts = [
+        f"{FILTER_LABELS.get(key, key)} = "
+        + (", ".join(_text(item) for item in value) if isinstance(value, list) else _text(value))
+        for key, value in filters.items()
+    ]
     return "Bộ lọc: " + ("; ".join(parts) if parts else "tất cả")
 
 
@@ -547,11 +550,6 @@ def render_xlsx(dataset):
         return output.getvalue()
 
 
-INK = colors.HexColor("#1f2937")
-MUTED = colors.HexColor("#6b7280")
-ACCENT = colors.HexColor("#1e3a5f")
-STRIPE = colors.HexColor("#f3f5f8")
-RULE = colors.HexColor("#d5dae2")
 NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
 INDEX_WIDTH = 34
 PAGE_MARGIN = 36
@@ -562,60 +560,6 @@ LOGO_HEIGHT = 58
 
 def _clip(text, limit):
     return text if len(text) <= limit else text[: limit - 1] + "…"
-
-
-def running_header(canvas, document, title):
-    """Pages 2+: slim brand strip (icon + report title) above the frame."""
-    top = document.pagesize[1]
-    right = document.pagesize[0] - document.rightMargin
-    canvas.saveState()
-    canvas.drawImage(str(ICON_PATH), document.leftMargin, top - 35, 13, 13)
-    canvas.setFont(FONT, 8.5)
-    canvas.setFillColor(ACCENT)
-    canvas.drawString(document.leftMargin + 18, top - 31, _clip(f"Agentra · {title}", 110))
-    canvas.setStrokeColor(RULE)
-    canvas.setLineWidth(0.5)
-    canvas.line(document.leftMargin, top - 39, right, top - 39)
-    canvas.restoreState()
-
-
-def page_footer(canvas, left, total):
-    """Every page: rule, report/generated line and "Agentra · Trang X/Y"."""
-    width = canvas._pagesize[0]
-    canvas.saveState()
-    canvas.setStrokeColor(RULE)
-    canvas.setLineWidth(0.5)
-    canvas.line(PAGE_MARGIN, 30, width - PAGE_MARGIN, 30)
-    canvas.setFont(FONT, 8)
-    canvas.setFillColor(MUTED)
-    canvas.drawString(PAGE_MARGIN, 20, left)
-    canvas.drawRightString(
-        width - PAGE_MARGIN, 20, f"Agentra · Trang {canvas.getPageNumber()}/{total}"
-    )
-    canvas.restoreState()
-
-
-def numbered_canvas(left):
-    """Canvas class deferring footers until the total page count is known."""
-
-    class NumberedCanvas(Canvas):
-        def __init__(self, *args, **kwargs):
-            super().__init__(*args, **kwargs)
-            self._pages = []
-
-        def showPage(self):  # noqa: N802 - ReportLab API name
-            self._pages.append(dict(self.__dict__))
-            self._startPage()
-
-        def save(self):
-            total = len(self._pages)
-            for state in self._pages:
-                self.__dict__.update(state)
-                page_footer(self, left, total)
-                Canvas.showPage(self)
-            Canvas.save(self)
-
-    return NumberedCanvas
 
 
 def _ideal_width(label, values):
@@ -760,7 +704,7 @@ def _pdf_visuals(dataset, width, paragraph, styles):
             commands += [
                 ("BACKGROUND", (column, 0), (column, 0), STRIPE),
                 ("BOX", (column, 0), (column, 0), 0.5, RULE),
-                ("LINEABOVE", (column, 0), (column, 0), 2, colors.HexColor(PALETTE[0])),
+                ("LINEABOVE", (column, 0), (column, 0), 1, ACCENT),
                 ("LEFTPADDING", (column, 0), (column, 0), 8),
                 ("TOPPADDING", (column, 0), (column, 0), 6),
                 ("BOTTOMPADDING", (column, 0), (column, 0), 6),
@@ -803,7 +747,7 @@ def render_pdf(dataset):
     register_font()
     style = ParagraphStyle("Report", fontName=FONT, fontSize=8, leading=11, textColor=INK)
     number = ParagraphStyle("ReportNumber", parent=style, alignment=2)
-    head = ParagraphStyle("ReportHead", parent=style, textColor=colors.white)
+    head = ParagraphStyle("ReportHead", parent=style, textColor=ACCENT)
     head_number = ParagraphStyle("ReportHeadNumber", parent=head, alignment=2)
     muted = ParagraphStyle("ReportMuted", parent=style, fontSize=7, leading=10, textColor=MUTED)
     heading = ParagraphStyle(
@@ -860,9 +804,12 @@ def render_pdf(dataset):
         TableStyle(
             [
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-                ("LINEBELOW", (0, 0), (-1, 0), 1.2, ACCENT),
+                ("BACKGROUND", (0, 0), (-1, -1), STRIPE),
+                ("LEFTPADDING", (0, 0), (-1, -1), 12),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 12),
+                ("TOPPADDING", (0, 0), (-1, -1), 12),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 12),
+                ("LINEBELOW", (0, 0), (-1, 0), 0.8, ACCENT),
             ]
         )
     )
@@ -922,7 +869,8 @@ def render_pdf(dataset):
         table.setStyle(
             TableStyle(
                 [
-                    ("BACKGROUND", (0, 0), (-1, 0), ACCENT),
+                    ("BACKGROUND", (0, 0), (-1, 0), STRIPE),
+                    ("LINEBELOW", (0, 0), (-1, 0), 0.7, ACCENT),
                     ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, STRIPE]),
                     ("LINEBELOW", (0, 1), (-1, -1), 0.25, RULE),
                     ("BOX", (0, 0), (-1, -1), 0.5, RULE),
