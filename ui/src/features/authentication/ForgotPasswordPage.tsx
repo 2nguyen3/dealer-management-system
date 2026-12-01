@@ -8,6 +8,7 @@ import { Input } from '../../components/ui/Input'
 import { apiFetch } from '../../lib/api'
 import { AuthLayout } from './AuthLayout'
 import { t } from '@/lib/i18n/core'
+import { toast } from 'sonner'
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -35,6 +36,7 @@ export function ForgotPasswordPage() {
         requiresAuth: false,
       })
       setIsSubmitted(true)
+      toast.success(t('Đã ghi nhận yêu cầu'))
     } catch (err: unknown) {
       const errorObj = err as { code?: string; message?: string }
       if (errorObj.code === 'RATE_LIMITED') {
@@ -69,11 +71,11 @@ export function ForgotPasswordPage() {
               <MailCheck className="size-6" />
             </span>
           </div>
-          <Alert type="success" title={t('Đã ghi nhận yêu cầu')}>
+          <p role="status" className="text-sm text-muted-foreground">
             {t(
               'Nếu địa chỉ email tồn tại trên hệ thống, hướng dẫn đặt lại mật khẩu đã được gửi đến hộp thư của bạn. Vui lòng kiểm tra hộp thư đến.',
             )}
-          </Alert>
+          </p>
           <ShadcnButton asChild size="lg" className="w-full">
             <Link to="/login">
               <ArrowLeft aria-hidden="true" />
