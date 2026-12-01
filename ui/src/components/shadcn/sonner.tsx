@@ -8,7 +8,7 @@ import {
 import { useTheme } from 'next-themes'
 import { Toaster as Sonner, type ToasterProps } from 'sonner'
 
-const Toaster = ({ ...props }: ToasterProps) => {
+const Toaster = ({ style, toastOptions, ...props }: ToasterProps) => {
   const { theme = 'system' } = useTheme()
 
   return (
@@ -28,8 +28,15 @@ const Toaster = ({ ...props }: ToasterProps) => {
           '--normal-text': 'var(--popover-foreground)',
           '--normal-border': 'var(--border)',
           '--border-radius': 'var(--radius)',
+          width: 'min(356px, calc(100vw - 2rem))',
+          maxWidth: 'calc(100vw - 2rem)',
+          ...style,
         } as React.CSSProperties
       }
+      toastOptions={{
+        ...toastOptions,
+        style: { width: '100%', maxWidth: '100%', ...toastOptions?.style },
+      }}
       {...props}
     />
   )
