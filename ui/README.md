@@ -86,6 +86,17 @@ filters and cursor pagination. Their totals remain explicitly page-scoped.
 Operational lists retain their tables, forms and essential context, not duplicate
 chart dashboards. Catalogue, rules, users, permissions, audit logs and profile do
 not have analytics dashboards. Reports retain their existing route and export flow.
+
+The Overview tab exports a data-backed Dashboard PDF through the same applied
+month/entity scope as its JSON request, using `Accept: application/pdf` and the
+existing `reports.read` permission. It does not take a screenshot or collect browser
+pages. The server renders vector KPI/charts, full trend/matrix tables and every
+permitted detail row across pages. Dirty filters, changing scope and lost permissions
+prevent stale downloads. Export progress/success/errors update one Sonner toast,
+not a banner inside the report. Persistent field/data errors remain inline.
+Report KPI and chart layouts use their actual content count and container width;
+five product-sales KPIs fit one row when space permits and wrap into balanced rows
+without invented or empty tiles. Long legend values wrap instead of widening the page.
 Dashboard selections scope the authoritative snapshot and related report queries,
 not just highlight loaded rows. Agency/type/ward scope affects the applicable
 KPIs, trend and reports; product scope uses selected line amounts and distinct
@@ -155,6 +166,10 @@ reachable refresh controls and absence of resize-triggered report requests after
 single dashboard load. `node src/test/assistant_browser.cjs` uses intercepted API
 fixtures to verify mascots, effect preferences, responsive workspace/chart state
 and safe result rendering without calling a live model or writing business data.
+`node src/test/report_layouts_browser.cjs` checks all five real report layouts at six
+widths without resize-triggered requests. `node src/test/dashboard_pdf_browser.cjs`
+checks dirty-filter locking, a single PDF request matching the displayed scope,
+toast-only completion and absence of client pagination/fan-out.
 `node src/test/dashboard_filters_browser.cjs` checks real server-to-screen changes:
 agency/product selections change KPI, trend and chart data; Clear restores the
 unfiltered snapshot; staging, identical Apply and resize do not refetch. It verifies
