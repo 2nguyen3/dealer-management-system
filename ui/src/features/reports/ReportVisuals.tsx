@@ -14,7 +14,7 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { ChartCard } from '../../components/blocks/ChartCard'
 import { KpiCard } from '../../components/blocks/KpiCard'
 import {
@@ -22,7 +22,7 @@ import {
   LegendList,
   RadialRings,
 } from '../../components/charts/MebiusCharts'
-import { CountUp, Stagger, StaggerItem } from '../../components/motion/Motion'
+import { Stagger, StaggerItem } from '../../components/motion/Motion'
 import {
   formatCompactVND,
   formatPercent,
@@ -30,6 +30,7 @@ import {
   toNumber,
 } from '../../lib/chart'
 import { formatVND } from '../../lib/formatters'
+import { cn } from '../../lib/utils'
 import type { ReportKind, ReportPage, ReportRow } from './contracts'
 import {
   ChartDataTable,
@@ -74,7 +75,7 @@ function moneyKpi(
   const raw = totals?.[key] ?? '0'
   return {
     label,
-    value: <CountUp value={toNumber(raw)} format={formatCompactVND} />,
+    value: formatCompactVND(toNumber(raw)),
     exactValue: formatVND(raw),
     hint,
     icon,
@@ -89,7 +90,7 @@ function countKpi(
 ): Kpi {
   return {
     label,
-    value: <CountUp value={toNumber(value)} format={formatPlain} />,
+    value: formatPlain(toNumber(value)),
     hint,
     icon,
   }
@@ -370,7 +371,16 @@ function chartsOf(kind: ReportKind, page: ReportPage): ChartSpec[] {
   }
 }
 
-/** KPI strip of a loaded report page: staggered tiles with counting values. */
+// Avoid a lone fifth tile: use three + two until all five have at least 180px.
+// Four tiles keep balanced pairs until all four have at least 200px.
+const kpiLayouts: Record<number, string> = {
+  2: '@min-[25.75rem]/report-kpis:[--kpi-basis:var(--kpi-full-basis)]',
+  3: '@min-[39rem]/report-kpis:[--kpi-basis:var(--kpi-full-basis)]',
+  4: '@min-[25.75rem]/report-kpis:[--kpi-basis:calc(50%_-_0.375rem)] @min-[52.25rem]/report-kpis:[--kpi-basis:var(--kpi-full-basis)]',
+  5: '@min-[35.25rem]/report-kpis:[--kpi-basis:calc(33.333333%_-_0.5rem)] @min-[59.25rem]/report-kpis:[--kpi-basis:var(--kpi-full-basis)]',
+}
+
+/** Only the report's real KPIs, with immediate authoritative values. */
 export function ReportKpis({
   kind,
   page,
@@ -378,50 +388,73 @@ export function ReportKpis({
   kind: ReportKind
   page: ReportPage
 }) {
+  const kpis = kpisOf(kind, page)
   return (
-    <Stagger
-      className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
-      aria-label={t('Chỉ số chính')}
-      role="group"
-    >
-      {kpisOf(kind, page).map((kpi) => (
-        <StaggerItem key={kpi.label}>
-          <KpiCard
-            label={kpi.label}
-            value={kpi.value}
-            exactValue={kpi.exactValue}
-            hint={kpi.hint}
-            icon={kpi.icon}
-            className="h-full"
-          />
-        </StaggerItem>
-      ))}
-    </Stagger>
+    <div className="@container/report-kpis min-w-0">
+      <Stagger
+        className={cn(
+          'flex flex-wrap gap-3 [--kpi-basis:100%]',
+          kpiLayouts[kpis.length],
+        )}
+        style={
+          {
+            '--kpi-full-basis': `calc((100% - ${(kpis.length - 1) * 0.75}rem) / ${kpis.length})`,
+          } as CSSProperties
+        }
+        aria-label={t('Chỉ số chính')}
+        role="group"
+      >
+        {kpis.map((kpi) => (
+          <StaggerItem
+            key={kpi.label}
+            className="min-w-0 grow basis-(--kpi-basis)"
+          >
+            <KpiCard
+              label={kpi.label}
+              value={kpi.value}
+              exactValue={kpi.exactValue}
+              hint={kpi.hint}
+              icon={kpi.icon}
+              className="h-full"
+            />
+          </StaggerItem>
+        ))}
+      </Stagger>
+    </div>
   )
 }
 
 /** Donut (with centre total) or radial rings plus an exact-value legend. */
 function CompositionVisual({ composition }: { composition: Composition }) {
   const { shape, parts, centerLabel, centerValue } = composition
+  const longCenterValue = centerValue.length > 18
   return (
-    <div className="grid items-center gap-4 sm:grid-cols-2 lg:grid-cols-1 2xl:grid-cols-2">
-      {shape === 'donut' ? (
-        <DonutChart
-          data={parts}
-          centerLabel={centerLabel}
-          centerValue={centerValue}
-          valueFormatter={formatCompactVND}
-          height={200}
-        />
-      ) : (
-        <RadialRings
-          data={parts}
-          centerLabel={centerLabel}
-          centerValue={centerValue}
-          height={200}
-        />
-      )}
+    <div className="grid min-w-0 items-center gap-4 @min-[30rem]/report-composition:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)]">
+      <div className="min-w-0">
+        {shape === 'donut' ? (
+          <DonutChart
+            data={parts}
+            centerLabel={centerLabel}
+            centerValue={longCenterValue ? '' : centerValue}
+            valueFormatter={formatCompactVND}
+            height={200}
+          />
+        ) : (
+          <RadialRings
+            data={parts}
+            centerLabel={centerLabel}
+            centerValue={longCenterValue ? '' : centerValue}
+            height={200}
+          />
+        )}
+        {longCenterValue && (
+          <p className="mt-2 text-center text-sm font-semibold tabular-nums [overflow-wrap:anywhere]">
+            {centerValue}
+          </p>
+        )}
+      </div>
       <LegendList
+        className="min-w-0 [&>li]:flex-wrap [&>li>span:last-child]:max-w-full [&>li>span:last-child]:min-w-0 [&>li>span:last-child]:[overflow-wrap:anywhere]"
         items={parts.map((part) => ({
           key: part.key,
           label: part.label,
@@ -440,6 +473,20 @@ function CompositionVisual({ composition }: { composition: Composition }) {
   )
 }
 
+// Ranking pairs need width for names; grouped inventory/collection charts need
+// more plotting room. Composition stays intrinsic-height in its own compact rail.
+const chartLayouts: Record<ReportKind, string> = {
+  sales:
+    '@min-[52rem]/report-charts:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]',
+  debt: '@min-[52rem]/report-charts:grid-cols-[minmax(0,1.6fr)_minmax(17rem,1fr)]',
+  inventory:
+    '@min-[52rem]/report-charts:grid-cols-[minmax(0,2.4fr)_minmax(17rem,1fr)]',
+  'product-sales':
+    '@min-[52rem]/report-charts:grid-cols-[minmax(0,2fr)_minmax(17rem,1fr)]',
+  collections:
+    '@min-[52rem]/report-charts:grid-cols-[minmax(0,2.4fr)_minmax(17rem,1fr)]',
+}
+
 /** Chart cards (each with a table view) of a loaded report page. */
 export function ReportCharts({
   kind,
@@ -455,67 +502,79 @@ export function ReportCharts({
     name: part.label,
     display: { value: part.display, ratio: formatPercent(part.ratio) },
   }))
+  const rankingPair = kind === 'sales' || kind === 'product-sales'
   return (
-    <Stagger
-      className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3"
-      delay={0.15}
-    >
-      {chartsOf(kind, page).map((spec) => (
-        <StaggerItem key={spec.title}>
+    <div className="@container/report-charts min-w-0">
+      <Stagger
+        className={cn('grid grid-cols-1 items-start gap-4', chartLayouts[kind])}
+        delay={0.15}
+      >
+        <div className="@container/report-measures min-w-0">
+          <div
+            className={cn(
+              'grid grid-cols-1 items-start gap-4',
+              rankingPair && '@min-[46rem]/report-measures:grid-cols-2',
+            )}
+          >
+            {chartsOf(kind, page).map((spec) => (
+              <StaggerItem key={spec.title}>
+                <ChartCard
+                  title={spec.title}
+                  description={spec.description}
+                  isEmpty={!spec.data.length || allZero(spec.data, spec.keys)}
+                  empty={
+                    <p className="flex h-40 items-center justify-center text-center text-sm text-muted-foreground">
+                      {t('Không có giá trị khác 0 để vẽ biểu đồ.')}
+                    </p>
+                  }
+                  table={
+                    <ChartDataTable
+                      data={spec.data}
+                      nameHeader={spec.nameHeader}
+                      columns={spec.keys.map((key) => ({
+                        key,
+                        label:
+                          key === 'value'
+                            ? t('Giá trị')
+                            : (columnLabels[key] ?? key),
+                      }))}
+                    />
+                  }
+                >
+                  {spec.chart}
+                </ChartCard>
+              </StaggerItem>
+            ))}
+          </div>
+        </div>
+        <StaggerItem className="@container/report-composition">
           <ChartCard
-            title={spec.title}
-            description={spec.description}
-            className="h-full"
-            isEmpty={!spec.data.length || allZero(spec.data, spec.keys)}
+            title={composition.title}
+            description={composition.shape === 'rings' ? THIS_PAGE : FILTERED}
+            isEmpty={
+              composition.shape === 'donut' &&
+              composition.parts.every((part) => !part.value)
+            }
             empty={
               <p className="flex h-40 items-center justify-center text-center text-sm text-muted-foreground">
-                {t('Không có giá trị khác 0 để vẽ biểu đồ.')}
+                {t('Chưa có giá trị trong kỳ.')}
               </p>
             }
             table={
               <ChartDataTable
-                data={spec.data}
-                nameHeader={spec.nameHeader}
-                columns={spec.keys.map((key) => ({
-                  key,
-                  label:
-                    key === 'value' ? t('Giá trị') : (columnLabels[key] ?? key),
-                }))}
+                data={compositionRows}
+                nameHeader={t('Thành phần')}
+                columns={[
+                  { key: 'value', label: t('Giá trị') },
+                  { key: 'ratio', label: t('Tỷ lệ') },
+                ]}
               />
             }
           >
-            {spec.chart}
+            <CompositionVisual composition={composition} />
           </ChartCard>
         </StaggerItem>
-      ))}
-      <StaggerItem className="lg:col-span-2 xl:col-span-1">
-        <ChartCard
-          title={composition.title}
-          description={composition.shape === 'rings' ? THIS_PAGE : FILTERED}
-          className="h-full"
-          isEmpty={
-            composition.shape === 'donut' &&
-            composition.parts.every((part) => !part.value)
-          }
-          empty={
-            <p className="flex h-40 items-center justify-center text-center text-sm text-muted-foreground">
-              {t('Chưa có giá trị trong kỳ.')}
-            </p>
-          }
-          table={
-            <ChartDataTable
-              data={compositionRows}
-              nameHeader={t('Thành phần')}
-              columns={[
-                { key: 'value', label: t('Giá trị') },
-                { key: 'ratio', label: t('Tỷ lệ') },
-              ]}
-            />
-          }
-        >
-          <CompositionVisual composition={composition} />
-        </ChartCard>
-      </StaggerItem>
-    </Stagger>
+      </Stagger>
+    </div>
   )
 }
