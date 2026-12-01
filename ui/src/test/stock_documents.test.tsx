@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import type { JSX } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 import { PaymentReceiptsPage } from '../features/payment_receipts/PaymentReceiptsPage'
 import { StockIssuesPage } from '../features/stock_issues/StockIssuesPage'
 import { StockReceiptsPage } from '../features/stock_receipts/StockReceiptsPage'
@@ -23,6 +24,22 @@ import {
   TODAY,
   useToday,
 } from './goodsFixtures'
+
+vi.mock('sonner', () => ({
+  toast: { success: vi.fn(), warning: vi.fn(), info: vi.fn(), error: vi.fn() },
+}))
+
+async function confirmed(
+  text: string,
+  variant: 'success' | 'warning' | 'info' = 'success',
+) {
+  await waitFor(() =>
+    expect(
+      vi.mocked(toast[variant]).mock.calls.some(([title]) => title === text),
+    ).toBe(true),
+  )
+  expect(screen.queryByText(text)).toBeNull()
+}
 
 // DateField is a calendar popover; these workflow tests type ISO dates directly.
 vi.mock('../components/blocks/DateField', async () => {
@@ -98,6 +115,7 @@ function render(
 
 beforeEach(() => {
   vi.restoreAllMocks()
+  vi.clearAllMocks()
   useToday()
   vi.spyOn(cache, 'invalidateCache').mockImplementation(() => {})
   vi.spyOn(cache, 'cachedApiFetch')
@@ -247,7 +265,7 @@ describe('document workbench: drafts', () => {
       },
     })
     expect(options?.ifMatch).toBeUndefined()
-    await screen.findByText('Đã lưu nháp PT-1.')
+    await confirmed('Đã lưu nháp PT-1.')
   })
 
   it.each([
@@ -312,7 +330,7 @@ describe('document workbench: drafts', () => {
     fireEvent.click(within(form).getByRole('button', { name: 'Tải lại' }))
     await within(form).findByText('Thu toàn bộ nợ 500.000 ₫')
     fireEvent.click(within(form).getByRole('button', { name: 'Lưu nháp' }))
-    await screen.findByText('Đã lưu nháp PT-1.')
+    await confirmed('Đã lưu nháp PT-1.')
     expect(writes()).toHaveLength(1)
   })
 
@@ -438,7 +456,9 @@ describe('document workbench: drafts', () => {
     await waitFor(() => expect(writes()).toHaveLength(2))
     expect(writes()[1]![0]).toBe('/payment-receipts/1/post')
     expect(writes()[1]![1]?.ifMatch).toBe('"created-v1"')
-    await screen.findByText('Đã lưu nháp PT-1 nhưng chưa ghi sổ được.')
+    await confirmed('Đã lưu nháp PT-1 nhưng chưa ghi sổ được.', 'warning')
+    expect(toast.warning).toHaveBeenCalledTimes(1)
+    expect(toast.success).not.toHaveBeenCalled()
     expect(
       await screen.findByText('Vượt công nợ', { exact: false }),
     ).toBeDefined()
@@ -490,7 +510,7 @@ describe('document workbench: drafts', () => {
       method: 'DELETE',
       ifMatch: '"parent-v1"',
     })
-    await screen.findByText('Đã xóa nháp PN-1.')
+    await confirmed('Đã xóa nháp PN-1.')
   })
 
   it('posts a draft with its ETag after confirmation', async () => {
@@ -512,7 +532,7 @@ describe('document workbench: drafts', () => {
       method: 'POST',
       ifMatch: '"parent-v1"',
     })
-    await screen.findByText('Đã ghi sổ PN-1.')
+    await confirmed('Đã ghi sổ PN-1.')
   })
 
   it('disables draft actions after a stale ETag (412)', async () => {
@@ -599,9 +619,12 @@ describe('document workbench: post & collect (A2)', () => {
     await postAndCollect(
       posted('STOCK_ISSUE', { totalAmount: '600000', agencyDebt: '-1' }),
     )
-    await screen.findByText(
+    await confirmed(
       'Đã ghi sổ PX-1. Đại lý không còn nợ nên không cần lập phiếu thu.',
+      'info',
     )
+    expect(toast.info).toHaveBeenCalledTimes(1)
+    expect(toast.success).not.toHaveBeenCalled()
     expect(currentLocation()).toBe('/stock-issues')
   })
 
@@ -647,7 +670,7 @@ describe('document workbench: cancel and correct', () => {
       body: { reason: 'Lập nhầm phiếu' },
       ifMatch: '"parent-v1"',
     })
-    await screen.findByText('Đã hủy PN-1.')
+    await confirmed('Đã hủy PN-1.')
   })
 
   it('keeps the dialog open with the server error on PERIOD_CLOSED', async () => {
@@ -762,7 +785,7 @@ describe('document workbench: cancel and correct', () => {
     expect(options).toMatchObject({ method: 'POST', ifMatch: '"parent-v1"' })
     expect(options?.body).toMatchObject({ reason: 'Sai số lượng' })
     expect(options?.body).not.toHaveProperty('agencyId')
-    await screen.findByText('Đã hủy PN-1 và lập PN-2 thay thế.')
+    await confirmed('Đã hủy PN-1 và lập PN-2 thay thế.')
     await waitFor(() =>
       expect(api.apiFetch).toHaveBeenCalledWith(
         '/stock-receipts/2',
