@@ -315,7 +315,7 @@ def test_multipage_document_has_running_brand_page_totals_and_no_overflow():
         note="Ghi chú đầy đủ & chi tiết. " * 20,
         lines=[
             {**issue()["lines"][0], "lineNo": i, "productName": "Sữa đậu nành dài " * 8}
-            for i in range(1, 61)
+            for i in range(1, 121)
         ],
     )
     pages = PdfReader(BytesIO(print_document(document, "application/pdf")[0])).pages
@@ -337,5 +337,37 @@ def test_exceptionally_tall_product_name_still_continues_without_dropping_text()
     assert len(pages) > 2
     assert text.count("dưỡng") == name.count("dưỡng")
     assert text.count("chất") == name.count("chất")
+    assert "1.2" in text and "1.3" in text
     for page in pages:
         assert_pdf_text_within_page(page)
+
+
+@pytest.mark.parametrize("kind", ["STOCK_RECEIPT", "STOCK_ISSUE"])
+def test_pdf_keeps_120_goods_lines_exact_and_does_not_mutate_projection(kind):
+    base = issue()["lines"][0]
+    lines = [{**base, "lineNo": i, "productName": f"PRODUCT-EXACT-{i:03}"} for i in range(1, 121)]
+    document = issue(kind=kind, lines=lines)
+    original = deepcopy(document)
+    reader = PdfReader(BytesIO(print_document(document, "application/pdf")[0]))
+    text = " ".join(page.extract_text() for page in reader.pages)
+    assert len(reader.pages) > 2
+    for i in range(1, 121):
+        assert f"PRODUCT-EXACT-{i:03}" in text
+    assert text.count("102.000") == 120
+    assert text.count("1.224.000") >= 122
+    assert all("PX-7" in page.extract_text() for page in reader.pages)
+    assert "Thuế" not in text and "VAT" not in text
+    assert document == original
+
+
+def test_pdf_metadata_long_fields_remain_complete_across_pages():
+    note = "MetadataExactLine\n" * 200 + "LAST-NOTE-SENTINEL"
+    document = issue(note=note, agencyName="AgencyExact " * 150 + "LAST-AGENCY-SENTINEL")
+    original = deepcopy(document)
+    reader = PdfReader(BytesIO(print_document(document, "application/pdf")[0]))
+    text = " ".join(page.extract_text() for page in reader.pages)
+    assert len(reader.pages) > 2
+    assert text.count("MetadataExactLine") == 200 and text.count("AgencyExact") == 150
+    assert "LAST-NOTE-SENTINEL" in text and "LAST-AGENCY-SENTINEL" in text
+    assert "Sữa đậu nành Fami" in text and "1.224.000" in text
+    assert document == original
