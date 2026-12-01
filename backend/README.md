@@ -38,6 +38,15 @@ type and ward selection. The UI labels these exceptions. The original month-only
 request, response shape, section projection and read-only repeatable-read transaction
 remain compatible. Query counts do not grow with the number of selected IDs.
 
+`GET /dashboard` also negotiates `Accept: application/pdf`. It requires the existing
+`reports.read` grant plus Dashboard admission; there is no new export permission.
+Snapshot sections retain their grants, and each complete report appendix additionally
+requires that report's existing read permission. One authenticated repeatable-read,
+read-only transaction detaches the snapshot and full report rows. Rendering happens
+after the connection is released, without HTTP fan-out or cursor-page loops. The
+PDF contains vector KPI/charts, exact twelve-month trend/matrix tables and complete
+permitted report appendices; ranking charts never replace their full tables.
+
 PN/PX/PT, online-payment requests and reports reuse the existing Agentra logo and
 bundled Vietnamese font in PDF/HTML output, with running headers, `Trang X/Y`
 footers and document signature areas. Business fields, totals, QR eligibility and
