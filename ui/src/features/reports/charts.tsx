@@ -23,7 +23,7 @@ export interface ChartSeries {
 }
 
 const tick = { fill: CHART_AXIS, fontSize: 11 }
-const ANIMATION = { isAnimationActive: true, animationDuration: 700 } as const
+const ANIMATION = { isAnimationActive: false } as const
 const TRACK = { fill: 'var(--muted)', radius: 999 }
 
 /** Zero-based nice axis; negative values (e.g. net sales) widen it below 0. */
