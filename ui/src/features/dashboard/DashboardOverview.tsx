@@ -44,6 +44,7 @@ import {
   agencyLabel,
   buildMatrix,
   buildReportQuery,
+  buildSnapshotPath,
   emptyFilters,
   filterNames,
   monthChoices,
@@ -56,6 +57,7 @@ import {
   type Filters,
 } from './model'
 import { Slicers } from './Slicers'
+import { DashboardPdfButton } from './DashboardPdfButton'
 import { useReport, useSnapshot } from './useReport'
 import { MiniTable, VisualCard } from './VisualCard'
 import { t } from '@/lib/i18n/core'
@@ -605,6 +607,21 @@ export function DashboardOverview({
 
   const retry = () => setReload((n) => n + 1)
 
+  let exportPath = ''
+  let exportDirty = true
+  try {
+    exportPath = buildSnapshotPath(selectedMonth, filters)
+    exportDirty = exportPath !== buildSnapshotPath(selectedMonth, draftFilters)
+  } catch {
+    // Invalid unapplied selections must not silently export a different scope.
+  }
+  const exportReason =
+    !data || refreshing
+      ? t('Xem báo cáo trước để có thể xuất tệp.')
+      : exportDirty
+        ? t('Bộ lọc đã thay đổi. Nhấn Áp dụng để cập nhật trước khi xuất.')
+        : undefined
+
   return (
     <div className="@container space-y-4">
       <PageHeader
@@ -614,14 +631,25 @@ export function DashboardOverview({
         actions={
           admitted && (
             <>
+              {grants.has('reports.read') && (
+                <DashboardPdfButton
+                  path={exportPath}
+                  filename={`dashboard-${selectedMonth}.pdf`}
+                  scope={scope}
+                  disabled={!exportPath || !!exportReason}
+                  reason={exportReason}
+                />
+              )}
               <Button
                 variant="outline"
                 size="sm"
                 icon={<RotateCw className="size-4" aria-hidden="true" />}
                 isLoading={refreshing}
                 onClick={retry}
+                aria-label={t('Làm mới')}
+                title={t('Làm mới')}
               >
-                {t('Làm mới')}
+                <span className="hidden sm:inline">{t('Làm mới')}</span>
               </Button>
             </>
           )
