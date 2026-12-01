@@ -10,6 +10,7 @@ from pypdf import PdfReader
 
 from app.core.exceptions import ApiError
 from app.modules.online_payments.printing import (
+    NOT_RECEIPT,
     moment,
     payable_url,
     payment_rows,
@@ -184,3 +185,18 @@ def test_branded_payment_preserves_fields_disclaimer_qr_and_projection(status):
     assert len(pdf.pages) == 1 and "Trang 1/1" in text
     assert payment == original
     assert_pdf_text_within_page(pdf.pages[0])
+
+
+def test_pdf_long_agency_field_keeps_payment_identity_amount_and_legal_warning():
+    data = projection(agencyName="PAYMENT-AGENCY-EXACT\n" * 150 + "LAST-AGENCY-SENTINEL")
+    original = deepcopy(data)
+    reader = PdfReader(BytesIO(print_payment(data, "application/pdf")[0]))
+    text = " ".join(page.extract_text() for page in reader.pages)
+    assert len(reader.pages) > 2
+    assert text.count("PAYMENT-AGENCY-EXACT") == 150
+    assert "LAST-AGENCY-SENTINEL" in text and "1.250.000" in text
+    assert "Một triệu hai trăm năm mươi nghìn đồng" in text
+    assert "VNP" + "a" * 32 in text
+    assert " ".join(NOT_RECEIPT.split()) in " ".join(text.split())
+    assert all("#7" in page.extract_text() for page in reader.pages)
+    assert data == original
