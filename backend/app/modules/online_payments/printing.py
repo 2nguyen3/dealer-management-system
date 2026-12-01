@@ -16,15 +16,19 @@ from urllib.parse import quote
 from reportlab.graphics import renderSVG
 from reportlab.graphics.barcode.qr import QrCodeWidget
 from reportlab.graphics.shapes import Drawing
+from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from app.modules.document_history.printing import (
+    ACCENT,
     FONT,
     INK,
     MUTED,
     PAGE_MARGIN,
+    RULE,
+    STRIPE,
     TOP_MARGIN,
     amount_in_words,
     html_metadata,
@@ -155,12 +159,38 @@ def render_pdf(payment) -> bytes:
             [[qr_drawing(url)], [Paragraph("Quét để thanh toán qua VNPAY", centred)]],
             hAlign="CENTER",
         )
-        qr.setStyle(TableStyle([("ALIGN", (0, 0), (-1, -1), "CENTER")]))
+        qr.setStyle(
+            TableStyle(
+                [
+                    ("ALIGN", (0, 0), (-1, -1), "CENTER"),
+                    ("BOX", (0, 0), (-1, -1), 0.6, RULE),
+                    ("LINEBELOW", (0, 1), (-1, 1), 2, ACCENT),
+                    ("BACKGROUND", (0, 1), (-1, 1), STRIPE),
+                    ("TOPPADDING", (0, 0), (-1, -1), 6),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
+                ]
+            )
+        )
         story.append(qr)
     story.append(Spacer(1, 12))
     story.append(Paragraph(escape(note), style))
     story.append(Spacer(1, 10))
-    story.append(Paragraph(escape(NOT_RECEIPT), centred))
+    warning = Table(
+        [[Paragraph(escape(NOT_RECEIPT), style)]], colWidths=[width], hAlign="LEFT", splitInRow=1
+    )
+    warning.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#fff5e7")),
+                ("LINEBEFORE", (0, 0), (0, 0), 3, colors.HexColor("#d4873b")),
+                ("TOPPADDING", (0, 0), (-1, -1), 8),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                ("LEFTPADDING", (0, 0), (-1, -1), 10),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 10),
+            ]
+        )
+    )
+    story.append(warning)
     SimpleDocTemplate(
         output,
         pagesize=A4,
