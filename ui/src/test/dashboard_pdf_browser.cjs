@@ -145,6 +145,11 @@ async function run() {
           requestAnimationFrame(() => requestAnimationFrame(resolve)),
         ),
     )
+    await page.waitForFunction(
+      () => document.documentElement.scrollWidth <= innerWidth,
+      null,
+      { timeout: 5000 },
+    )
     assert(
       (await page.evaluate(() => document.documentElement.scrollWidth)) <= 320,
     )
@@ -153,6 +158,12 @@ async function run() {
       'PASS: one server PDF request, same applied IDs/month, no page/cursor limit, no client fan-out, valid PDF download and no business writes',
     )
   } catch (error) {
+    console.log(
+      await page.evaluate(() => ({
+        viewport: innerWidth,
+        page: document.documentElement.scrollWidth,
+      })),
+    )
     await page.screenshot({
       path: path.join(output, 'dashboard-pdf-failure.png'),
       fullPage: true,
