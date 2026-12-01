@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   MasterPage,
@@ -6,6 +12,9 @@ import {
 } from '../features/master_data/MasterPage'
 import { master, user } from '../features/master_data/masterContracts'
 import * as api from '../lib/api'
+import { toast } from 'sonner'
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn() } }))
 
 const permission = vi.hoisted(() => ({ allow: true }))
 vi.mock('../features/authentication/useAuth', () => ({
@@ -166,9 +175,23 @@ describe('MasterPage layout', () => {
     })
     expect(reset.disabled).toBe(false)
     fireEvent.click(reset)
+    await waitFor(() =>
+      expect(
+        vi
+          .mocked(toast.success)
+          .mock.calls.some(
+            ([message]) =>
+              typeof message === 'string' &&
+              message.startsWith(
+                'Đã đặt lại mật khẩu và đăng xuất các phiên cũ',
+              ),
+          ),
+      ).toBe(true),
+    )
+    expect(toast.success).toHaveBeenCalledTimes(1)
     expect(
-      await screen.findByText(/Đã đặt lại mật khẩu và đăng xuất các phiên cũ/),
-    ).toBeTruthy()
+      screen.queryByText(/Đã đặt lại mật khẩu và đăng xuất các phiên cũ/),
+    ).toBeNull()
     expect(fetch).toHaveBeenCalledWith(
       '/users/9/password-reset',
       expect.objectContaining({
