@@ -82,6 +82,14 @@ Canonical filter identities prevent no-op/resize refetches. Dashboard KPI values
 are not count-up animated, so new authoritative values appear immediately.
 `dashboard_filters_browser.cjs` verifies live KPI/response changes and bounded reads.
 
+Dashboard Overview PDF is a data export, not a screenshot: one applied-scope GET
+with `Accept: application/pdf`, gated by existing `reports.read` and Dashboard
+admission. Complete permitted tables are rendered server-side in the same read
+transaction; never assemble browser pages or bypass per-report grants. Export
+progress/success/errors use one scoped Sonner toast rather than inline status
+banners. Keep blocking data and field-validation errors inline. Reports adapt KPI
+columns to their real count; legends must wrap long values without page overflow.
+
 ## Project purpose and current state
 
 **Agentra** is the app name. DMS means **Dealer Management System**, for managing the
