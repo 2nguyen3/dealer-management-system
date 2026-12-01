@@ -1,10 +1,15 @@
 import re
 from copy import deepcopy
+from datetime import timedelta
 from io import BytesIO
 from zipfile import ZipFile
 
 import pytest
 from pypdf import PdfReader
+from reportlab.graphics.charts.barcharts import HorizontalBarChart, VerticalBarChart
+from reportlab.graphics.shapes import Drawing
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.platypus import Flowable, LongTable, SimpleDocTemplate
 
 from app.core.exceptions import ApiError
 from app.modules.document_history.printing import FONT_PATH
@@ -25,7 +30,11 @@ HEADINGS = {
 
 def dataset(kind, count=3):
     rows = [example_row(kind, str(index)) for index in range(1, count + 1)]
-    return service_with_rows(kind, rows).read(kind, START, END, export=True)
+    if kind == "collections":
+        for index, row in enumerate(rows):
+            row["businessDate"] = (START + timedelta(days=index)).isoformat()
+    end = START + timedelta(days=count) if kind == "collections" and count > 31 else END
+    return service_with_rows(kind, rows).read(kind, START, end, export=True)
 
 
 def xlsx_strings(content):
@@ -92,7 +101,8 @@ def test_pdf_contains_title_headings_and_exact_values(kind):
     title, heading, value = HEADINGS[kind]
     assert title in text and heading in text and value in text
     assert "Kỳ báo cáo: 01/10/2026 – 31/10/2026" in text
-    assert "phiếu nháp và phiếu đã hủy không được tính" in text
+    assert "Toàn bộ kết quả · Chứng từ đã ghi sổ" in text
+    assert "Ghi chú" not in text and "không làm tròn" not in text
 
 
 @pytest.mark.parametrize("kind", REPORTS)
@@ -110,7 +120,8 @@ def test_collections_charts_use_dates_and_three_receipt_types():
     assert total == 3 and top[0][0] == "01/10/2026"
     assert [str(value) for value in top[0][1]] == ["100000", "50000", "0"]
     kpis = dict(exports._kpis(data))
-    assert kpis["Tổng tiền thu (VND)"] == 450000 and kpis["Số phiếu thu"] == 6
+    assert kpis["Tổng tiền thu (VND)"] == 450000 and len(kpis) == 4
+    assert "6 phiếu thu · Toàn bộ kết quả" in pdf_text(exports.render_pdf(data))
 
 
 def test_sales_kpis_and_filter_line():
@@ -151,7 +162,8 @@ def test_pdf_brand_page_totals_and_exact_dataset_are_preserved(kind):
     original = deepcopy(data)
     reader = PdfReader(BytesIO(exports.render_pdf(data)))
     text = " ".join(page.extract_text() for page in reader.pages)
-    assert "Agentra · Hệ thống quản lý phân phối" in text
+    assert "Agentra" in text
+    assert "Hệ thống quản lý phân phối" not in text
     for row in data["rows"]:
         assert all(str(row[key]) in text for key, _ in data["columns"])
     assert all(str(value) in text for value in (data["totals"] or {}).values())
@@ -163,7 +175,7 @@ def test_pdf_brand_page_totals_and_exact_dataset_are_preserved(kind):
 
 
 def test_long_report_repeats_brand_and_column_headings_without_overflow():
-    reader = PdfReader(BytesIO(exports.render_pdf(dataset("sales", 90))))
+    reader = PdfReader(BytesIO(exports.render_pdf(dataset("sales", 120))))
     assert len(reader.pages) > 2
     for index, page in enumerate(reader.pages, 1):
         text = page.extract_text()
@@ -171,7 +183,7 @@ def test_long_report_repeats_brand_and_column_headings_without_overflow():
             assert "Agentra · Báo cáo doanh số tháng" in text
         assert f"Trang {index}/{len(reader.pages)}" in text
         assert_pdf_text_within_page(page)
-    assert "DL-90" in " ".join(page.extract_text() for page in reader.pages)
+    assert "DL-120" in " ".join(page.extract_text() for page in reader.pages)
 
 
 def test_plural_filter_labels_display_all_ids_without_queries_or_changed_data():
@@ -188,5 +200,158 @@ def test_plural_filter_labels_display_all_ids_without_queries_or_changed_data():
     assert "Phường/xã (ID) = 26740, 26800" in text
     assert all(value in text for value in data["filters"]["agencyIds"])
     assert data == original
+    for page in reader.pages:
+        assert_pdf_text_within_page(page)
+
+
+@pytest.mark.parametrize(
+    "kind,keys",
+    [
+        (
+            "sales",
+            ["Doanh số (VND)", "Doanh số toàn công ty (VND)", "Tỷ trọng (%)", "Số phiếu xuất"],
+        ),
+        ("debt", ["Nợ đầu kỳ (VND)", "Phát sinh nợ (VND)", "Đã thu (VND)", "Nợ cuối kỳ (VND)"]),
+        ("inventory", ["Mặt hàng", "Có nhập/xuất", "Có xuất bán", "Hết tồn cuối kỳ"]),
+        (
+            "product-sales",
+            [
+                "Doanh số (VND)",
+                "Tổng doanh số (VND)",
+                "Tỷ trọng (%)",
+                "Mặt hàng có giao dịch",
+                "Lượt xuất",
+            ],
+        ),
+        (
+            "collections",
+            ["Tổng tiền thu (VND)", "Tiền mặt (VND)", "Chuyển khoản (VND)", "Trực tuyến (VND)"],
+        ),
+    ],
+)
+def test_kpi_meanings_and_counts_match_report_visuals(kind, keys):
+    assert [label for label, _ in exports._kpis(dataset(kind))] == keys
+    assert [label for label, _ in exports._kpis(dataset(kind, 0))] == keys
+
+
+def test_whole_filter_inventory_counts_never_sum_mixed_product_units():
+    data = dataset("inventory")
+    data["rows"][0].update(receiptQuantity="0", issueQuantity="0", closingStock="0", unitName="Kg")
+    data["rows"][1].update(
+        receiptQuantity="0", issueQuantity="0.25", closingStock="-0.5", unitName="Thùng"
+    )
+    data["rows"][2].update(
+        receiptQuantity="2", issueQuantity="0", closingStock="2", unitName="Chai"
+    )
+    assert list(dict(exports._kpis(data)).values()) == [3, 2, 1, 2]
+    text = pdf_text(exports.render_pdf(data))
+    assert "Toàn bộ kết quả" in text and "Đơn vị từng mặt hàng" in text
+    assert "Doanh số toàn công ty" not in text
+
+
+def test_product_sales_share_uses_all_product_denominator_and_row_issue_sum():
+    data = dataset("product-sales")
+    data["totals"]["salesAmount"] = "30600"
+    data["totals"]["allProductsSalesAmount"] = "122400"
+    data["totals"]["numberOfIssues"] = 1
+    kpis = dict(exports._kpis(data))
+    assert kpis["Tỷ trọng (%)"] == 25
+    assert kpis["Mặt hàng có giao dịch"] == 3 and kpis["Lượt xuất"] == 6
+    data["totals"]["allProductsSalesAmount"] = "0"
+    assert dict(exports._kpis(data))["Tỷ trọng (%)"] is None
+    assert exports.render_pdf(data) and exports.render_xlsx(data)
+
+
+@pytest.mark.parametrize("kind", REPORTS)
+def test_detail_helper_is_complete_self_contained_and_banner_free(kind):
+    data = dataset(kind, 120)
+    original = deepcopy(data)
+    output = BytesIO()
+    width = landscape(A4)[0] - 72
+    story = exports.report_detail_story(data, width)
+    assert story and all(isinstance(item, Flowable) for item in story)
+    assert any(isinstance(item, LongTable) for item in story)
+    assert not any(isinstance(item, Drawing) for item in story)
+    SimpleDocTemplate(output, pagesize=landscape(A4), leftMargin=36, rightMargin=36).build(story)
+    reader = PdfReader(BytesIO(output.getvalue()))
+    text = " ".join(page.extract_text() for page in reader.pages)
+    assert len(reader.pages) > 2
+    assert all(str(data["rows"][-1][key]) in text for key, _ in data["columns"])
+    for row in data["rows"]:
+        assert all(str(row[key]) in text for key, _ in data["columns"])
+    assert all(str(value) in text for value in (data["totals"] or {}).values())
+    assert "Agentra" not in text and "Chỉ số chính" not in text and "Biểu đồ" not in text
+    assert data["title"] not in text and "Ghi chú" not in text
+    assert data == original
+
+
+def test_detail_helper_repeats_identity_across_long_fields_and_column_partitions():
+    data = dataset("inventory", 1)
+    data["rows"][0]["productName"] = "LongFieldExact " * 500 + "LAST-NAME-SENTINEL"
+    data["rows"][0]["unitName"] = "LongUnitExact\n" * 100 + "LAST-UNIT-SENTINEL"
+    original = deepcopy(data)
+    output = BytesIO()
+    # Portrait-width appendix forces repeated identity across column partitions.
+    story = exports.report_detail_story(data, 360)
+    tables = [item for item in story if isinstance(item, LongTable)]
+    assert len(tables) > 1
+    assert all(table._cellvalues[0][1].getPlainText() == "Mã MH (ID)" for table in tables)
+    SimpleDocTemplate(output, pagesize=A4, leftMargin=36, rightMargin=36).build(story)
+    reader = PdfReader(BytesIO(output.getvalue()))
+    text = "".join(page.extract_text() for page in reader.pages)
+    compact = "".join(text.split())
+    assert "LAST-NAME-SENTINEL" in compact and "LAST-UNIT-SENTINEL" in compact
+    assert compact.count("LongFieldExact") == 500 and compact.count("LongUnitExact") == 100
+    assert all("1" in page.extract_text() for page in reader.pages)
+    assert data == original
+    for page in reader.pages:
+        assert_pdf_text_within_page(page)
+
+
+def test_pdf_omits_technical_keys_but_xlsx_keeps_lossless_metadata():
+    data = dataset("product-sales")
+    text = pdf_text(exports.render_pdf(data))
+    assert "allProductsSalesAmount" not in text and "numberOfIssues" not in text
+    _, strings, _ = xlsx_strings(exports.render_xlsx(data))
+    assert "allProductsSalesAmount" in strings
+    assert "numberOfIssues" in xlsx_strings(exports.render_xlsx(dataset("sales")))[1]
+    assert "POSTED documents by businessDate; drafts and cancelled excluded" in strings
+    assert "XLSX: concatenate field Parts by Record; PDF: identity repeats" in strings
+
+
+def test_chart_kinds_and_signed_flow_meanings_match_ui():
+    exports.register_font()
+    bars = exports._bar_drawing([("Agency", [exports.Decimal(10)])], ("salesAmount",), 240)
+    assert isinstance(bars.contents[0], HorizontalBarChart)
+    grouped = exports._grouped_drawing(
+        [("MH-1", [exports.Decimal(3), exports.Decimal(1)])],
+        ("receiptQuantity", "issueQuantity"),
+        240,
+    )
+    assert isinstance(grouped.contents[0], VerticalBarChart)
+    debt = dataset("debt")
+    flow = exports._debt_flow_drawing(debt, 240)
+    labels = [getattr(shape, "text", "") for shape in flow.contents]
+    assert "Nợ đầu kỳ" in labels and "Đã thu" in labels
+    assert "-144 N" in labels
+    negative = dataset("debt", 1)
+    negative["rows"][0]["closingDebt"] = "-48000"
+    assert exports._chart_rows(negative, ("closingDebt",))[0][0][1] == [exports.Decimal(-48000)]
+
+
+@pytest.mark.parametrize("kind", REPORTS)
+def test_zero_measures_remain_finite_native_vector_charts(kind):
+    data = dataset(kind)
+    measures = {key for _, keys in exports.VISUALS[kind]["charts"] for key in keys}
+    for row in data["rows"]:
+        for key in measures | exports.MONEY_FIELDS:
+            if key in row:
+                row[key] = "0"
+    if data["totals"]:
+        data["totals"] = dict.fromkeys(data["totals"], "0")
+    reader = PdfReader(BytesIO(exports.render_pdf(data)))
+    assert "Toàn bộ kết quả" in " ".join(page.extract_text() for page in reader.pages)
+    images = reader.pages[0].images
+    assert len(images) == 1  # Existing brand logo only; charts are native PDF vectors.
     for page in reader.pages:
         assert_pdf_text_within_page(page)
