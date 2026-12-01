@@ -311,6 +311,21 @@ describe('executive dashboard — snapshot only', { timeout: 20000 }, () => {
     expect(container.querySelector('.font-mono')).toBeNull()
   })
 
+  it('only offers Dashboard PDF under the existing report-read permission', async () => {
+    const { rerender } = render(<DashboardPage />)
+    await screen.findByText(/Cập nhật lúc/)
+    expect(screen.queryByRole('button', { name: 'Xuất PDF' })).toBeNull()
+    auth.allowedFunctions = [...dashboardAdmission, 'reports.read']
+    rerender(<DashboardPage />)
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('button', { name: 'Xuất PDF' })
+          .hasAttribute('disabled'),
+      ).toBe(false),
+    )
+  })
+
   it('shows a formatted update time instead of the raw ISO instant', async () => {
     const { container } = render(<DashboardPage />)
     await screen.findByText(/Cập nhật lúc/)
