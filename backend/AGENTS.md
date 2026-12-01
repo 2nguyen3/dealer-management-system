@@ -41,6 +41,14 @@ Company/all-product denominator definitions, permissions, schema and posting rul
 are unchanged. Document/report printing now shares the existing Agentra assets,
 running headers, page totals and signature areas without adding tax/VAT claims.
 
+Dashboard PDF uses `Accept: application/pdf` on the existing GET and requires
+existing `reports.read` plus Dashboard admission. Each raw report appendix also
+requires its existing per-kind read grant. Do not add a synthetic export permission.
+Materialize the snapshot and complete report datasets in one authenticated,
+read-only repeatable-read transaction; close it before rendering. PDF overview
+charts are vectors, followed by exact trend/matrix tables and complete permitted
+detail tables, not client screenshots or a concatenation of fetched browser pages.
+
 ## Source review checkpoint - 2026-10-30
 
 1088offline pass; reports/dashboard/API/responses717stmt140branches exact100%.
