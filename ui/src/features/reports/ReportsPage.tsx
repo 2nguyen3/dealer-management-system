@@ -9,7 +9,7 @@ import {
   Warehouse,
   type LucideIcon,
 } from 'lucide-react'
-import { notifyNextStep } from '../../components/guide/notifyNextStep'
+import { toast } from 'sonner'
 import { WorkflowSteps } from '../../components/guide/WorkflowSteps'
 import { t } from '../../lib/i18n/core'
 import { reportSteps } from '../guide/workflows'
@@ -139,10 +139,12 @@ export function ReportsPage() {
   } | null>(null)
   const [exportStatus, setExportStatus] = useState<{
     key: string
-    message: string
-    phase: 'loading' | 'success' | 'error'
+    attempt: number
+    phase: 'loading' | 'success' | 'error' | 'idle'
   } | null>(null)
   const exportController = useRef<AbortController | null>(null)
+  const exportSequence = useRef(0)
+  const exportToast = useRef<string | number | null>(null)
   const permitted = !!query && available.includes(query.kind)
   const key = JSON.stringify([
     user?.id,
@@ -192,6 +194,8 @@ export function ReportsPage() {
     () => () => {
       exportController.current?.abort()
       exportController.current = null
+      if (exportToast.current !== null) toast.dismiss(exportToast.current)
+      exportToast.current = null
     },
     [key],
   )
@@ -253,10 +257,13 @@ export function ReportsPage() {
   async function exportFile(format: keyof typeof reportMedia) {
     if (!query || !permitted || dirty || exportController.current) return
     const controller = new AbortController()
+    const attempt = ++exportSequence.current
+    const notice = toast.loading(t('Đang xuất toàn bộ kết quả đã lọc...'))
     exportController.current = controller
+    exportToast.current = notice
     setExportStatus({
       key,
-      message: t('Đang xuất toàn bộ kết quả đã lọc...'),
+      attempt,
       phase: 'loading',
     })
     try {
@@ -264,25 +271,33 @@ export function ReportsPage() {
       if (!controller.signal.aborted)
         setExportStatus({
           key,
-          message: t('Đã tải tệp báo cáo toàn bộ kết quả đã lọc.'),
+          attempt,
           phase: 'success',
         })
       if (!controller.signal.aborted)
-        notifyNextStep({
-          done: t('Đã tải tệp báo cáo.'),
-          next: t(
-            'Tệp gồm toàn bộ kết quả theo bộ lọc đang áp dụng, không chỉ trang đang xem.',
-          ),
-        })
+        toast.success(t('Đã tải tệp báo cáo.'), { id: notice })
     } catch (err) {
-      if (!controller.signal.aborted)
+      if (!controller.signal.aborted) {
         setExportStatus({
           key,
-          message:
-            err instanceof Error ? err.message : t('Không thể xuất báo cáo.'),
+          attempt,
           phase: 'error',
         })
+        toast.error(
+          err instanceof Error ? err.message : t('Không thể xuất báo cáo.'),
+          { id: notice },
+        )
+      }
     } finally {
+      if (controller.signal.aborted) {
+        toast.dismiss(notice)
+        setExportStatus((previous) =>
+          previous?.attempt === attempt && previous.phase === 'loading'
+            ? { key, attempt, phase: 'idle' }
+            : previous,
+        )
+      }
+      if (exportToast.current === notice) exportToast.current = null
       if (exportController.current === controller)
         exportController.current = null
     }
@@ -310,19 +325,6 @@ export function ReportsPage() {
       />
       {formError?.kind === kind && (
         <Alert type="error">{formError.message}</Alert>
-      )}
-      {exportStatus?.key === key && (
-        <Alert
-          type={
-            exportStatus.phase === 'error'
-              ? 'error'
-              : exportStatus.phase === 'success'
-                ? 'success'
-                : 'info'
-          }
-        >
-          {exportStatus.message}
-        </Alert>
       )}
       {!query && (
         <div role="status">
