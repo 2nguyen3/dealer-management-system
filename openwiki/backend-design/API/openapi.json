@@ -56514,7 +56514,7 @@
           "Dashboard"
         ],
         "summary": "Get Dashboard",
-        "description": "Agency/type/ward selections scope agencies, current debt, sales, collections and agency-applicable drafts. Product selections scope sales line amounts, distinct issues, monthly trend, top products and PN/PX drafts only; they do not scope agency counts, debt, collections or PT drafts because these cannot be allocated to products. PN drafts have no agency and ignore agency/type/ward selections.",
+        "description": "Agency/type/ward selections scope agencies, current debt, sales, collections and agency-applicable drafts. Product selections scope sales line amounts, distinct issues, monthly trend, top products and PN/PX drafts only; they do not scope agency counts, debt, collections or PT drafts because these cannot be allocated to products. PN drafts have no agency and ignore agency/type/ward selections. Accept: application/pdf additionally requires the existing reports.read grant. The PDF preserves section grants; full report appendices require reports.read and the report kind's permission. JSON admission and section projection are unchanged.",
         "operationId": "getDashboard",
         "security": [
           {
@@ -56625,6 +56625,15 @@
               "title": "Productids"
             },
             "description": "Repeat for OR values, maximum 50 entries before deduplication. Dimensions are ANDed. Omission is unfiltered; order and duplicates do not affect scope. "
+          },
+          {
+            "name": "Accept",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "default": "application/json"
+            },
+            "description": "application/json (default) or application/pdf; other media return 406."
           }
         ],
         "responses": {
@@ -56635,10 +56644,22 @@
                 "schema": {
                   "$ref": "#/components/schemas/DashboardResponse"
                 }
+              },
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
               }
             },
             "headers": {
               "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Content-Disposition": {
+                "description": "Dashboard PDF attachment filename.",
                 "schema": {
                   "type": "string"
                 }
@@ -56785,6 +56806,73 @@
             }
           },
           "403": {
+            "description": "Resource response",
+            "headers": {
+              "X-Request-Id": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "code",
+                    "message",
+                    "requestId"
+                  ],
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "\\S"
+                    },
+                    "message": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "\\S"
+                    },
+                    "requestId": {
+                      "type": "string",
+                      "minLength": 1,
+                      "pattern": "\\S"
+                    },
+                    "fieldErrors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": [
+                          "field",
+                          "code",
+                          "message"
+                        ],
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "code": {
+                            "type": "string"
+                          },
+                          "message": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "details": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "406": {
             "description": "Resource response",
             "headers": {
               "X-Request-Id": {
