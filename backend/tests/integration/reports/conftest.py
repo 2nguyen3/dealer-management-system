@@ -132,16 +132,20 @@ class Ledger:
         self.engine = engine
 
     def draft(self, kind, body):
-        return self.documents(kind).create(body)
+        service = self.documents(kind)
+        with service.session:
+            return service.create(body)
 
     def post(self, kind, body):
         service = self.documents(kind)
-        draft = service.create(body)
-        return service.post(int(draft.id), match(service, draft))
+        with service.session:
+            draft = service.create(body)
+            return service.post(int(draft.id), match(service, draft))
 
     def cancel(self, kind, document, reason="Lập nhầm chứng từ"):
         service = self.documents(kind)
-        return service.cancel(int(document.id), reason, match(service, document))
+        with service.session:
+            return service.cancel(int(document.id), reason, match(service, document))
 
     def online(self, agency, amount, business_date=None):
         """Verified VNPAY receipt; like every payment it cannot exceed the debt."""

@@ -1,5 +1,58 @@
 # Agentra backend
 
+## Current Report Filters And Documents - 2026-11-29
+
+The current simplified application still exposes 93 API operations on schema head 0011. The older checkpoints below are historical. Existing report GET operations
+now additionally accept repeated query parameters:
+
+| Report                   | Plural filters                    |
+| ------------------------ | --------------------------------- |
+| `/reports/sales`         | `agencyIds`, `typeIds`, `wardIds`, `productIds` |
+| `/reports/debt`          | `agencyIds`, `typeIds`, `wardIds` |
+| `/reports/inventory`     | `productIds`                      |
+| `/reports/product-sales` | `productIds`, `agencyIds`, `typeIds`, `wardIds` |
+| `/reports/collections`   | `agencyIds`, `typeIds`, `wardIds`, `receiptTypes` |
+
+For example, `productIds=1&productIds=2` selects either product. Values within one
+dimension use OR; different dimensions use AND. Maximum 50 supplied entries per
+dimension, validated before deduplication. Omit empty selections. Existing singular
+parameters remain valid; a singular and plural filter together are intersected.
+IDs are canonicalized numerically and receipt types lexically before cursor signing.
+Reordering the same selection preserves cursor scope; changing it invalidates it.
+
+JSON and complete PDF/XLSX exports share those filters. One parameterized SQL
+statement uses array `ANY` predicates and exact aggregate/window totals regardless
+of whether 1 or 50 IDs are selected. There is no per-ID query loop or browser-side
+aggregation. Sales still uses company-wide sales as its denominator; product sales
+uses all products within the selected agency scope, not only selected products.
+Permissions, date intervals, pagination semantics, database schema and posting rules
+are unchanged. Normal tests are offline; SQL/HTTP integration uses an explicitly
+disposable PostgreSQL test database, never runtime `DB_*` as a fallback.
+
+`GET /dashboard` accepts `agencyIds`, `typeIds`, `wardIds` and `productIds` with the
+same bounded-set semantics. Its snapshot and twelve-month trend now reflect the
+selection. Selected products contribute their line amounts, with distinct issue
+counts. Agency counts, current debt, receipts and PT drafts cannot be allocated to
+products and ignore product selection; PN drafts have no agency and ignore agency,
+type and ward selection. The UI labels these exceptions. The original month-only
+request, response shape, section projection and read-only repeatable-read transaction
+remain compatible. Query counts do not grow with the number of selected IDs.
+
+`GET /dashboard` also negotiates `Accept: application/pdf`. It requires the existing
+`reports.read` grant plus Dashboard admission; there is no new export permission.
+Snapshot sections retain their grants, and each complete report appendix additionally
+requires that report's existing read permission. One authenticated repeatable-read,
+read-only transaction detaches the snapshot and full report rows. Rendering happens
+after the connection is released, without HTTP fan-out or cursor-page loops. The
+PDF contains vector KPI/charts, exact twelve-month trend/matrix tables and complete
+permitted report appendices; ranking charts never replace their full tables.
+
+PN/PX/PT, online-payment requests and reports reuse the existing Agentra logo and
+bundled Vietnamese font in PDF/HTML output, with running headers, `Trang X/Y`
+footers and document signature areas. Business fields, totals, QR eligibility and
+payment warnings remain unchanged. These are the application's actual documents,
+not newly invented VAT/tax invoices.
+
 ## Current Source Review - 2026-10-30
 
 1088offline tests pass; reports/dashboard/API/responses have exact717statements/

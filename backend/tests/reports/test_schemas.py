@@ -130,6 +130,9 @@ def test_filters_accept_known_values_only():
         "agencyId": None,
         "typeId": 2,
         "wardId": 3,
+        "agencyIds": None,
+        "typeIds": None,
+        "wardIds": None,
     }
     for bad in ({"receiptType": "REFUND"}, {"agencyId": "x"}, {"unknown": "1"}):
         with pytest.raises(ValidationError):

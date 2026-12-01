@@ -13,6 +13,7 @@ import {
   dashboardAdmission,
   sectionGrants,
 } from '../features/dashboard/contracts'
+import { RankedBarChart } from '../features/dashboard/charts'
 import {
   buildMatrix,
   buildReportQuery,
@@ -96,10 +97,10 @@ describe('dashboard model', () => {
   it('sends only server-supported filters per report', () => {
     const filters = {
       ...emptyFilters,
-      agencyId: { id: '2', label: 'B' },
-      typeId: { id: '3', label: 'T' },
-      wardId: { id: '5', label: 'P' },
-      productId: { id: '11', label: 'P' },
+      agencyId: ['2'],
+      typeId: ['3'],
+      wardId: ['5'],
+      productId: ['11'],
     }
     const params = (kind: Parameters<typeof buildReportQuery>[0]) =>
       new URL(
@@ -107,12 +108,21 @@ describe('dashboard model', () => {
         'http://test',
       ).searchParams
     expect(params('sales').get('typeId')).toBe('3')
-    expect(params('sales').get('agencyId')).toBeNull()
+    expect(params('sales').get('agencyId')).toBe('2')
+    expect(params('sales').get('wardId')).toBe('5')
+    expect(params('sales').get('productId')).toBe('11')
     expect(params('debt').get('wardId')).toBe('5')
     expect(params('product-sales').get('agencyId')).toBe('2')
-    expect(params('product-sales').get('productId')).toBeNull()
+    expect(params('product-sales').get('productId')).toBe('11')
+    expect(params('product-sales').get('typeId')).toBe('3')
+    expect(params('product-sales').get('wardId')).toBe('5')
     expect(params('product-sales').get('limit')).toBe('10')
-    expect(params('collections').get('typeId')).toBeNull()
+    expect(params('collections').get('typeId')).toBe('3')
+    expect(params('collections').get('wardId')).toBe('5')
+    expect(params('collections').has('productId')).toBe(false)
+    expect(params('debt').has('productId')).toBe(false)
+    expect(params('inventory').get('productId')).toBe('11')
+    expect(params('inventory').has('agencyId')).toBe(false)
     expect(params('collections').get('agencyId')).toBe('2')
     expect(params('collections').get('sort')).toBe('businessDate')
     expect(params('sales').get('sort')).toBe('-salesAmount')
@@ -121,7 +131,7 @@ describe('dashboard model', () => {
       reportPath(
         buildReportQuery('debt', '2026-10', {
           ...emptyFilters,
-          typeId: { id: '0', label: 'x' },
+          typeId: ['0'],
         }),
       ),
     ).toThrow()
@@ -148,6 +158,82 @@ describe('dashboard model', () => {
       closingDebt: '7000',
     })
     expect(buildMatrix(null, null)).toEqual([])
+  })
+
+  it('encodes multi-selections only for supported dimensions and enforces fifty IDs', () => {
+    const filters = {
+      agencyId: ['2', '1'],
+      typeId: ['4', '3'],
+      wardId: ['6', '5'],
+      productId: ['12', '11'],
+    }
+    const params = (kind: Parameters<typeof buildReportQuery>[0]) =>
+      new URL(
+        reportPath(buildReportQuery(kind, '2026-10', filters)),
+        'http://test',
+      ).searchParams
+    expect(params('sales').getAll('typeIds')).toEqual(['3', '4'])
+    expect(params('sales').getAll('agencyIds')).toEqual(['1', '2'])
+    expect(params('sales').getAll('wardIds')).toEqual(['5', '6'])
+    expect(params('sales').getAll('productIds')).toEqual(['11', '12'])
+    expect(params('debt').getAll('wardIds')).toEqual(['5', '6'])
+    expect(params('product-sales').getAll('agencyIds')).toEqual(['1', '2'])
+    expect(params('product-sales').getAll('productIds')).toEqual(['11', '12'])
+    expect(params('collections').getAll('agencyIds')).toEqual(['1', '2'])
+    expect(params('collections').getAll('typeIds')).toEqual(['3', '4'])
+    expect(params('collections').getAll('wardIds')).toEqual(['5', '6'])
+    expect(params('inventory').getAll('productIds')).toEqual(['11', '12'])
+    const fifty = Array.from({ length: 50 }, (_, index) => String(index + 1))
+    const query = buildReportQuery(
+      'inventory',
+      '2026-10',
+      emptyFilters,
+      { productId: fifty },
+      '50',
+    )
+    expect(
+      new URL(reportPath(query), 'http://test').searchParams.getAll(
+        'productIds',
+      ),
+    ).toHaveLength(50)
+    expect(() =>
+      reportPath({ ...query, filters: { productId: [...fifty, '51'] } }),
+    ).toThrow(/50/)
+  })
+
+  it('highlights all selected chart members, including zero and negative values', () => {
+    const { container, rerender } = render(
+      <RankedBarChart
+        seriesLabel="Stock"
+        data={[
+          { id: '1', label: 'One', value: 0, display: '0' },
+          { id: '2', label: 'Two', value: -2, display: '-2' },
+          { id: '3', label: 'Three', value: 3, display: '3' },
+        ]}
+        selectedIds={new Set(['1', '2'])}
+      />,
+    )
+    expect(
+      container.querySelectorAll(
+        '.recharts-bar-rectangle [fill-opacity="0.3"]',
+      ),
+    ).toHaveLength(1)
+    rerender(
+      <RankedBarChart
+        seriesLabel="Stock"
+        data={[
+          { id: '1', label: 'One', value: 0, display: '0' },
+          { id: '2', label: 'Two', value: -2, display: '-2' },
+          { id: '3', label: 'Three', value: 3, display: '3' },
+        ]}
+        selectedIds={new Set()}
+      />,
+    )
+    expect(
+      container.querySelectorAll(
+        '.recharts-bar-rectangle [fill-opacity="0.3"]',
+      ),
+    ).toHaveLength(0)
   })
 
   it('admits exactly the contract grants and maps each section to its readers', () => {
@@ -223,6 +309,21 @@ describe('executive dashboard — snapshot only', { timeout: 20000 }, () => {
     expect(screen.queryByText('Sức khỏe tồn kho')).toBeNull()
     expect(screen.queryByLabelText('Loại đại lý')).toBeNull()
     expect(container.querySelector('.font-mono')).toBeNull()
+  })
+
+  it('only offers Dashboard PDF under the existing report-read permission', async () => {
+    const { rerender } = render(<DashboardPage />)
+    await screen.findByText(/Cập nhật lúc/)
+    expect(screen.queryByRole('button', { name: 'Xuất PDF' })).toBeNull()
+    auth.allowedFunctions = [...dashboardAdmission, 'reports.read']
+    rerender(<DashboardPage />)
+    await waitFor(() =>
+      expect(
+        screen
+          .getByRole('button', { name: 'Xuất PDF' })
+          .hasAttribute('disabled'),
+      ).toBe(false),
+    )
   })
 
   it('shows a formatted update time instead of the raw ISO instant', async () => {
@@ -554,36 +655,46 @@ describe(
       expect(screen.queryByText('Tổng công nợ', { selector: 'p' })).toBeNull()
     })
 
-    it('applies a type slicer to sales/debt reports and shows a chip', async () => {
+    it('stages type and ward selections until Apply and resets without chips', async () => {
       await ready()
-      const type = nativeSelectBridge(
-        screen.getByRole('combobox', { name: 'Loại đại lý' }),
+      fireEvent.click(screen.getByRole('button', { name: /^Loại đại lý / }))
+      fireEvent.click(
+        await screen.findByRole('checkbox', { name: 'LDL-1 — Loại 1' }),
       )
-      await waitFor(() => expect(type.options.length).toBe(2))
-      fireEvent.change(type, { target: { value: '3' } })
+      expect(callsTo('/reports/sales?').length).toBe(1)
+      fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
+      fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
       await waitFor(() => expect(callsTo('/reports/sales?').length).toBe(2))
       expect(callsTo('/reports/sales?')[1]!.get('typeId')).toBe('3')
       await waitFor(() => expect(callsTo('/reports/debt?').length).toBe(2))
       expect(callsTo('/reports/debt?')[1]!.get('typeId')).toBe('3')
-      expect(callsTo('/reports/product-sales?').length).toBe(1)
-      const chips = screen.getByRole('list', { name: 'Bộ lọc đang áp dụng' })
-      expect(chips.textContent).toContain('Loại đại lý: LDL-1 — Loại 1')
+      expect(callsTo('/reports/product-sales?').length).toBe(2)
+      expect(
+        screen.getByRole('button', { name: /Loại đại lý LDL-1 — Loại 1/ }),
+      ).toBeTruthy()
+      expect(
+        screen.queryByRole('list', { name: 'Bộ lọc đang áp dụng' }),
+      ).toBeNull()
       expect(card('Mặt hàng bán chạy').textContent).toContain(
-        'Không áp dụng: Loại đại lý',
+        'Theo bộ lọc: Loại đại lý',
       )
 
-      const ward = screen.getByRole('combobox', { name: 'Phường/xã' })
-      expect(ward.getAttribute('placeholder')).toBe('Tất cả phường/xã')
-      fireEvent.focus(ward)
+      const ward = screen.getByRole('button', {
+        name: 'Phường/xã Tất cả phường/xã',
+      })
+      fireEvent.click(ward)
       fireEvent.click(
-        await screen.findByRole('option', { name: /Phường Sài Gòn/ }),
+        await screen.findByRole('checkbox', { name: /Phường Sài Gòn/ }),
       )
+      expect(callsTo('/reports/debt?').length).toBe(2)
+      fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
+      fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
       await waitFor(() => expect(callsTo('/reports/debt?').length).toBe(3))
       expect(callsTo('/reports/debt?')[2]!.get('wardId')).toBe('5')
-      expect(callsTo('/reports/sales?').length).toBe(2)
+      expect(callsTo('/reports/sales?').length).toBe(3)
       expect(
-        screen.getByRole('list', { name: 'Bộ lọc đang áp dụng' }).textContent,
-      ).toContain('Phường/xã: Phường Sài Gòn')
+        screen.getByRole('button', { name: /Phường\/xã .*Phường Sài Gòn/ }),
+      ).toBeTruthy()
 
       fireEvent.click(screen.getByText('Xóa bộ lọc'))
       expect(
@@ -597,17 +708,280 @@ describe(
       auth.allowedFunctions = FULL.filter((code) => code !== 'agency.read')
       render(<DashboardPage />)
       await screen.findByText(/Cập nhật lúc/)
-      expect(screen.queryByRole('combobox', { name: 'Phường/xã' })).toBeNull()
+      expect(screen.queryByRole('button', { name: /^Phường\/xã / })).toBeNull()
       expect(callsTo('/wards').length).toBe(0)
     })
 
-    it('cross-filters by agency from the matrix and clears it from the chip', async () => {
+    it('stages multiple IDs across every control and sends one batch per report on Apply', async () => {
+      const pickerPage = (items: unknown[]) => ({
+        items,
+        pagination: { limit: 20, hasMore: false, nextCursor: null },
+      })
+      mockDashboardApi({
+        '/agencies?': () =>
+          pickerPage([
+            { id: '1', code: 'DL-01', name: 'Đại lý An Phú' },
+            { id: '2', code: 'DL-02', name: 'Đại lý Bình Minh' },
+          ]),
+        '/agency-types?': () =>
+          pickerPage([
+            { id: 3, code: 'LDL-1', name: 'Loại 1' },
+            { id: 4, code: 'LDL-2', name: 'Loại 2' },
+          ]),
+        '/wards?': () =>
+          pickerPage([
+            { id: 5, code: '26740', name: 'Phường Sài Gòn', kind: 'WARD' },
+            { id: 6, code: '26741', name: 'Phường Bến Thành', kind: 'WARD' },
+          ]),
+        '/products?': () =>
+          pickerPage([
+            { id: '11', code: 'MH-01', name: 'Gạo thơm', unitName: 'Kg' },
+            { id: '12', code: 'MH-02', name: 'Dầu ăn', unitName: 'Chai' },
+          ]),
+        '/reports/collections?': (path) => {
+          const result = reportResponse(path)
+          return {
+            ...result,
+            totals: { ...result.totals, totalAmount: '987654321' },
+          }
+        },
+      })
+      await ready()
+      for (const [label, names] of [
+        ['Đại lý', [/DL-01/, /DL-02/]],
+        ['Loại đại lý', [/LDL-1/, /LDL-2/]],
+        ['Phường/xã', [/Phường Sài Gòn/, /Phường Bến Thành/]],
+        ['Mặt hàng', [/MH-01/, /MH-02/]],
+      ] as const) {
+        const trigger = screen.getByRole('button', {
+          name: new RegExp(`^${label} `),
+        })
+        fireEvent.click(trigger)
+        for (const name of names) {
+          const option = await screen.findByRole('checkbox', { name })
+          fireEvent.click(option)
+          expect(option.getAttribute('aria-checked')).toBe('true')
+        }
+        expect(trigger.textContent).toContain('2 đã chọn')
+        fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+        await waitFor(() => expect(document.activeElement).toBe(trigger))
+      }
+      for (const kind of [
+        'sales',
+        'debt',
+        'product-sales',
+        'inventory',
+        'collections',
+      ])
+        expect(callsTo(`/reports/${kind}?`)).toHaveLength(1)
+      expect(
+        card('Ma trận đại lý').querySelectorAll('[aria-selected=true]'),
+      ).toHaveLength(0)
+      fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+      await waitFor(() =>
+        expect(callsTo('/reports/product-sales?')).toHaveLength(2),
+      )
+      expect(callsTo('/reports/sales?').at(-1)!.getAll('typeIds')).toEqual([
+        '3',
+        '4',
+      ])
+      expect(callsTo('/reports/debt?').at(-1)!.getAll('wardIds')).toEqual([
+        '5',
+        '6',
+      ])
+      expect(
+        callsTo('/reports/collections?').at(-1)!.getAll('agencyIds'),
+      ).toEqual(['1', '2'])
+      expect(callsTo('/reports/collections?')).toHaveLength(2)
+      const productQueries = callsTo('/reports/product-sales?').slice(1)
+      expect(productQueries).toHaveLength(1)
+      productQueries.forEach((params) =>
+        expect(params.getAll('agencyIds')).toEqual(['1', '2']),
+      )
+      expect(productQueries[0]!.getAll('productIds')).toEqual(['11', '12'])
+      expect(callsTo('/reports/inventory?')).toHaveLength(2)
+      expect(callsTo('/dashboard?')).toHaveLength(2)
+      expect(kpi('Doanh số').textContent).toContain('(1.500 ₫)')
+      expect(
+        card('Ma trận đại lý').querySelectorAll('tbody tr[aria-selected=true]'),
+      ).toHaveLength(2)
+      showTable('Thu tiền theo hình thức')
+      for (const amount of ['400', '200', '100'])
+        expect(card('Thu tiền theo hình thức').textContent).toContain(
+          formatVND(amount),
+        )
+      expect(
+        screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
+      ).toBeNull()
+      expect(
+        screen.getByRole('button', { name: 'Mặt hàng 2 đã chọn' }),
+      ).toBeTruthy()
+      expect(
+        screen.queryByRole('list', { name: 'Bộ lọc đang áp dụng' }),
+      ).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }))
+      await waitFor(() =>
+        expect(callsTo('/reports/collections?')).toHaveLength(3),
+      )
+      expect(
+        screen.getByRole('button', { name: 'Đại lý Tất cả đại lý' }),
+      ).toBeTruthy()
+      expect(
+        screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
+      ).toBeNull()
+      expect(callsTo('/reports/collections?').at(-1)!.has('agencyIds')).toBe(
+        false,
+      )
+    })
+
+    it('filters agency chart rows on selection and restores them on deselection', async () => {
+      await ready()
+      const matrix = card('Ma trận đại lý')
+      const first = within(matrix).getByRole('button', {
+        name: 'Lọc theo đại lý DL-01 — Đại lý An Phú',
+      })
+      fireEvent.click(first)
+      await waitFor(() =>
+        expect(callsTo('/reports/collections?')).toHaveLength(2),
+      )
+      const selected = await within(matrix).findByRole('button', {
+        name: 'Lọc theo đại lý DL-01 — Đại lý An Phú',
+      })
+      expect(selected.getAttribute('aria-pressed')).toBe('true')
+      expect(matrix.querySelectorAll('tbody tr')).toHaveLength(1)
+      expect(matrix.textContent).not.toContain('Đại lý Bình Minh')
+      fireEvent.click(selected)
+      await waitFor(() =>
+        expect(callsTo('/reports/collections?')).toHaveLength(3),
+      )
+      expect(callsTo('/reports/collections?').at(-1)!.has('agencyId')).toBe(
+        false,
+      )
+      await within(matrix).findByText('Đại lý Bình Minh')
+      expect(matrix.querySelectorAll('tbody tr')).toHaveLength(2)
+      expect(callsTo('/reports/sales?')).toHaveLength(3)
+      expect(callsTo('/reports/debt?')).toHaveLength(3)
+    })
+
+    it('applies product chart membership through the existing report reads', async () => {
+      await ready()
+      showTable('Mặt hàng bán chạy')
+      const productCard = card('Mặt hàng bán chạy')
+      const first = within(productCard).getByRole('button', {
+        name: 'Lọc theo mặt hàng MH-01 — Gạo thơm',
+      })
+      const second = within(productCard).getByRole('button', {
+        name: 'Lọc theo mặt hàng MH-02 — Dầu ăn',
+      })
+      fireEvent.click(first)
+      await waitFor(() =>
+        expect(callsTo('/reports/product-sales?')).toHaveLength(2),
+      )
+      expect(callsTo('/reports/product-sales?').at(-1)!.get('productId')).toBe(
+        '11',
+      )
+      expect(callsTo('/reports/inventory?')).toHaveLength(2)
+      expect(callsTo('/reports/sales?')).toHaveLength(2)
+      expect(callsTo('/reports/debt?')).toHaveLength(1)
+      expect(callsTo('/reports/collections?')).toHaveLength(1)
+      expect(
+        screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
+      ).toBeNull()
+      await within(productCard).findByText('13 Kg')
+      expect(productCard.textContent).not.toContain('7 Chai')
+      expect(second.isConnected).toBe(false)
+      fireEvent.click(
+        within(productCard).getByRole('button', {
+          name: 'Lọc theo mặt hàng MH-01 — Gạo thơm',
+        }),
+      )
+      await waitFor(() =>
+        expect(callsTo('/reports/product-sales?')).toHaveLength(3),
+      )
+      expect(callsTo('/reports/product-sales?').at(-1)!.has('productId')).toBe(
+        false,
+      )
+      await within(productCard).findByText('7 Chai')
+    })
+
+    it('uses existing report endpoints, not removed focus-only summaries', async () => {
+      await ready()
+      showTable('Mặt hàng bán chạy')
+      fireEvent.click(
+        within(card('Mặt hàng bán chạy')).getByRole('button', {
+          name: 'Lọc theo mặt hàng MH-02 — Dầu ăn',
+        }),
+      )
+      expect(
+        screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
+      ).toBeNull()
+      await waitFor(() =>
+        expect(callsTo('/reports/product-sales?')).toHaveLength(2),
+      )
+      expect(callsTo('/reports/inventory?')).toHaveLength(2)
+      expect(callsTo('/dashboard?')).toHaveLength(2)
+      expect(
+        vi
+          .mocked(api.apiFetch)
+          .mock.calls.every(([path]) => !path.includes('/summary')),
+      ).toBe(true)
+    })
+
+    it('rejects fifty-one staged selections without fetching reports and accepts fifty', async () => {
+      mockDashboardApi({
+        '/agency-types?': () => ({
+          items: Array.from({ length: 51 }, (_, index) => ({
+            id: index + 1,
+            code: `TYPE-${index + 1}`,
+            name: `Type ${index + 1}`,
+          })),
+          pagination: { limit: 20, hasMore: false, nextCursor: null },
+        }),
+      })
+      await ready()
+      fireEvent.click(screen.getByRole('button', { name: /^Loại đại lý / }))
+      const first = await screen.findByRole('checkbox', {
+        name: 'TYPE-1 — Type 1',
+      })
+      expect(first.getAttribute('aria-checked')).toBe('false')
+      for (const option of screen.getAllByRole('checkbox').slice(1))
+        fireEvent.click(option)
+      expect(
+        screen.getByRole('button', { name: 'Loại đại lý 51 đã chọn' }),
+      ).toBeTruthy()
+      fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
+      fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Chọn tối đa 50 giá trị cho Loại đại lý.',
+      )
+      expect(callsTo('/reports/sales?')).toHaveLength(1)
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Loại đại lý 51 đã chọn' }),
+      )
+      fireEvent.click(
+        await screen.findByRole('checkbox', { name: 'TYPE-51 — Type 51' }),
+      )
+      fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Escape' })
+      fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }))
+      await waitFor(() => expect(callsTo('/reports/sales?')).toHaveLength(2))
+      expect(callsTo('/reports/sales?').at(-1)!.getAll('typeIds')).toHaveLength(
+        50,
+      )
+      expect(callsTo('/reports/debt?').at(-1)!.getAll('typeIds')).toHaveLength(
+        50,
+      )
+      expect(callsTo('/dashboard?')).toHaveLength(2)
+    }, 60000)
+
+    it('cross-filters by agency from the matrix and clears it from the bar', async () => {
       await ready()
       fireEvent.click(
         screen.getByLabelText('Lọc theo đại lý DL-02 — Đại lý Bình Minh'),
       )
-      const chips = screen.getByRole('list', { name: 'Bộ lọc đang áp dụng' })
-      expect(chips.textContent).toContain('Đại lý: DL-02 — Đại lý Bình Minh')
+      expect(
+        screen.queryByRole('list', { name: 'Bộ lọc đang áp dụng' }),
+      ).toBeNull()
       await waitFor(() =>
         expect(callsTo('/reports/product-sales?').length).toBe(2),
       )
@@ -616,23 +990,22 @@ describe(
         expect(callsTo('/reports/collections?').length).toBe(2),
       )
       expect(callsTo('/reports/collections?')[1]!.get('agencyId')).toBe('2')
-      // Highlight (not a server filter) on the visuals that plot agencies.
-      expect(callsTo('/reports/sales?').length).toBe(1)
+      expect(callsTo('/reports/sales?').length).toBe(2)
       const matrix = card('Ma trận đại lý')
       const selected = matrix.querySelector('tbody tr[aria-selected=true]')!
       expect(selected.textContent).toContain('Đại lý Bình Minh')
-      expect(matrix.querySelectorAll('tbody tr.opacity-55').length).toBe(1)
-      const focus = await screen.findByRole('region', {
-        name: 'Đối tượng đang chọn',
-      })
-      expect(focus.textContent).toContain('Doanh số của đại lý')
-      expect(focus.textContent).toContain('1.200 ₫')
-      expect(focus.textContent).toContain('3.000 ₫')
+      expect(matrix.querySelectorAll('tbody tr').length).toBe(1)
+      expect(
+        screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
+      ).toBeNull()
+      expect(selected.textContent).toContain('1.200 ₫')
+      expect(selected.textContent).toContain('3.000 ₫')
+      showTable('Thu tiền theo hình thức')
       await waitFor(() =>
-        expect(focus.textContent).toContain('Đã thu từ đại lý100 ₫'),
+        expect(card('Thu tiền theo hình thức').textContent).toContain('100 ₫'),
       )
 
-      fireEvent.click(screen.getByLabelText('Bỏ lọc Đại lý'))
+      fireEvent.click(screen.getByText('Xóa bộ lọc'))
       expect(
         screen.queryByRole('list', { name: 'Bộ lọc đang áp dụng' }),
       ).toBeNull()
@@ -652,17 +1025,29 @@ describe(
         'Lọc theo đại lý DL-01 — Đại lý An Phú',
       )
       fireEvent.click(button)
-      expect(button.getAttribute('aria-pressed')).toBe('true')
+      await waitFor(() => expect(callsTo('/reports/debt?')).toHaveLength(2))
+      const selectedButton = await within(
+        card('Đại lý nợ nhiều nhất'),
+      ).findByLabelText('Lọc theo đại lý DL-01 — Đại lý An Phú')
+      expect(selectedButton.getAttribute('aria-pressed')).toBe('true')
       expect(
-        screen.getByRole('list', { name: 'Bộ lọc đang áp dụng' }).textContent,
-      ).toContain('Đại lý: DL-01 — Đại lý An Phú')
-      fireEvent.click(button)
+        card('Ma trận đại lý').querySelectorAll('tbody tr[aria-selected=true]'),
+      ).toHaveLength(1)
+      fireEvent.click(selectedButton)
+      await waitFor(() => expect(callsTo('/reports/debt?')).toHaveLength(3))
+      expect(
+        (
+          await within(card('Đại lý nợ nhiều nhất')).findByLabelText(
+            'Lọc theo đại lý DL-01 — Đại lý An Phú',
+          )
+        ).getAttribute('aria-pressed'),
+      ).toBe('false')
       expect(
         screen.queryByRole('list', { name: 'Bộ lọc đang áp dụng' }),
       ).toBeNull()
     })
 
-    it('cross-filters by product and loads the product focus', async () => {
+    it('cross-filters a product without adding a summary strip', async () => {
       await ready()
       await within(card('Mặt hàng bán chạy')).findByLabelText(
         'Kiểu hiển thị Mặt hàng bán chạy',
@@ -673,24 +1058,19 @@ describe(
           'Lọc theo mặt hàng MH-02 — Dầu ăn',
         ),
       )
-      const chips = screen.getByRole('list', { name: 'Bộ lọc đang áp dụng' })
-      expect(chips.textContent).toContain('Mặt hàng: MH-02 — Dầu ăn')
+      expect(
+        screen.queryByRole('list', { name: 'Bộ lọc đang áp dụng' }),
+      ).toBeNull()
       await waitFor(() =>
-        expect(
-          callsTo('/reports/inventory?').some(
-            (params) => params.get('productId') === '12',
-          ),
-        ).toBe(true),
+        expect(callsTo('/reports/product-sales?')).toHaveLength(2),
       )
-      const focusSales = callsTo('/reports/product-sales?').find(
-        (params) => params.get('productId') === '12',
-      )!
-      expect(focusSales.get('limit')).toBe('1')
-      const focus = await screen.findByRole('region', {
-        name: 'Đối tượng đang chọn',
-      })
-      await waitFor(() => expect(focus.textContent).toContain('7 Chai'))
-      expect(focus.textContent).toContain('700 ₫')
+      expect(callsTo('/reports/inventory?')).toHaveLength(2)
+      expect(
+        screen.queryByRole('region', { name: 'Đối tượng đang chọn' }),
+      ).toBeNull()
+      await within(card('Mặt hàng bán chạy')).findByText('7 Chai')
+      expect(card('Mặt hàng bán chạy').textContent).not.toContain('13 Kg')
+      expect(card('Mặt hàng bán chạy').textContent).toContain('700 ₫')
     })
 
     it('shows empty states when the period has no data', async () => {

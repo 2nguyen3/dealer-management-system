@@ -59,6 +59,37 @@ and dialogs without writing business data; see `README.md` for its environment.
 mouse/keyboard product selection in receipt/issue forms; `workspace_chrome_browser.cjs`
 checks the header, sidebar, colour editor and focused search fields.
 
+29/11/2026 feedback: the main header is a compact wrapping row with no category
+tile; sidebar function-count pills and first-KPI hero styling are removed. Report
+and Dashboard entity filters support staged checkbox multi-selection with count
+summaries, no chips, one Apply/Clear. Reports serialize plural ID sets in one GET;
+never fan out by ID or sum partial client pages. The backend performs set filtering
+and exact totals for JSON/PDF/XLSX (max 50 values per dimension). Single-entity forms,
+period, sort and page-size controls retain their single-selection semantics.
+Assistant appearance persists under `agentra-assistant-appearance` with four mascots
+and finite optional effects. Compact/expanded result workspaces render existing
+tables as safe tables or precision-guarded charts; this is not a remote MCP App
+runtime. `assistant_browser.cjs` uses intercepted fixtures; `feedback_browser.cjs`
+checks compact headers, neutral KPIs and constant data-request counts on resize.
+
+Dashboard filtering now scopes `GET /dashboard` itself as well as supported report
+queries; it must not be implemented as client-only highlighting. Sales supports
+agency/type/ward/product scope, product sales agency/type/ward/product, collections
+agency/type/ward, debt agency/type/ward, inventory product only. Product sales use
+selected line amounts and distinct issue counts; do not assign agency debt or
+receipts to individual products. Show unsupported dimensions explicitly per card.
+Canonical filter identities prevent no-op/resize refetches. Dashboard KPI values
+are not count-up animated, so new authoritative values appear immediately.
+`dashboard_filters_browser.cjs` verifies live KPI/response changes and bounded reads.
+
+Dashboard Overview PDF is a data export, not a screenshot: one applied-scope GET
+with `Accept: application/pdf`, gated by existing `reports.read` and Dashboard
+admission. Complete permitted tables are rendered server-side in the same read
+transaction; never assemble browser pages or bypass per-report grants. Export
+progress/success/errors use one scoped Sonner toast rather than inline status
+banners. Keep blocking data and field-validation errors inline. Reports adapt KPI
+columns to their real count; legends must wrap long values without page overflow.
+
 ## Project purpose and current state
 
 **Agentra** is the app name. DMS means **Dealer Management System**, for managing the

@@ -1,5 +1,6 @@
 """Payment request ("Phiếu báo thanh toán") rendering of an online payment projection."""
 
+from copy import deepcopy
 from datetime import UTC, datetime, timedelta
 from io import BytesIO
 from unittest.mock import patch
@@ -9,12 +10,14 @@ from pypdf import PdfReader
 
 from app.core.exceptions import ApiError
 from app.modules.online_payments.printing import (
+    NOT_RECEIPT,
     moment,
     payable_url,
     payment_rows,
     print_payment,
     qr_drawing,
 )
+from tests.document_history.test_printing import assert_pdf_text_within_page
 
 URL = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_TxnRef=VNPabc&vnp_Amount=25000000"
 
@@ -157,3 +160,43 @@ def test_overdue_pending_payment_is_labelled_overdue_without_qr():
     assert note.startswith("Liên kết") and payable_url(payment) is None
     # Still before the deadline: payable.
     assert dict(payment_rows(projection())[1])["Trạng thái"] == "ĐANG CHỜ THANH TOÁN"
+
+
+@pytest.mark.parametrize("status", ["PENDING", "SUCCESS", "FAILED", "EXPIRED"])
+def test_branded_payment_preserves_fields_disclaimer_qr_and_projection(status):
+    payment = projection(
+        status=status,
+        receiptCode="PT-774" if status == "SUCCESS" else None,
+        paymentTime="2026-11-14T04:15:00+00:00" if status == "SUCCESS" else None,
+    )
+    original = deepcopy(payment)
+    _, metadata, note = payment_rows(payment)
+    with patch("urllib.request.urlopen", side_effect=AssertionError("No URL fetching")):
+        html = print_payment(payment, "text/html")[0].decode()
+        pdf = PdfReader(BytesIO(print_payment(payment, "application/pdf")[0]))
+    text = " ".join(page.extract_text() for page in pdf.pages)
+    normalized = " ".join(text.split())
+    for _, value in metadata:
+        assert " ".join(str(value).split()) in normalized
+    assert " ".join(note.split()) in normalized
+    assert "Phiếu này không phải biên lai" in text and "data:image/png;base64," in html
+    assert ("<svg" in html) == (status == "PENDING")
+    assert ("Quét để thanh toán qua VNPAY" in text) == (status == "PENDING")
+    assert len(pdf.pages) == 1 and "Trang 1/1" in text
+    assert payment == original
+    assert_pdf_text_within_page(pdf.pages[0])
+
+
+def test_pdf_long_agency_field_keeps_payment_identity_amount_and_legal_warning():
+    data = projection(agencyName="PAYMENT-AGENCY-EXACT\n" * 150 + "LAST-AGENCY-SENTINEL")
+    original = deepcopy(data)
+    reader = PdfReader(BytesIO(print_payment(data, "application/pdf")[0]))
+    text = " ".join(page.extract_text() for page in reader.pages)
+    assert len(reader.pages) > 2
+    assert text.count("PAYMENT-AGENCY-EXACT") == 150
+    assert "LAST-AGENCY-SENTINEL" in text and "1.250.000" in text
+    assert "Một triệu hai trăm năm mươi nghìn đồng" in text
+    assert "VNP" + "a" * 32 in text
+    assert " ".join(NOT_RECEIPT.split()) in " ".join(text.split())
+    assert all("#7" in page.extract_text() for page in reader.pages)
+    assert data == original

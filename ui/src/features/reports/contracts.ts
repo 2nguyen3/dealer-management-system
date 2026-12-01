@@ -185,7 +185,7 @@ export const reports: Record<
   sales: {
     label: t('Doanh số đại lý (BM6.1)'),
     permission: 'sales.read',
-    filters: ['agencyId', 'typeId'],
+    filters: ['agencyId', 'typeId', 'wardId', 'productId'],
     sorts: [
       'agencyId',
       '-agencyId',
@@ -217,7 +217,7 @@ export const reports: Record<
   'product-sales': {
     label: t('Doanh số mặt hàng'),
     permission: 'sales.read',
-    filters: ['productId', 'agencyId'],
+    filters: ['productId', 'agencyId', 'typeId', 'wardId'],
     sorts: [
       '-salesAmount',
       'salesAmount',
@@ -230,7 +230,7 @@ export const reports: Record<
   collections: {
     label: t('Thu tiền theo ngày'),
     permission: 'debt.read',
-    filters: ['agencyId', 'receiptType'],
+    filters: ['agencyId', 'typeId', 'wardId', 'receiptType'],
     sorts: ['businessDate', '-businessDate', 'totalAmount', '-totalAmount'],
   },
 }
@@ -273,9 +273,70 @@ export interface ReportQuery {
   kind: ReportKind
   fromDate: string
   toDate: string
-  filters: Record<string, string>
+  filters: Record<string, string | string[]>
   sort: string
   limit: string
+}
+
+export const MAX_REPORT_SELECTIONS = 50
+const pluralFilters: Record<string, string> = {
+  agencyId: 'agencyIds',
+  typeId: 'typeIds',
+  wardId: 'wardIds',
+  productId: 'productIds',
+  receiptType: 'receiptTypes',
+}
+
+export function appendReportFilters(
+  params: URLSearchParams,
+  filters: ReportQuery['filters'],
+  keys: readonly string[],
+) {
+  for (const key of keys) {
+    const value = filters[key]
+    if (!value) continue
+    const label = key === 'agencyId' ? t('ID đại lý') : labels[key]
+    const values = Array.isArray(value) ? Array.from(value) : [value]
+    if (values.length > MAX_REPORT_SELECTIONS)
+      throw new Error(
+        t('Chọn tối đa {count} giá trị cho {value}.', {
+          count: MAX_REPORT_SELECTIONS,
+          value: label,
+        }),
+      )
+    if (
+      !values.every(
+        (item) =>
+          typeof item === 'string' &&
+          (key === 'receiptType'
+            ? (RECEIPT_TYPES as readonly string[]).includes(item)
+            : key === 'typeId' || key === 'wardId'
+              ? /^[1-9][0-9]{0,9}$/.test(item) && BigInt(item) <= 2147483647n
+              : id(item)),
+      )
+    )
+      throw new Error(
+        t('{value} không hợp lệ.', {
+          value: label,
+        }),
+      )
+    if (Array.isArray(value)) {
+      const canonical = [...new Set(values)].sort((a, b) =>
+        key === 'receiptType'
+          ? a < b
+            ? -1
+            : a > b
+              ? 1
+              : 0
+          : BigInt(a) < BigInt(b)
+            ? -1
+            : BigInt(a) > BigInt(b)
+              ? 1
+              : 0,
+      )
+      for (const item of canonical) params.append(pluralFilters[key]!, item)
+    } else params.set(key, value)
+  }
 }
 
 export function reportPath(
@@ -297,23 +358,7 @@ export function reportPath(
     fromDate: query.fromDate,
     toDate: query.toDate,
   })
-  for (const key of reports[query.kind].filters) {
-    const value = query.filters[key]
-    if (!value) continue
-    const valid =
-      key === 'receiptType'
-        ? (RECEIPT_TYPES as readonly string[]).includes(value)
-        : key === 'typeId' || key === 'wardId'
-          ? /^[1-9][0-9]{0,9}$/.test(value) && BigInt(value) <= 2147483647n
-          : id(value)
-    if (!valid)
-      throw new Error(
-        t('{value} không hợp lệ.', {
-          value: key === 'agencyId' ? t('ID đại lý') : labels[key],
-        }),
-      )
-    params.set(key, value)
-  }
+  appendReportFilters(params, query.filters, reports[query.kind].filters)
   if (!exporting) {
     if (
       !reports[query.kind].sorts.includes(query.sort) ||

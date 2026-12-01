@@ -4,9 +4,11 @@ The renderer only consumes an already authorized ``Document`` projection (JSON m
 and never fetches user-supplied URLs.
 """
 
+from base64 import b64encode
 from decimal import Decimal, InvalidOperation
 from html import escape
 from io import BytesIO
+from itertools import zip_longest
 from pathlib import Path
 from threading import Lock
 from urllib.parse import quote
@@ -16,7 +18,9 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
+from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import (
+    Image,
     LongTable,
     Paragraph,
     SimpleDocTemplate,
@@ -30,6 +34,19 @@ from app.core.exceptions import ApiError
 FONT = "AgentraNotoSans"
 FONT_PATH = Path(__file__).parent / "fonts" / "NotoSans-Regular.ttf"
 FONT_LOCK = Lock()
+# Already bundled for report exports in both Docker and Vercel; never resolve a user URL.
+ASSETS = Path(__file__).parents[1] / "reports" / "assets"
+LOGO_PATH = ASSETS / "agentra-logo.png"
+ICON_PATH = ASSETS / "agentra-icon.png"
+BRAND_LINE = "Agentra · Hệ thống quản lý phân phối"
+INK = colors.HexColor("#233742")
+MUTED = colors.HexColor("#5b7080")
+ACCENT = colors.HexColor("#195c6b")
+STRIPE = colors.HexColor("#eaf3f5")
+RULE = colors.HexColor("#cddfe3")
+PAGE_MARGIN = 36
+TOP_MARGIN = 52
+GOODS_SIGNATURES = ("Người lập phiếu", "Người giao hàng", "Người nhận hàng")
 TITLES = {
     "STOCK_RECEIPT": "Phiếu nhập hàng",
     "STOCK_ISSUE": "Phiếu xuất hàng",
@@ -205,35 +222,84 @@ def document_rows(document):
 
 def render_html(document) -> bytes:
     title, metadata, rows = document_rows(document)
-    details = "".join(
-        f"<p><strong>{escape(key)}:</strong> {escape(str(value))}</p>" for key, value in metadata
-    )
+    details = html_metadata(metadata)
     table = ""
-    if document["kind"] == "PAYMENT_RECEIPT":
-        table = (
-            '<div class="signatures">'
-            + "".join(
-                f"<div><strong>{escape(role)}</strong><br><em>{escape(SIGNATURE_HINT)}</em></div>"
-                for role in SIGNATURES
-            )
-            + "</div>"
-        )
-    else:
+    if document["kind"] != "PAYMENT_RECEIPT":
         header = "".join(f"<th>{escape(value)}</th>" for value in HEADINGS)
         cells = "".join(
             "<tr>" + "".join(f"<td>{escape(str(value))}</td>" for value in row) + "</tr>"
             for row in rows
         )
-        table = f"<table><thead><tr>{header}</tr></thead><tbody>{cells}</tbody></table>"
+        table = (
+            '<table class="lines"><colgroup><col style="width:6%"><col style="width:32%">'
+            '<col style="width:9%"><col style="width:13%"><col style="width:19%">'
+            f'<col style="width:21%"></colgroup><thead><tr>{header}</tr></thead>'
+            f"<tbody>{cells}</tbody></table>"
+        )
+    roles = SIGNATURES if document["kind"] == "PAYMENT_RECEIPT" else GOODS_SIGNATURES
+    signatures = (
+        '<section class="signatures">'
+        + "".join(
+            f"<div><strong>{escape(role)}</strong><p>{escape(SIGNATURE_HINT)}</p>"
+            '<div class="signature-line"></div></div>'
+            for role in roles
+        )
+        + "</section>"
+    )
+    return html_page(title, details + table + signatures)
+
+
+def html_metadata(metadata) -> str:
+    return (
+        '<dl class="metadata">'
+        + "".join(
+            f'<div class="{"amount" if "(VNĐ)" in key else ""}">'
+            f"<dt>{escape(key)}</dt><dd>{escape(str(value))}</dd></div>"
+            for key, value in metadata
+        )
+        + "</dl>"
+    )
+
+
+def html_page(title, body) -> bytes:
+    """Self-contained print HTML with only package-owned image/font bytes."""
+    logo = b64encode(LOGO_PATH.read_bytes()).decode("ascii")
+    font = b64encode(FONT_PATH.read_bytes()).decode("ascii")
     return (
         f'<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>{escape(title)}</title>'
-        "<style>body{font-family:sans-serif;max-width:1000px;margin:2rem auto;"
-        "padding:1rem;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;"
-        "table-layout:fixed}td,th{border:1px solid #777;padding:6px}"
-        "@media print{body{margin:0}thead{display:table-header-group}"
-        "tr{break-inside:avoid}}.signatures{display:flex;justify-content:space-around;"
-        "margin-top:2.5rem;min-height:8rem;text-align:center}</style></head>"
-        f"<body><h1>{escape(title)}</h1>{details}{table}</body></html>"
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<style>@font-face{{font-family:Agentra;src:url(data:font/ttf;base64,{font})}}"
+        "*{box-sizing:border-box}body{font-family:Agentra,sans-serif;color:#24332b;"
+        "font-size:13px;line-height:1.6;max-width:820px;margin:32px auto;padding:32px;"
+        "overflow-wrap:anywhere;background:#fff}.brand{display:flex;align-items:center;"
+        "gap:24px;padding:16px;background:#f3f6f3;border-bottom:1px solid #244b34}"
+        ".brand img{width:100px;height:auto}.brand p{font-size:12px;color:#647168;margin:0}"
+        "h1{font-size:25px;line-height:1.3;font-weight:500;margin:8px 0;color:#244b34}"
+        ".metadata{margin:24px 0}.metadata>div{display:grid;grid-template-columns:155px 1fr;"
+        "padding:7px 10px;border-bottom:1px solid #d5ded6;gap:12px}dt{color:#647168}"
+        "dd{margin:0;white-space:pre-wrap}.amount{background:#f3f6f3}.amount dd{font-size:19px;"
+        "color:#244b34}table{border-collapse:collapse;width:100%;table-layout:fixed}"
+        "td,th{padding:9px 7px;vertical-align:top;border-bottom:1px solid #d5ded6}"
+        "th{background:#f3f6f3;color:#244b34;text-align:left;font-weight:500}"
+        ".lines td:nth-child(n+4),.lines th:nth-child(n+4){text-align:right}"
+        ".lines td:first-child,.lines th:first-child{text-align:center}"
+        "tbody tr:nth-child(even){background:#f9faf9}.signatures{display:flex;gap:24px;"
+        "margin:32px 0 12px;text-align:center;break-inside:avoid}.signatures>div{flex:1}"
+        ".signatures p{font-size:11px;color:#647168;margin:4px 0}.signature-line{height:80px;"
+        "border-bottom:1px solid #d5ded6}.qr{text-align:center;margin:20px 0;break-inside:avoid}"
+        ".qr svg{background:white}.qr figcaption{font-size:12px;color:#647168}"
+        ".link{text-align:center}.note{border-top:1px solid #d5ded6;padding-top:12px;"
+        "font-size:12px;color:#647168}footer{border-top:1px solid #d5ded6;margin-top:28px;"
+        "padding-top:10px;font-size:10px;color:#647168}"
+        "@page{size:A4;margin:14mm 12mm}@media print{body{max-width:none;margin:0;padding:0}"
+        "thead{display:table-header-group}tr{break-inside:avoid}.brand{print-color-adjust:exact}"
+        ".link{display:none}}@media screen and (max-width:560px){body{padding:16px;margin:0}"
+        ".brand{gap:12px;padding:12px}.brand img{width:70px}h1{font-size:20px}"
+        ".metadata>div{grid-template-columns:110px 1fr}.signatures{gap:12px}}"
+        '</style></head><body><header class="brand">'
+        f'<img src="data:image/png;base64,{logo}" alt="Agentra">'
+        f"<div><h1>{escape(title)}</h1></div></header>"
+        f"<main>{body}</main><footer>Agentra · {escape(title)}</footer></body></html>"
     ).encode()
 
 
@@ -243,64 +309,282 @@ def register_font() -> None:
             pdfmetrics.registerFont(TTFont(FONT, str(FONT_PATH)))
 
 
-def page_footer(canvas, document) -> None:
+def running_header(canvas, document, title) -> None:
+    """Quiet running identity above the content frame, on every continuation page."""
+    top = document.pagesize[1]
     canvas.saveState()
-    canvas.setFont(FONT, 8)
-    canvas.drawRightString(A4[0] - 36, 22, f"Trang {document.page}")
+    canvas.drawImage(str(ICON_PATH), document.leftMargin, top - 35, 13, 13, mask="auto")
+    canvas.setFont(FONT, 8.5)
+    canvas.setFillColor(ACCENT)
+    text = f"Agentra · {title}"
+    available = document.width - 18
+    while pdfmetrics.stringWidth(text, FONT, 8.5) > available:
+        text = text[:-2] + "…"
+    canvas.drawString(document.leftMargin + 18, top - 31, text)
+    canvas.setStrokeColor(RULE)
+    canvas.setLineWidth(0.5)
+    canvas.line(
+        document.leftMargin, top - 39, document.pagesize[0] - document.rightMargin, top - 39
+    )
+    canvas.setStrokeColor(ACCENT)
+    canvas.setLineWidth(2)
+    canvas.line(document.leftMargin, top - 39, document.leftMargin + 52, top - 39)
     canvas.restoreState()
+
+
+def page_footer(canvas, left, total) -> None:
+    width = canvas._pagesize[0]
+    canvas.saveState()
+    canvas.setFillColor(STRIPE)
+    canvas.rect(PAGE_MARGIN, 14, width - 2 * PAGE_MARGIN, 16, fill=1, stroke=0)
+    canvas.setStrokeColor(ACCENT)
+    canvas.setLineWidth(0.5)
+    canvas.line(PAGE_MARGIN, 30, width - PAGE_MARGIN, 30)
+    canvas.setFont(FONT, 8)
+    canvas.setFillColor(MUTED)
+    available = width - 2 * PAGE_MARGIN - 120
+    while pdfmetrics.stringWidth(left, FONT, 8) > available:
+        left = left[:-2] + "…"
+    canvas.drawString(PAGE_MARGIN + 5, 20, left)
+    canvas.drawRightString(
+        width - PAGE_MARGIN - 5, 20, f"Agentra · Trang {canvas.getPageNumber()}/{total}"
+    )
+    canvas.restoreState()
+
+
+def numbered_canvas(left):
+    """Defer page emission so both portrait documents and reports have page totals."""
+
+    class NumberedCanvas(Canvas):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            self._pages = []
+
+        def showPage(self):  # noqa: N802 - ReportLab API name
+            self._pages.append(dict(self.__dict__))
+            self._startPage()
+
+        def save(self):
+            total = len(self._pages)
+            for state in self._pages:
+                self.__dict__.update(state)
+                page_footer(self, left, total)
+                Canvas.showPage(self)
+            Canvas.save(self)
+
+    return NumberedCanvas
+
+
+def pdf_banner(title, style, width):
+    heading = ParagraphStyle(
+        "DocumentHeading", parent=style, fontSize=19, leading=25, textColor=ACCENT
+    )
+    banner = Table(
+        [
+            [
+                Image(str(LOGO_PATH), width=82, height=82 * 234 / 320),
+                [
+                    Paragraph(escape(title), heading),
+                ],
+            ]
+        ],
+        colWidths=[106, width - 106],
+        hAlign="LEFT",
+    )
+    banner.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, -1), STRIPE),
+                ("LINEBEFORE", (0, 0), (0, 0), 5, ACCENT),
+                ("LINEBELOW", (0, 0), (-1, -1), 2, colors.HexColor("#d4873b")),
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 12),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 12),
+                ("TOPPADDING", (0, 0), (-1, -1), 12),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 12),
+            ]
+        )
+    )
+    return banner
+
+
+def pdf_metadata(metadata, style, width):
+    label = ParagraphStyle("DocumentLabel", parent=style, fontSize=8, textColor=MUTED)
+    amount = ParagraphStyle(
+        "DocumentAmount", parent=style, fontSize=14, leading=20, textColor=ACCENT
+    )
+    data = [
+        [
+            Paragraph(escape(key), label),
+            Paragraph(
+                escape(str(value)).replace("\n", "<br/>"), amount if "(VNĐ)" in key else style
+            ),
+        ]
+        for key, value in metadata
+    ]
+    table = LongTable(data, colWidths=[124, width - 124], hAlign="LEFT", splitInRow=1)
+    commands = [
+        ("VALIGN", (0, 0), (-1, -1), "TOP"),
+        ("LINEBELOW", (0, 0), (-1, -1), 0.3, RULE),
+        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+    ]
+    commands.extend(
+        ("BACKGROUND", (0, i), (-1, i), STRIPE)
+        for i, (key, _) in enumerate(metadata)
+        if "(VNĐ)" in key
+    )
+    for index, (key, value) in enumerate(metadata):
+        if key == "Trạng thái":
+            cancelled = (
+                "CANCELLED" in str(value)
+                or "KHÔNG THÀNH" in str(value)
+                or "HẾT HẠN" in str(value)
+                or "QUÁ HẠN" in str(value)
+            )
+            commands.append(
+                (
+                    "BACKGROUND",
+                    (0, index),
+                    (-1, index),
+                    colors.HexColor("#f8eaea" if cancelled else "#e8f1ec"),
+                )
+            )
+    table.setStyle(TableStyle(commands))
+    return table
 
 
 def render_pdf(document) -> bytes:
     register_font()
     output = BytesIO()
     title, metadata, rows = document_rows(document)
-    style = ParagraphStyle("Agentra", fontName=FONT, fontSize=9, leading=14, splitLongWords=True)
-    heading = ParagraphStyle("Heading", parent=style, fontSize=16, leading=22, spaceAfter=12)
-    story = [Paragraph(escape(title), heading)]
-    story.extend(
-        Paragraph(f"{escape(key)}: {escape(str(value))}", style) for key, value in metadata
+    style = ParagraphStyle(
+        "Agentra", fontName=FONT, fontSize=9, leading=14, textColor=INK, splitLongWords=True
     )
-    if document["kind"] == "PAYMENT_RECEIPT":
-        story.append(Spacer(1, 28))
-        centred = ParagraphStyle("Centred", parent=style, alignment=1)
-        signatures = Table(
-            [
-                [Paragraph(escape(role), centred) for role in SIGNATURES],
-                [Paragraph(escape(SIGNATURE_HINT), centred) for _ in SIGNATURES],
-            ],
-            colWidths=[260, 260],
-            rowHeights=[16, 90],
-            hAlign="CENTER",
-        )
-        signatures.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
-        story.append(signatures)
-    else:
+    width = A4[0] - 2 * PAGE_MARGIN
+    story = [pdf_banner(title, style, width), Spacer(1, 16), pdf_metadata(metadata, style, width)]
+    if document["kind"] != "PAYMENT_RECEIPT":
         story.append(Spacer(1, 14))
-        data = [[Paragraph(value, style) for value in HEADINGS]]
-        data += [[Paragraph(escape(str(value)), style) for value in row] for row in rows]
+        right = ParagraphStyle("DocumentNumber", parent=style, alignment=2)
+        centred = ParagraphStyle("DocumentIndex", parent=style, alignment=1)
+        head = ParagraphStyle("DocumentTableHead", parent=style, fontSize=8, textColor=colors.white)
+        data = [
+            [
+                Paragraph(
+                    value, ParagraphStyle(f"Head{i}", parent=head, alignment=2 if i > 2 else 0)
+                )
+                for i, value in enumerate(HEADINGS)
+            ]
+        ]
+        for row in rows:
+            chunks = []
+            for value in row[1:]:
+                text, parts = str(value), []
+                while text:
+                    end = min(120, len(text))
+                    newline = text.find("\n", 0, end)
+                    if newline >= 0:
+                        end = newline + 1
+                    elif end < len(text):
+                        boundary = text.rfind(" ", 0, end)
+                        if boundary > 0:
+                            end = boundary + 1
+                    parts.append(text[:end])
+                    text = text[end:]
+                chunks.append(parts or [""])
+            for part, values in enumerate(zip_longest(*chunks, fillvalue=""), 1):
+                continuation = row[0] if part == 1 else f"{row[0]}.{part}"
+                data.append(
+                    [
+                        Paragraph(
+                            escape(str(value)).replace("\n", "<br/>"),
+                            right if i > 2 else centred if i == 0 else style,
+                        )
+                        for i, value in enumerate([continuation, *values])
+                    ]
+                )
         table = LongTable(
-            data, colWidths=[30, 160, 40, 65, 95, 105], repeatRows=1, hAlign="LEFT", splitInRow=1
+            data,
+            colWidths=[30, 160, 40, 65, 95, width - 390],
+            repeatRows=1,
+            hAlign="LEFT",
+            splitInRow=0,
         )
         table.setStyle(
             TableStyle(
                 [
-                    ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
-                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#eeeeee")),
+                    ("LINEBELOW", (0, 0), (-1, 0), 0.7, ACCENT),
+                    ("LINEBELOW", (0, 1), (-1, -1), 0.3, RULE),
+                    ("BACKGROUND", (0, 0), (-1, 0), ACCENT),
+                    ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, STRIPE]),
                     ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                    ("TOPPADDING", (0, 0), (-1, -1), 7),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 7),
                 ]
             )
         )
         story.append(table)
+        total = Table(
+            [
+                [
+                    Paragraph("Tổng tiền (VNĐ)", style),
+                    Paragraph(number(document["totalAmount"]), right),
+                ]
+            ],
+            colWidths=[width * 0.6, width * 0.4],
+            hAlign="LEFT",
+        )
+        total.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, -1), STRIPE),
+                    ("LINEABOVE", (0, 0), (-1, 0), 1.2, ACCENT),
+                    ("TOPPADDING", (0, 0), (-1, -1), 8),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                ]
+            )
+        )
+        story.append(total)
+    roles = SIGNATURES if document["kind"] == "PAYMENT_RECEIPT" else GOODS_SIGNATURES
+    centred = ParagraphStyle("Signature", parent=style, alignment=1)
+    hint = ParagraphStyle("SignatureHint", parent=centred, fontSize=8, textColor=MUTED)
+    signatures = Table(
+        [
+            [
+                [Paragraph(escape(role), centred), Paragraph(escape(SIGNATURE_HINT), hint)]
+                for role in roles
+            ]
+        ],
+        colWidths=[width / len(roles)] * len(roles),
+        rowHeights=[100],
+        hAlign="LEFT",
+    )
+    signatures.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("TOPPADDING", (0, 0), (-1, -1), 14),
+                ("LINEBELOW", (0, 0), (-1, -1), 0.3, RULE),
+            ]
+        )
+    )
+    story.extend([Spacer(1, 16), signatures])
     SimpleDocTemplate(
         output,
         pagesize=A4,
-        rightMargin=36,
-        leftMargin=36,
-        topMargin=36,
-        bottomMargin=36,
+        rightMargin=PAGE_MARGIN,
+        leftMargin=PAGE_MARGIN,
+        topMargin=TOP_MARGIN,
+        bottomMargin=PAGE_MARGIN + 8,
         title=title,
         author="Agentra",
-    ).build(story, onFirstPage=page_footer, onLaterPages=page_footer)
+    ).build(
+        story,
+        onLaterPages=lambda canvas, doc: running_header(canvas, doc, title),
+        canvasmaker=numbered_canvas(title),
+    )
     return output.getvalue()
 
 

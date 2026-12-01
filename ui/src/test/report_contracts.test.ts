@@ -206,6 +206,99 @@ describe('exact source report validation', () => {
       expect(() => debt(bad)).toThrow('ID phường/xã không hợp lệ.')
     expect(new URL(debt(''), 'http://t').searchParams.has('wardId')).toBe(false)
   })
+
+  it.each(Object.keys(reports) as ReportKind[])(
+    'canonicalizes only allowed %s array dimensions with repeated plural keys',
+    (kind) => {
+      const filters = {
+        agencyId: ['9223372036854775807', '10', '2', '10'],
+        typeId: ['2147483647', '2', '10', '2'],
+        wardId: ['2147483647', '2', '10', '2'],
+        productId: ['9223372036854775807', '10', '2', '10'],
+        receiptType: ['ONLINE', 'CASH', 'BANK_TRANSFER', 'ONLINE'],
+        // Plural names are wire-only: unknown/unsupported filters never leak.
+        wardIds: ['3'],
+        madeUpFilter: ['bad'],
+      }
+      const original = structuredClone(filters)
+      const query = { ...reportQuery(kind), filters }
+      const url = new URL(reportPath(query, 'opaque+/='), 'http://t')
+      const plural: Record<string, string> = {
+        agencyId: 'agencyIds',
+        typeId: 'typeIds',
+        wardId: 'wardIds',
+        productId: 'productIds',
+        receiptType: 'receiptTypes',
+      }
+      for (const [singular, wire] of Object.entries(plural)) {
+        expect(url.searchParams.has(singular)).toBe(false)
+        const allowed = reports[kind].filters.includes(singular)
+        expect(url.searchParams.getAll(wire)).toEqual(
+          !allowed
+            ? []
+            : singular === 'receiptType'
+              ? ['BANK_TRANSFER', 'CASH', 'ONLINE']
+              : [
+                  '2',
+                  '10',
+                  singular === 'typeId' || singular === 'wardId'
+                    ? '2147483647'
+                    : '9223372036854775807',
+                ],
+        )
+      }
+      expect(url.searchParams.has('madeUpFilter')).toBe(false)
+      const exported = new URL(reportPath(query, 'ignored', true), 'http://t')
+      for (const control of ['cursor', 'sort', 'limit'])
+        url.searchParams.delete(control)
+      expect(exported.search).toBe(url.search)
+      expect(filters).toEqual(original)
+    },
+  )
+
+  it.each([
+    ['sales', 'agencyId', '9223372036854775807', '9223372036854775808'],
+    ['sales', 'typeId', '2147483647', '2147483648'],
+    ['debt', 'wardId', '2147483647', '2147483648'],
+    ['inventory', 'productId', '9223372036854775807', '9223372036854775808'],
+    ['collections', 'receiptType', 'ONLINE', 'REFUND'],
+  ] as const)(
+    'validates every %s %s array member with the scalar bounds',
+    (kind, field, valid, invalid) => {
+      const path = (values: string[]) =>
+        reportPath({
+          ...reportQuery(kind),
+          filters: { [field]: values },
+        })
+      expect(() => path([valid])).not.toThrow()
+      expect(() => path([valid, invalid])).toThrow(/không hợp lệ/)
+      for (const bad of ['', '0', '01', '-1', '1.5', ' 1', '1 ', '1e2', 'x'])
+        expect(() => path([valid, bad]), bad).toThrow(/không hợp lệ/)
+      expect(() => path(Array(2) as string[])).toThrow(/không hợp lệ/)
+      expect(new URL(path([]), 'http://t').searchParams.size).toBe(4)
+    },
+  )
+
+  it('allows 50 supplied IDs, rejects 51 before deduplication, and keeps canonical requests stable', () => {
+    const query = reportQuery('inventory')
+    const fifty = Array.from({ length: 50 }, (_, i) => String(i + 1))
+    const path = (productId: string[]) =>
+      reportPath({
+        ...query,
+        filters: { productId },
+      })
+    expect(
+      new URL(path(fifty), 'http://t').searchParams.getAll('productIds'),
+    ).toHaveLength(50)
+    expect(() => path([...fifty, '51'])).toThrow('Chọn tối đa 50 giá trị')
+    expect(() => path(Array.from({ length: 51 }, () => '1'))).toThrow(
+      'Chọn tối đa 50 giá trị',
+    )
+    expect(path(['10', '2', '10', '1'])).toBe(path(['1', '2', '10']))
+    expect(
+      new URL(path(['2', '2']), 'http://t').searchParams.getAll('productIds'),
+    ).toEqual(['2'])
+  })
 })
 
 describe('simplified report fields', () => {

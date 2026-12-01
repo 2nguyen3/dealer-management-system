@@ -29,7 +29,12 @@ function Workspace({
             <PageNavigationContext.Provider
               value={<nav aria-label="Danh mục">Danh mục</nav>}
             >
-              <PageHeader title={title} actions={actions} />
+              <PageHeader
+                title={title}
+                eyebrow="Agentra"
+                icon={<svg data-testid="category-icon" />}
+                actions={actions}
+              />
               <section>Nội dung nghiệp vụ</section>
             </PageNavigationContext.Provider>
           </PageToolsContext.Provider>
@@ -43,6 +48,8 @@ describe('single workspace header', () => {
   it('renders one title in the main banner, leaving section navigation in content', () => {
     render(<Workspace />)
     expect(screen.getAllByRole('heading', { level: 1 }).length).toBe(1)
+    expect(screen.queryByTestId('category-icon')).toBeNull()
+    expect(within(screen.getByRole('banner')).queryByText('Agentra')).toBeNull()
     expect(
       within(screen.getByRole('banner')).getByRole('heading', {
         name: 'Nhật ký hệ thống',

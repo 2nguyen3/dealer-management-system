@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { downloadReport, reportMedia } from '../features/reports/export'
+import {
+  reportPath,
+  reports,
+  type ReportKind,
+} from '../features/reports/contracts'
 import * as api from '../lib/api'
 import { reportQuery } from './reportFixtures'
 
@@ -52,6 +57,37 @@ describe('authenticated full-filter downloads', () => {
     },
   )
 
+  it.each(Object.keys(reports) as ReportKind[])(
+    'forwards all %s selections identically to PDF/XLSX, removing only page controls',
+    async (kind) => {
+      const query = {
+        ...reportQuery(kind),
+        filters: {
+          agencyId: ['10', '2', '10'],
+          typeId: ['3', '1'],
+          wardId: ['2', '1'],
+          productId: ['9223372036854775807', '2'],
+          receiptType: ['ONLINE', 'CASH'],
+        },
+      }
+      const json = new URL(reportPath(query, 'opaque+cursor'), 'http://t')
+      for (const key of ['sort', 'cursor', 'limit'])
+        json.searchParams.delete(key)
+      for (const format of ['pdf', 'xlsx'] as const) {
+        vi.mocked(api.apiDownload).mockResolvedValueOnce({
+          data: new Blob(['binary'], { type: reportMedia[format] }),
+          status: 200,
+          etag: null,
+        })
+        await downloadReport(query, format, new AbortController().signal)
+        const [path, options] = vi.mocked(api.apiDownload).mock.calls.at(-1)!
+        expect(path).toBe(json.pathname + json.search)
+        expect(options?.headers).toEqual({ Accept: reportMedia[format] })
+      }
+      expect(api.apiDownload).toHaveBeenCalledTimes(2)
+    },
+  )
+
   it.each([
     new Blob(['error'], { type: 'application/json' }),
     new Blob([], { type: reportMedia.pdf }),
@@ -73,6 +109,24 @@ describe('authenticated full-filter downloads', () => {
     await downloadReport(reportQuery(), 'pdf', controller.signal)
     expect(URL.createObjectURL).not.toHaveBeenCalled()
   })
+
+  it.each([
+    { productId: ['2', '9223372036854775808'] },
+    { productId: Array.from({ length: 51 }, (_, i) => String(i + 1)) },
+  ])(
+    'rejects an invalid multi-selection before any download request',
+    async ({ productId }) => {
+      await expect(
+        downloadReport(
+          { ...reportQuery('inventory'), filters: { productId } },
+          'pdf',
+          new AbortController().signal,
+        ),
+      ).rejects.toThrow()
+      expect(api.apiDownload).not.toHaveBeenCalled()
+      expect(URL.createObjectURL).not.toHaveBeenCalled()
+    },
+  )
 
   it('propagates 406/403/network failure without a fallback file', async () => {
     vi.mocked(api.apiDownload).mockRejectedValueOnce(new Error('HTTP 406'))

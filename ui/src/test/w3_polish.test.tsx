@@ -291,17 +291,16 @@ describe('sidebar brand and route page icons', () => {
     expect(text.className).toContain('whitespace-nowrap')
   })
 
-  it('gives each page header the icon of its navigation entry', () => {
+  it('keeps category icons in navigation rather than repeating them in the main header', () => {
     renderShell('/agencies')
-    const tile = screen.getByTestId('page-header-icon')
-    expect(svgNames(tile)).toEqual(['lucide-store'])
+    expect(screen.queryByTestId('page-header-icon')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Hồ sơ đại lý' })).toBeTruthy()
   })
 
-  it('uses the closest parent route icon on nested paths', () => {
+  it('keeps nested page headers compact and icon-free', () => {
     renderShell('/agencies/7')
-    expect(svgNames(screen.getByTestId('page-header-icon'))).toEqual([
-      'lucide-store',
-    ])
+    expect(screen.queryByTestId('page-header-icon')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Chi tiết' })).toBeTruthy()
   })
 
   it('shows no page icon for routes outside the navigation map', () => {
@@ -310,14 +309,14 @@ describe('sidebar brand and route page icons', () => {
   })
 })
 
-describe('PageHeader icon', () => {
-  it('prefers an explicit icon, hides with false and is absent without context', () => {
+describe('compact PageHeader', () => {
+  it('omits category tiles even when existing callers supply an icon', () => {
     const { rerender } = render(
       <PageIconContext.Provider value={Store}>
         <PageHeader title="A" icon={<svg data-testid="own" />} />
       </PageIconContext.Provider>,
     )
-    expect(screen.getByTestId('own')).toBeDefined()
+    expect(screen.queryByTestId('own')).toBeNull()
     rerender(
       <PageIconContext.Provider value={Store}>
         <PageHeader title="A" icon={false} />

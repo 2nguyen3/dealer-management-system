@@ -64,9 +64,15 @@ Workspace pages follow main header, controls, content. `PageHeader` portals the
 page title, guide, favourite and actions into the single shell header through
 `PageHeaderHostContext`; no secondary title banner is rendered in the page.
 Route-backed catalogue/administration tabs remain in the content area.
+The header is compact and icon-free; actions follow a wrapping inline order rather
+than fixed grid areas. Sidebar group labels have no decorative function counts,
+and KPI cards have no default first-card emphasis.
 The sidebar is 304px wide and becomes a drawer below 1200px. Tables scroll within their own
 panel; segmented controls wrap on narrow screens. Reduced motion disables entry
 effects, and charts render immediately rather than waiting for draw animations.
+Document filter bars size columns from their actual available width: PN/PX/PT fit
+one row on wide workspaces, without a fixed four-column cap. Assistant metric
+menus explicitly use the foreground overlay layer above the chat window.
 Selection menus and entity pickers use portals so scrolling dialogs cannot clip
 their options. Goods lines use container-based layout rather than the viewport
 breakpoint: the product field keeps its space alongside compact numeric columns,
@@ -80,6 +86,46 @@ filters and cursor pagination. Their totals remain explicitly page-scoped.
 Operational lists retain their tables, forms and essential context, not duplicate
 chart dashboards. Catalogue, rules, users, permissions, audit logs and profile do
 not have analytics dashboards. Reports retain their existing route and export flow.
+
+The Overview tab exports a data-backed Dashboard PDF through the same applied
+month/entity scope as its JSON request, using `Accept: application/pdf` and the
+existing `reports.read` permission. It does not take a screenshot or collect browser
+pages. The server renders vector KPI/charts, full trend/matrix tables and every
+permitted detail row across pages. Dirty filters, changing scope and lost permissions
+prevent stale downloads. Export progress/success/errors update one Sonner toast,
+not a banner inside the report. Persistent field/data errors remain inline.
+Report KPI and chart layouts use their actual content count and container width;
+five product-sales KPIs fit one row when space permits and wrap into balanced rows
+without invented or empty tiles. Long legend values wrap instead of widening the page.
+Dashboard selections scope the authoritative snapshot and related report queries,
+not just highlight loaded rows. Agency/type/ward scope affects the applicable
+KPIs, trend and reports; product scope uses selected line amounts and distinct
+issues for sales. Current debt, receipts, agency counts and PT drafts cannot be
+allocated to products; warehouse stock cannot be allocated to agencies. Those
+exceptions are labelled, not fabricated. There is no selected-object KPI strip or
+per-entity focus-query fan-out. Filtered values display immediately without a count-up
+animation, and canonical unchanged selections do not refetch.
+
+Entity filters in reports and Dashboard use checkbox multi-selects. Selection stays
+in the popup until dismissed; the trigger shows one label or a selection count,
+never a growing row of chips. Checkbox changes stage the filter bar. One Apply
+commits it and one Clear resets it. Forms that require a single entity still use
+the single-value picker. Periods, sorting and page size remain single selections.
+The report query adapter sends one GET per affected report with repeated plural
+parameters for multiple values (up to 50 per dimension), preserving the old scalar
+path for one value. SQL owns totals and the matching full PDF/XLSX exports; the UI
+does not fan out requests or combine partially fetched reports. Catalogue popups
+debounce search, abort stale requests, and load the next 20 options only on request.
+
+The assistant has a 480px compact view and an expanded 1100px conversation/result
+workspace, which switches views on phones. Robot, cat, fox and owl mascots and an
+effects switch persist separately in `agentra-assistant-appearance`; the existing
+show/hide/position preference is unchanged. Reactions are finite and honor reduced
+motion. Existing reply tables can be viewed as column/line charts without inventing
+totals or combining units. Unsafe or non-numeric values remain exact table text;
+result view/metric choices survive expanding and collapsing. The renderer boundary
+is ready for future app content, but no external MCP App, arbitrary HTML, script or
+iframe runtime is enabled and the chat API is unchanged.
 
 Authentication uses a centered form and a locally hosted campus photograph from
 the official UIT website; the source URL is recorded in `AuthLayout.tsx`. Profile
@@ -115,6 +161,20 @@ account; credentials and session tokens are never written to the artifacts.
 selection, dropdown hit testing, keyboard handling and estimates at five widths;
 all non-auth API mutations are blocked. `node src/test/workspace_chrome_browser.cjs`
 checks the single header, sidebar, colour editor and light/dark filter controls.
+`node src/test/feedback_browser.cjs` checks compact header geometry, neutral KPIs,
+reachable refresh controls and absence of resize-triggered report requests after a
+single dashboard load. `node src/test/assistant_browser.cjs` uses intercepted API
+fixtures to verify mascots, effect preferences, responsive workspace/chart state
+and safe result rendering without calling a live model or writing business data.
+`node src/test/report_layouts_browser.cjs` checks all five real report layouts at six
+widths without resize-triggered requests. `node src/test/dashboard_pdf_browser.cjs`
+checks dirty-filter locking, a single PDF request matching the displayed scope,
+toast-only completion and absence of client pagination/fan-out.
+`node src/test/dashboard_filters_browser.cjs` checks real server-to-screen changes:
+agency/product selections change KPI, trend and chart data; Clear restores the
+unfiltered snapshot; staging, identical Apply and resize do not refetch. It verifies
+one request per affected source, explicit unsupported-dimension notes, and absence
+of selected-object cards without writing business data.
 
 ## Interface languages
 

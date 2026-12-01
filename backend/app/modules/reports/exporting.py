@@ -7,26 +7,23 @@ parts in order). Numbered sheets continue the same logical table, including meta
 
 import re
 from datetime import UTC, date, datetime, timedelta
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from html import escape
 from io import BytesIO
 from itertools import zip_longest
 from pathlib import Path
-from threading import Lock
 from urllib.parse import quote
 
 import xlsxwriter
-from reportlab.graphics.charts.barcharts import HorizontalBarChart
-from reportlab.graphics.shapes import Drawing, Rect, String
+from reportlab.graphics.charts.barcharts import HorizontalBarChart, VerticalBarChart
+from reportlab.graphics.shapes import Circle, Drawing, Line, Rect, String, Wedge
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
-from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.pdfmetrics import stringWidth
-from reportlab.pdfbase.ttfonts import TTFont
-from reportlab.pdfgen.canvas import Canvas
 from reportlab.platypus import (
     CondPageBreak,
+    Flowable,
     Image,
     LongTable,
     Paragraph,
@@ -38,6 +35,18 @@ from reportlab.platypus import (
 
 from app.common.dates import VIETNAM
 from app.core.exceptions import ApiError
+from app.modules.document_history.printing import (
+    ACCENT,
+    BRAND_LINE,
+    FONT,
+    INK,
+    MUTED,
+    RULE,
+    STRIPE,
+    numbered_canvas,
+    register_font,
+    running_header,
+)
 from app.modules.reports.queries import IDENTITIES
 
 JSON_MEDIA = "application/json"
@@ -48,43 +57,27 @@ KINDS = set(IDENTITIES)
 XLSX_ROWS = 1048576
 COUNT_FIELDS = {"numberOfIssues", "receiptCount"}
 
-# Vietnamese glyphs: the bundled OFL Noto Sans (shared with document printing; Vercel
-# includeFiles ships app/modules/document_history/fonts). Same name, same file.
-FONT = "AgentraNotoSans"
-FONT_PATH = Path(__file__).parents[1] / "document_history" / "fonts" / "NotoSans-Regular.ttf"
-FONT_LOCK = Lock()
-
-
-def register_font():
-    with FONT_LOCK:
-        if FONT not in pdfmetrics.getRegisteredFontNames():
-            pdfmetrics.registerFont(TTFont(FONT, str(FONT_PATH)))
-
-
 # Branding. Assets ship inside the package: Docker copies app/, Vercel lists them
 # in vercel.json includeFiles next to the bundled NotoSans font.
 ASSETS = Path(__file__).parent / "assets"
 LOGO_PATH = ASSETS / "agentra-logo.png"
 ICON_PATH = ASSETS / "agentra-icon.png"
 LOGO_ASPECT = 234 / 320
-BRAND_LINE = "Agentra · Hệ thống quản lý phân phối"
 FILTER_LABELS = {
     "agencyId": "Đại lý (ID)",
     "productId": "Mặt hàng (ID)",
     "typeId": "Loại đại lý (ID)",
     "wardId": "Phường/xã (ID)",
     "receiptType": "Hình thức thu",
+    "agencyIds": "Đại lý (ID)",
+    "typeIds": "Loại đại lý (ID)",
+    "wardIds": "Phường/xã (ID)",
+    "productIds": "Mặt hàng (ID)",
+    "receiptTypes": "Hình thức thu",
 }
-NOTES = (
-    "Chỉ tính chứng từ đã ghi sổ theo ngày chứng từ; phiếu nháp và phiếu đã hủy không được tính.",
-    "Mã, số tiền, số lượng và tỷ lệ trong bảng là giá trị chính xác, không làm tròn; "
-    "biểu đồ chỉ làm tròn để hiển thị.",
-    "Giá trị dài được tách thành dòng tiếp nối (ví dụ 3.2), luôn lặp lại mã bản ghi.",
-)
-
 # Visual summary: KPI band plus top-N bar charts. Reports are per agency/product
 # aggregates without a time dimension, so no trend chart is drawn.
-PALETTE = ("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948")
+PALETTE = ("#26728b", "#d4873b", "#518b67", "#8872ac", "#cc7694", "#448d92", "#7576b8", "#be6262")
 GRID_COLOR = "#e1e0d9"
 AXIS_COLOR = "#898781"
 CHART_TOP = 10
@@ -95,6 +88,7 @@ SUMMARY_SHEET = "Tổng quan"
 MONEY_FIELDS = {
     "salesAmount",
     "companySalesAmount",
+    "allProductsSalesAmount",
     "openingDebt",
     "debtIncrease",
     "paidAmount",
@@ -107,10 +101,12 @@ MONEY_FIELDS = {
 FIELD_LABELS = {
     "salesAmount": "Doanh số",
     "companySalesAmount": "Doanh số toàn công ty",
+    "allProductsSalesAmount": "Tổng doanh số",
+    "__share": "Tỷ trọng (%)",
     "numberOfIssues": "Số phiếu xuất",
     "openingDebt": "Nợ đầu kỳ",
-    "debtIncrease": "Phát sinh",
-    "paidAmount": "Đã trả",
+    "debtIncrease": "Phát sinh nợ",
+    "paidAmount": "Đã thu",
     "closingDebt": "Nợ cuối kỳ",
     "openingStock": "Tồn đầu kỳ",
     "closingStock": "Tồn cuối kỳ",
@@ -122,47 +118,54 @@ FIELD_LABELS = {
     "bankTransferAmount": "Chuyển khoản",
     "onlineAmount": "Trực tuyến",
     "totalAmount": "Tổng tiền thu",
-    "__rows": "Số mặt hàng",
+    "__rows": "Mặt hàng",
+    "__moving": "Có nhập/xuất",
+    "__issued": "Có xuất bán",
+    "__transactions": "Mặt hàng có giao dịch",
+    "__issues": "Lượt xuất",
     "__inStock": "Mặt hàng còn tồn",
-    "__outOfStock": "Mặt hàng hết tồn",
+    "__outOfStock": "Hết tồn cuối kỳ",
 }
 VISUALS = {
     "sales": {
-        "kpis": ("salesAmount", "numberOfIssues", "companySalesAmount"),
+        "kpis": ("salesAmount", "companySalesAmount", "__share", "numberOfIssues"),
         "charts": (
-            ("Top đại lý theo doanh số (VND)", ("salesAmount",)),
+            ("Doanh số theo đại lý", ("salesAmount",)),
             ("Số phiếu xuất theo đại lý", ("numberOfIssues",)),
         ),
     },
     "debt": {
         "kpis": ("openingDebt", "debtIncrease", "paidAmount", "closingDebt"),
         "charts": (
-            ("Top đại lý theo nợ cuối kỳ (VND)", ("closingDebt",)),
-            ("Phát sinh và đã trả theo đại lý (VND)", ("debtIncrease", "paidAmount")),
+            ("Đại lý nợ nhiều nhất cuối kỳ", ("closingDebt",)),
+            (
+                "Biến động công nợ trong kỳ",
+                ("openingDebt", "debtIncrease", "paidAmount", "closingDebt"),
+            ),
         ),
     },
     "inventory": {
-        "kpis": ("__rows", "__inStock", "__outOfStock"),
+        "kpis": ("__rows", "__moving", "__issued", "__outOfStock"),
         "charts": (
-            ("Top mặt hàng theo tồn cuối kỳ (đơn vị của mặt hàng)", ("closingStock",)),
-            ("Nhập và xuất trong kỳ theo mặt hàng", ("receiptQuantity", "issueQuantity")),
+            ("Tồn cuối kỳ theo mặt hàng", ("closingStock",)),
+            ("Nhập và xuất theo mặt hàng", ("receiptQuantity", "issueQuantity")),
         ),
     },
     "product-sales": {
-        "kpis": ("salesAmount", "__rows"),
+        "kpis": ("salesAmount", "allProductsSalesAmount", "__share", "__transactions", "__issues"),
         "charts": (
-            ("Top mặt hàng theo doanh số (VND)", ("salesAmount",)),
-            ("Top mặt hàng theo số lượng bán (đơn vị của mặt hàng)", ("soldQuantity",)),
+            ("Mặt hàng doanh số cao nhất", ("salesAmount",)),
+            ("Mặt hàng bán nhiều nhất (số lượng)", ("soldQuantity",)),
         ),
     },
     "collections": {
-        "kpis": ("totalAmount", "cashAmount", "bankTransferAmount", "onlineAmount", "receiptCount"),
+        "kpis": ("totalAmount", "cashAmount", "bankTransferAmount", "onlineAmount"),
         "charts": (
-            ("Top ngày theo tổng tiền thu (VND)", ("totalAmount",)),
             (
-                "Tiền thu theo hình thức và ngày (VND)",
+                "Tiền thu theo ngày",
                 ("cashAmount", "bankTransferAmount", "onlineAmount"),
             ),
+            ("Ngày thu nhiều nhất", ("totalAmount",)),
         ),
     },
 }
@@ -253,7 +256,11 @@ def _generated_line(period):
 
 
 def _filter_line(filters):
-    parts = [f"{FILTER_LABELS.get(key, key)} = {_text(value)}" for key, value in filters.items()]
+    parts = [
+        f"{FILTER_LABELS.get(key, key)} = "
+        + (", ".join(_text(item) for item in value) if isinstance(value, list) else _text(value))
+        for key, value in filters.items()
+    ]
     return "Bộ lọc: " + ("; ".join(parts) if parts else "tất cả")
 
 
@@ -309,6 +316,11 @@ def _stock(row):
 
 COUNTERS = {
     "__rows": lambda row: True,
+    "__transactions": lambda row: True,
+    "__moving": lambda row: bool(
+        _number(row.get("receiptQuantity")) or _number(row.get("issueQuantity"))
+    ),
+    "__issued": lambda row: bool(_number(row.get("issueQuantity"))),
     "__inStock": lambda row: (_stock(row) or 0) > 0,
     "__outOfStock": lambda row: _stock(row) is not None and _stock(row) <= 0,
 }
@@ -325,9 +337,29 @@ def _kpis(dataset):
     for key in VISUALS[dataset["kind"]]["kpis"]:
         if key in COUNTERS:
             value = Decimal(sum(1 for row in dataset["rows"] if COUNTERS[key](row)))
+        elif key == "__issues":
+            value = sum(
+                (_number(row.get("numberOfIssues")) or Decimal(0) for row in dataset["rows"]),
+                Decimal(0),
+            )
+        elif key == "__share":
+            denominator = _number(
+                totals.get(
+                    "companySalesAmount" if dataset["kind"] == "sales" else "allProductsSalesAmount"
+                )
+            )
+            with localcontext() as context:
+                context.prec = 50
+                value = (
+                    (
+                        (_number(totals.get("salesAmount")) or Decimal(0)) * 100 / denominator
+                    ).quantize(Decimal("0.01"))
+                    if denominator
+                    else None
+                )
         else:
             value = _number(totals.get(key))
-        if value is not None:
+        if value is not None or key == "__share":
             result.append((_field_label(key), value))
     return result
 
@@ -345,21 +377,22 @@ def _chart_label(kind, row):
 
 
 def _chart_rows(dataset, keys):
-    """Top rows by the summed measures, positive values only; returns (top, total count)."""
+    """Top rows by the UI's ranking measure; signed balances remain visible."""
     picked = []
     for row in dataset["rows"]:
         values = [_number(row.get(key)) for key in keys]
-        if None in values or not any(value > 0 for value in values):
+        if None in values:
             continue
-        picked.append((sum(values), _chart_label(dataset["kind"], row), values))
+        rank = values[1] if dataset["kind"] == "inventory" and len(keys) > 1 else values[0]
+        picked.append((rank, _chart_label(dataset["kind"], row), values))
     picked.sort(key=lambda item: item[0], reverse=True)
     return [(label, values) for _, label, values in picked[:CHART_TOP]], len(picked)
 
 
 def _chart_caption(shown, total):
     if total > shown:
-        return f"Hiển thị {shown}/{total} dòng lớn nhất; các dòng còn lại có trong bảng chi tiết."
-    return "Nhãn dài được rút gọn; giá trị chính xác có trong bảng chi tiết."
+        return f"Top {shown}/{total} · Bảng chi tiết: toàn bộ kết quả"
+    return "Toàn bộ kết quả"
 
 
 def _xlsx_summary(workbook, dataset):
@@ -415,7 +448,9 @@ def _xlsx_summary(workbook, dataset):
     for index, (label, value) in enumerate(kpis):
         text_format, number_format, exact_format = bands[index % 2]
         sheet.write_string(11 + index, 0, label, text_format)
-        if value == value.to_integral_value() and abs(value) < 10**15:
+        if value is None:
+            sheet.write_string(11 + index, 1, "—", exact_format)
+        elif value == value.to_integral_value() and abs(value) < 10**15:
             sheet.write_number(11 + index, 1, int(value), number_format)
         else:
             # Beyond Excel's 15 significant digits (or fractional): keep exact text.
@@ -547,11 +582,6 @@ def render_xlsx(dataset):
         return output.getvalue()
 
 
-INK = colors.HexColor("#1f2937")
-MUTED = colors.HexColor("#6b7280")
-ACCENT = colors.HexColor("#1e3a5f")
-STRIPE = colors.HexColor("#f3f5f8")
-RULE = colors.HexColor("#d5dae2")
 NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
 INDEX_WIDTH = 34
 PAGE_MARGIN = 36
@@ -562,60 +592,6 @@ LOGO_HEIGHT = 58
 
 def _clip(text, limit):
     return text if len(text) <= limit else text[: limit - 1] + "…"
-
-
-def running_header(canvas, document, title):
-    """Pages 2+: slim brand strip (icon + report title) above the frame."""
-    top = document.pagesize[1]
-    right = document.pagesize[0] - document.rightMargin
-    canvas.saveState()
-    canvas.drawImage(str(ICON_PATH), document.leftMargin, top - 35, 13, 13)
-    canvas.setFont(FONT, 8.5)
-    canvas.setFillColor(ACCENT)
-    canvas.drawString(document.leftMargin + 18, top - 31, _clip(f"Agentra · {title}", 110))
-    canvas.setStrokeColor(RULE)
-    canvas.setLineWidth(0.5)
-    canvas.line(document.leftMargin, top - 39, right, top - 39)
-    canvas.restoreState()
-
-
-def page_footer(canvas, left, total):
-    """Every page: rule, report/generated line and "Agentra · Trang X/Y"."""
-    width = canvas._pagesize[0]
-    canvas.saveState()
-    canvas.setStrokeColor(RULE)
-    canvas.setLineWidth(0.5)
-    canvas.line(PAGE_MARGIN, 30, width - PAGE_MARGIN, 30)
-    canvas.setFont(FONT, 8)
-    canvas.setFillColor(MUTED)
-    canvas.drawString(PAGE_MARGIN, 20, left)
-    canvas.drawRightString(
-        width - PAGE_MARGIN, 20, f"Agentra · Trang {canvas.getPageNumber()}/{total}"
-    )
-    canvas.restoreState()
-
-
-def numbered_canvas(left):
-    """Canvas class deferring footers until the total page count is known."""
-
-    class NumberedCanvas(Canvas):
-        def __init__(self, *args, **kwargs):
-            super().__init__(*args, **kwargs)
-            self._pages = []
-
-        def showPage(self):  # noqa: N802 - ReportLab API name
-            self._pages.append(dict(self.__dict__))
-            self._startPage()
-
-        def save(self):
-            total = len(self._pages)
-            for state in self._pages:
-                self.__dict__.update(state)
-                page_footer(self, left, total)
-                Canvas.showPage(self)
-            Canvas.save(self)
-
-    return NumberedCanvas
 
 
 def _ideal_width(label, values):
@@ -652,7 +628,7 @@ def _fit(text, limit):
     return text
 
 
-def _bar_drawing(top, keys, width):
+def _bar_drawing(top, keys, width, series_colors=None):
     """Horizontal bars, rank 1 on top; one hue for one measure, legend for two."""
     grid = colors.HexColor(GRID_COLOR)
     axis = colors.HexColor(AXIS_COLOR)
@@ -676,8 +652,9 @@ def _bar_drawing(top, keys, width):
     chart.barSpacing = 1
     chart.groupSpacing = 6
     chart.bars.strokeColor = None
+    series_colors = series_colors or PALETTE
     for index in range(len(keys)):
-        chart.bars[index].fillColor = colors.HexColor(PALETTE[len(keys) - 1 - index])
+        chart.bars[index].fillColor = colors.HexColor(series_colors[len(keys) - 1 - index])
     category = chart.categoryAxis
     category.categoryNames = labels
     category.reverseDirection = 1
@@ -720,7 +697,7 @@ def _bar_drawing(top, keys, width):
                 height - 10,
                 8,
                 8,
-                fillColor=colors.HexColor(PALETTE[index]),
+                fillColor=colors.HexColor(series_colors[index]),
                 strokeColor=None,
             )
         )
@@ -738,6 +715,221 @@ def _bar_drawing(top, keys, width):
     return drawing
 
 
+def _grouped_drawing(top, keys, width):
+    """Finite native vector grouped columns, matching the report UI."""
+    drawing = Drawing(width, CHART_HEIGHT)
+    chart = VerticalBarChart()
+    chart.x, chart.y = 36, 38
+    chart.width, chart.height = width - 42, CHART_HEIGHT - 78
+    chart.data = [[float(values[i]) for _, values in top] for i in range(len(keys))]
+    chart.bars.strokeColor = None
+    chart.barSpacing, chart.groupSpacing = 1, 5
+    for index in range(len(keys)):
+        chart.bars[index].fillColor = colors.HexColor(PALETTE[index])
+    category = chart.categoryAxis
+    category.categoryNames = [
+        _fit(label, max(12, chart.width / len(top) * 1.5)) for label, _ in top
+    ]
+    category.labels.fontName, category.labels.fontSize = FONT, 6
+    category.labels.angle = 35
+    category.labels.boxAnchor = "ne"
+    category.labels.fillColor = MUTED
+    category.visibleTicks = 0
+    category.strokeColor = RULE
+    value = chart.valueAxis
+    value.forceZero, value.maximumTicks = 1, 4
+    value.labelTextFormat = _compact
+    value.visibleGrid, value.visibleTicks = 1, 0
+    value.gridStrokeColor, value.gridStrokeWidth = RULE, 0.4
+    value.strokeColor = RULE
+    value.labels.fontName, value.labels.fontSize = FONT, 6
+    value.labels.fillColor = MUTED
+    drawing.add(chart)
+    for index, key in enumerate(keys):
+        x = 4 + index * (width / len(keys))
+        drawing.add(
+            Rect(
+                x,
+                CHART_HEIGHT - 10,
+                6,
+                6,
+                fillColor=colors.HexColor(PALETTE[index]),
+                strokeColor=None,
+            )
+        )
+        drawing.add(
+            String(
+                x + 9, CHART_HEIGHT - 9, FIELD_LABELS[key], fontName=FONT, fontSize=6, fillColor=INK
+            )
+        )
+    return drawing
+
+
+def _debt_flow_drawing(dataset, width):
+    """Opening/increase/collected/closing bars, not a fictitious time trend."""
+    keys = ("openingDebt", "debtIncrease", "paidAmount", "closingDebt")
+    values = [float(_number((dataset["totals"] or {}).get(key)) or 0) for key in keys]
+    drawing = Drawing(width, 145)
+    left, right = 88, width - 34
+    low, high = min(0, *values), max(0, *values)
+    scale = (right - left) / (high - low or 1)
+    zero = left - low * scale
+    for i, (key, value) in enumerate(zip(keys, values, strict=True)):
+        y = 120 - i * 27
+        drawing.add(String(0, y + 2, FIELD_LABELS[key], fontName=FONT, fontSize=7, fillColor=MUTED))
+        drawing.add(Line(left, y - 4, right, y - 4, strokeColor=RULE, strokeWidth=0.4))
+        end = zero + value * scale
+        drawing.add(
+            Rect(
+                min(zero, end),
+                y,
+                max(abs(end - zero), 0.2),
+                9,
+                fillColor=colors.HexColor(PALETTE[(0, 1, 2, 0)[i]]),
+                strokeColor=None,
+            )
+        )
+        drawing.add(
+            String(right + 3, y + 1, _compact(value), fontName=FONT, fontSize=6, fillColor=INK)
+        )
+    drawing.add(Line(zero, 31, zero, 136, strokeColor=MUTED, strokeWidth=0.5))
+    return drawing
+
+
+def _composition(dataset):
+    """UI composition semantics, using the complete detached filter scope."""
+    kind, totals = dataset["kind"], dataset["totals"] or {}
+
+    def get(key):
+        return _number(totals.get(key)) or Decimal(0)
+
+    if kind == "inventory":
+        count = len(dataset["rows"])
+        parts = [
+            (FIELD_LABELS[key], Decimal(sum(COUNTERS[key](row) for row in dataset["rows"])))
+            for key in ("__moving", "__issued", "__outOfStock")
+        ]
+        return "Tình trạng mặt hàng", parts, Decimal(count), True
+    if kind == "sales":
+        return (
+            "Tỷ trọng trong doanh số công ty",
+            [
+                ("Đại lý đã lọc", get("salesAmount")),
+                ("Đại lý khác", max(Decimal(0), get("companySalesAmount") - get("salesAmount"))),
+            ],
+            get("companySalesAmount"),
+            False,
+        )
+    if kind == "debt":
+        return (
+            "Phát sinh và đã thu",
+            [(FIELD_LABELS[key], get(key)) for key in ("debtIncrease", "paidAmount")],
+            get("closingDebt"),
+            False,
+        )
+    if kind == "collections":
+        return (
+            "Cơ cấu hình thức thu",
+            [
+                (FIELD_LABELS[key], get(key))
+                for key in ("cashAmount", "bankTransferAmount", "onlineAmount")
+            ],
+            get("totalAmount"),
+            False,
+        )
+    top, _ = _chart_rows(dataset, ("salesAmount",))
+    parts = [(label, values[0]) for label, values in top[:4]]
+    parts.append(
+        (
+            "Mặt hàng khác",
+            max(Decimal(0), get("allProductsSalesAmount") - sum(value for _, value in parts)),
+        )
+    )
+    return "Mặt hàng dẫn đầu doanh số", parts, get("allProductsSalesAmount"), False
+
+
+def _composition_drawing(parts, center, rings, width, center_label, series_colors):
+    drawing = Drawing(width, CHART_HEIGHT)
+    x, y, radius = width / 2, 133, 43
+    total = sum(max(Decimal(0), value) for _, value in parts)
+    if rings:
+        for index, (_, value) in enumerate(parts):
+            r = radius - 10 * index
+            drawing.add(Circle(x, y, r, fillColor=None, strokeColor=RULE, strokeWidth=6))
+            if center and value:
+                angle = float(value / center) * 360
+                drawing.add(
+                    Wedge(
+                        x,
+                        y,
+                        r + 3,
+                        90,
+                        90 + angle,
+                        radius1=r - 3,
+                        fillColor=colors.HexColor(PALETTE[(0, 1, 7)[index]]),
+                        strokeColor=None,
+                    )
+                )
+    elif total:
+        start = 90
+        for index, (_, value) in enumerate(parts):
+            angle = float(max(Decimal(0), value) / total) * 360
+            if angle:
+                drawing.add(
+                    Wedge(
+                        x,
+                        y,
+                        radius,
+                        start,
+                        start + angle,
+                        radius1=radius * 0.7,
+                        fillColor=colors.HexColor(series_colors[index]),
+                        strokeColor=colors.white,
+                        strokeWidth=0.7,
+                    )
+                )
+            start += angle
+    else:
+        drawing.add(Circle(x, y, radius, fillColor=None, strokeColor=RULE, strokeWidth=10))
+    drawing.add(
+        String(
+            x,
+            y - 3,
+            _compact(float(center)),
+            textAnchor="middle",
+            fontName=FONT,
+            fontSize=10,
+            fillColor=ACCENT,
+        )
+    )
+    drawing.add(
+        String(
+            x, y - 16, center_label, textAnchor="middle", fontName=FONT, fontSize=6, fillColor=MUTED
+        )
+    )
+    for index, (label, value) in enumerate(parts):
+        baseline = 74 - index * 14
+        color = PALETTE[(0, 1, 7)[index]] if rings else series_colors[index]
+        drawing.add(Rect(2, baseline, 6, 6, fillColor=colors.HexColor(color), strokeColor=None))
+        drawing.add(
+            String(12, baseline, _fit(label, width - 82), fontName=FONT, fontSize=7, fillColor=INK)
+        )
+        denominator = center if rings else total
+        percentage = _compact(float(value / denominator * 100)) + "%" if denominator else "—"
+        drawing.add(
+            String(
+                width - 2,
+                baseline,
+                percentage,
+                textAnchor="end",
+                fontName=FONT,
+                fontSize=7,
+                fillColor=MUTED,
+            )
+        )
+    return drawing
+
+
 def _pdf_visuals(dataset, width, paragraph, styles):
     """KPI band and the chart row placed between the header and the detailed table."""
     story = []
@@ -751,16 +943,33 @@ def _pdf_visuals(dataset, width, paragraph, styles):
                 cells.append("")
                 widths.append(KPI_GAP)
             column = len(cells)
-            text = _grouped(value)
+            text = "—" if value is None else _grouped(value)
             # Exact values too wide for the box wrap at a smaller size, never overlap.
             fits = stringWidth(text, FONT, styles["kpi"].fontSize) <= box - 16
             value_style = styles["kpi"] if fits else styles["kpi_small"]
-            cells.append([paragraph(label, styles["kpi_label"]), paragraph(text, value_style)])
+            hint = "Toàn bộ kết quả"
+            if label == _field_label("companySalesAmount"):
+                hint = "Cùng kỳ, mọi đại lý"
+            elif label == _field_label("allProductsSalesAmount"):
+                hint = "Cùng kỳ, mọi mặt hàng"
+            elif label == _field_label("__share"):
+                hint = "Doanh số đã lọc / tổng doanh số"
+            elif dataset["kind"] == "collections" and index == 0:
+                hint = (
+                    f"{_text(dataset['totals'].get('receiptCount', 0))} phiếu thu · Toàn bộ kết quả"
+                )
+            cells.append(
+                [
+                    paragraph(label, styles["kpi_label"]),
+                    paragraph(text, value_style),
+                    paragraph(hint, styles["muted"]),
+                ]
+            )
             widths.append(box)
             commands += [
                 ("BACKGROUND", (column, 0), (column, 0), STRIPE),
                 ("BOX", (column, 0), (column, 0), 0.5, RULE),
-                ("LINEABOVE", (column, 0), (column, 0), 2, colors.HexColor(PALETTE[0])),
+                ("LINEABOVE", (column, 0), (column, 0), 2, colors.HexColor(PALETTE[index % 4])),
                 ("LEFTPADDING", (column, 0), (column, 0), 8),
                 ("TOPPADDING", (column, 0), (column, 0), 6),
                 ("BOTTOMPADDING", (column, 0), (column, 0), 6),
@@ -768,28 +977,84 @@ def _pdf_visuals(dataset, width, paragraph, styles):
         band = Table([cells], colWidths=widths, hAlign="LEFT")
         band.setStyle(TableStyle(commands))
         story.extend([band, Spacer(1, 12)])
-    story += [CondPageBreak(240), paragraph("Biểu đồ", styles["section"])]
-    half = width / 2
+    story += [CondPageBreak(250)]
+    card_width = width / 3
     cells = []
-    for chart_title, keys in VISUALS[dataset["kind"]]["charts"]:
+    kind = dataset["kind"]
+    for chart_index, (chart_title, keys) in enumerate(VISUALS[kind]["charts"]):
         top, total = _chart_rows(dataset, keys)
         cell = [paragraph(chart_title, styles["chart_title"])]
-        if top:
+        if kind == "debt" and chart_index == 1:
             cell += [
-                _bar_drawing(top, keys, half - 16),
-                paragraph(_chart_caption(len(top), total), styles["muted"]),
+                _debt_flow_drawing(dataset, card_width - 16),
+                paragraph("VND · Toàn bộ kết quả", styles["muted"]),
+            ]
+        elif top:
+            if len(keys) > 1:
+                if kind == "collections":
+                    dated = sorted(dataset["rows"], key=lambda row: _text(row["businessDate"]))[
+                        -31:
+                    ]
+                    top = [
+                        (
+                            f"{_business_date(row['businessDate']):%d/%m}",
+                            [_number(row[key]) for key in keys],
+                        )
+                        for row in dated
+                    ]
+                    caption = f"{len(top)} ngày cuối · Toàn bộ kết quả"
+                else:
+                    top = top[:8]
+                    caption = _chart_caption(len(top), total)
+                drawing = _grouped_drawing(top, keys, card_width - 16)
+            else:
+                color = (
+                    PALETTE[2]
+                    if kind == "product-sales" and chart_index == 1
+                    else PALETTE[chart_index]
+                )
+                drawing = _bar_drawing(top, keys, card_width - 16, [color])
+                caption = _chart_caption(len(top), total)
+            unit = (
+                "VND"
+                if keys[0] in MONEY_FIELDS
+                else "Đơn vị từng mặt hàng"
+                if kind in ("inventory", "product-sales")
+                else "Số phiếu"
+            )
+            cell += [
+                drawing,
+                paragraph(f"{unit} · {caption}", styles["muted"]),
             ]
         else:
             cell.append(paragraph(EMPTY_NOTE, styles["muted"]))
         cells.append(cell)
-    charts = Table([cells], colWidths=[half, half], hAlign="LEFT")
+    title, parts, center, rings = _composition(dataset)
+    center_label = {
+        "sales": "Toàn công ty",
+        "debt": "Nợ cuối kỳ",
+        "inventory": "Mặt hàng",
+        "product-sales": "Tổng doanh số",
+        "collections": "Tổng tiền thu",
+    }[kind]
+    composition_colors = (PALETTE[1], PALETTE[2]) if kind == "debt" else PALETTE
+    cells.append(
+        [
+            paragraph(title, styles["chart_title"]),
+            _composition_drawing(
+                parts, center, rings, card_width - 16, center_label, composition_colors
+            ),
+            paragraph("Toàn bộ kết quả", styles["muted"]),
+        ]
+    )
+    charts = Table([cells], colWidths=[card_width] * 3, hAlign="LEFT")
     charts.setStyle(
         TableStyle(
             [
                 ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("LEFTPADDING", (0, 0), (0, 0), 0),
-                ("LEFTPADDING", (1, 0), (1, 0), 16),
-                ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ("LEFTPADDING", (0, 0), (-1, -1), 8),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+                ("LINEBEFORE", (1, 0), (-1, 0), 0.4, RULE),
                 ("LINEBELOW", (0, 0), (-1, 0), 0.4, RULE),
                 ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
             ]
@@ -799,23 +1064,18 @@ def _pdf_visuals(dataset, width, paragraph, styles):
     return story
 
 
-def render_pdf(dataset):
+def report_detail_story(dataset, width) -> list[Flowable]:
+    """All exact rows and totals, ready for a caller-owned ReportLab document.
+
+    No report banner, charts or page furniture. Column partitions and bounded
+    physical continuations repeat each row's identity; nothing is truncated.
+    """
     register_font()
     style = ParagraphStyle("Report", fontName=FONT, fontSize=8, leading=11, textColor=INK)
     number = ParagraphStyle("ReportNumber", parent=style, alignment=2)
     head = ParagraphStyle("ReportHead", parent=style, textColor=colors.white)
     head_number = ParagraphStyle("ReportHeadNumber", parent=head, alignment=2)
     muted = ParagraphStyle("ReportMuted", parent=style, fontSize=7, leading=10, textColor=MUTED)
-    heading = ParagraphStyle(
-        "ReportHeading",
-        parent=style,
-        fontSize=22,
-        leading=28,
-        textColor=ACCENT,
-        spaceBefore=4,
-        spaceAfter=2,
-    )
-    subheading = ParagraphStyle("ReportSubheading", parent=style, fontSize=10.5, leading=15)
     section = ParagraphStyle(
         "ReportSection",
         parent=style,
@@ -835,57 +1095,9 @@ def render_pdf(dataset):
     columns = dataset["columns"]
     rows = dataset["rows"]
     identity = IDENTITIES[dataset["kind"]]
-    width = landscape(A4)[0] - 2 * PAGE_MARGIN
-
-    logo = Image(str(LOGO_PATH), width=LOGO_HEIGHT / LOGO_ASPECT, height=LOGO_HEIGHT)
-    period = dataset["period"]
-    banner = Table(
-        [
-            [
-                logo,
-                [
-                    paragraph(BRAND_LINE, muted),
-                    Paragraph(escape(dataset["title"]), heading),
-                    paragraph(_period_line(period), subheading),
-                    paragraph(
-                        f"{_filter_line(dataset['filters'])} · {_generated_line(period)}", muted
-                    ),
-                ],
-            ]
-        ],
-        colWidths=[logo.drawWidth + 16, width - logo.drawWidth - 16],
-        hAlign="LEFT",
-    )
-    banner.setStyle(
-        TableStyle(
-            [
-                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
-                ("LINEBELOW", (0, 0), (-1, 0), 1.2, ACCENT),
-            ]
-        )
-    )
-    story = [banner, Spacer(1, 8)]
-    styles = {
-        "section": section,
-        "muted": muted,
-        "kpi_label": ParagraphStyle("ReportKpiLabel", parent=muted, fontSize=7.5),
-        "kpi": ParagraphStyle(
-            "ReportKpi", parent=style, fontSize=13, leading=18, textColor=ACCENT, spaceBefore=2
-        ),
-        "kpi_small": ParagraphStyle(
-            "ReportKpiSmall", parent=style, fontSize=8, leading=12, textColor=ACCENT, spaceBefore=2
-        ),
-        "chart_title": ParagraphStyle(
-            "ReportChartTitle", parent=style, fontSize=9, leading=12, spaceAfter=4
-        ),
-    }
-    story.extend(_pdf_visuals(dataset, width, paragraph, styles))
-
+    story = []
     # Headings use CondPageBreak, not keepWithNext: KeepTogether would push a whole
     # long table to a fresh page instead of letting it start here.
-    story += [CondPageBreak(96), paragraph("Chi tiết số liệu", section)]
     groups, ideal = _column_groups(columns, identity, rows, width - INDEX_WIDTH)
     numeric = {
         key
@@ -923,6 +1135,7 @@ def render_pdf(dataset):
             TableStyle(
                 [
                     ("BACKGROUND", (0, 0), (-1, 0), ACCENT),
+                    ("LINEBELOW", (0, 0), (-1, 0), 0.7, ACCENT),
                     ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, STRIPE]),
                     ("LINEBELOW", (0, 1), (-1, -1), 0.25, RULE),
                     ("BOX", (0, 0), (-1, -1), 0.5, RULE),
@@ -936,28 +1149,29 @@ def render_pdf(dataset):
         )
         story.extend([table, Spacer(1, 14)])
     if dataset["totals"] is not None:
-        # Full-filter totals: readable label (field key kept for traceability), exact value.
+        # Field keys remain in the lossless XLSX metadata, not the PDF body.
         story += [
             CondPageBreak(80),
-            paragraph("Tổng cộng (toàn bộ dữ liệu theo bộ lọc)", section),
+            paragraph("Tổng cộng · Toàn bộ kết quả", section),
         ]
         labels = dict(columns)
         totals = Table(
             [
                 [
                     paragraph(labels.get(key) or FIELD_LABELS.get(key, key)),
-                    paragraph(key, muted),
                     paragraph(value, number),
                 ]
                 for key, value in dataset["totals"].items()
             ],
-            colWidths=[220, 150, 260],
+            colWidths=[width * 0.55, width * 0.45],
             hAlign="LEFT",
+            splitInRow=1,
         )
         totals.setStyle(
             TableStyle(
                 [
-                    ("ROWBACKGROUNDS", (0, 0), (-1, -1), [colors.white, STRIPE]),
+                    ("BACKGROUND", (0, 0), (-1, -1), STRIPE),
+                    ("LINEABOVE", (0, 0), (-1, 0), 1.2, ACCENT),
                     ("BOX", (0, 0), (-1, -1), 0.5, RULE),
                     ("LINEBELOW", (0, 0), (-1, -1), 0.25, RULE),
                     ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -969,8 +1183,78 @@ def render_pdf(dataset):
             )
         )
         story.extend([totals, Spacer(1, 10)])
-    story += [CondPageBreak(70), paragraph("Ghi chú", section)]
-    story.extend(paragraph(f"• {note}", muted) for note in NOTES)
+    return story
+
+
+def render_pdf(dataset):
+    register_font()
+    style = ParagraphStyle("Report", fontName=FONT, fontSize=8, leading=11, textColor=INK)
+    muted = ParagraphStyle("ReportMuted", parent=style, fontSize=7, leading=10, textColor=MUTED)
+    heading = ParagraphStyle(
+        "ReportHeading", parent=style, fontSize=22, leading=28, textColor=ACCENT, spaceAfter=4
+    )
+    section = ParagraphStyle(
+        "ReportSection", parent=style, fontSize=12, leading=16, textColor=ACCENT, spaceAfter=6
+    )
+
+    def paragraph(value, paragraph_style=style):
+        return Paragraph(escape(_text(value)).replace("\n", "<br/>"), paragraph_style)
+
+    width = landscape(A4)[0] - 2 * PAGE_MARGIN
+    logo = Image(str(LOGO_PATH), width=LOGO_HEIGHT / LOGO_ASPECT, height=LOGO_HEIGHT)
+    banner = Table(
+        [
+            [
+                logo,
+                [
+                    paragraph(dataset["title"], heading),
+                    paragraph(_period_line(dataset["period"])),
+                    paragraph("Toàn bộ kết quả · Chứng từ đã ghi sổ", muted),
+                ],
+            ]
+        ],
+        colWidths=[logo.drawWidth + 24, width - logo.drawWidth - 24],
+        hAlign="LEFT",
+    )
+    banner.setStyle(
+        TableStyle(
+            [
+                ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                ("BACKGROUND", (0, 0), (-1, -1), STRIPE),
+                ("LINEBEFORE", (0, 0), (0, 0), 5, ACCENT),
+                ("LINEBELOW", (0, 0), (-1, 0), 2, colors.HexColor(PALETTE[1])),
+                ("LEFTPADDING", (0, 0), (-1, -1), 12),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 12),
+                ("TOPPADDING", (0, 0), (-1, -1), 10),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 10),
+            ]
+        )
+    )
+    # Keep unbounded filters outside the unsplittable brand banner.
+    story = [
+        banner,
+        Spacer(1, 8),
+        paragraph(_filter_line(dataset["filters"]), muted),
+        paragraph(_generated_line(dataset["period"]), muted),
+        Spacer(1, 10),
+    ]
+    styles = {
+        "section": section,
+        "muted": muted,
+        "kpi_label": ParagraphStyle("ReportKpiLabel", parent=muted, fontSize=7.5),
+        "kpi": ParagraphStyle(
+            "ReportKpi", parent=style, fontSize=13, leading=18, textColor=ACCENT, spaceBefore=2
+        ),
+        "kpi_small": ParagraphStyle(
+            "ReportKpiSmall", parent=style, fontSize=8, leading=12, textColor=ACCENT, spaceBefore=2
+        ),
+        "chart_title": ParagraphStyle(
+            "ReportChartTitle", parent=style, fontSize=9, leading=12, spaceAfter=4
+        ),
+    }
+    story.extend(_pdf_visuals(dataset, width, paragraph, styles))
+    story += [CondPageBreak(96), paragraph("Chi tiết số liệu · Toàn bộ kết quả", section)]
+    story.extend(report_detail_story(dataset, width))
     with BytesIO() as output:
         SimpleDocTemplate(
             output,

@@ -569,18 +569,21 @@ export function LegendList({
   className?: string
 }) {
   return (
-    <ul className={cn('grid gap-2 text-sm', className)}>
+    <ul className={cn('grid min-w-0 grid-cols-1 gap-2 text-sm', className)}>
       {items.map((item, index) => (
-        <li key={item.key} className="flex items-center gap-2">
+        <li
+          key={item.key}
+          className="flex min-w-0 flex-wrap items-center gap-2"
+        >
           <span
             className="size-2.5 shrink-0 rounded-full"
             style={{ background: item.color ?? chartColor(index) }}
             aria-hidden="true"
           />
-          <span className="min-w-0 truncate text-muted-foreground">
+          <span className="min-w-0 flex-1 truncate text-muted-foreground">
             {item.label}
           </span>
-          <span className="ms-auto font-semibold tabular-nums">
+          <span className="ms-auto min-w-0 max-w-full text-end font-semibold tabular-nums [overflow-wrap:anywhere]">
             {item.value}
           </span>
         </li>

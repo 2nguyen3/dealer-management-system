@@ -59,10 +59,7 @@ export function ExportMenu({ reason, onExport }: ExportMenuProps) {
         </DropdownMenuContent>
       </DropdownMenu>
       {reason && (
-        <p
-          id={HINT_ID}
-          className="max-w-72 text-xs text-muted-foreground sm:text-end"
-        >
+        <p id={HINT_ID} className="sr-only">
           {reason}
         </p>
       )}

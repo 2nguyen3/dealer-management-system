@@ -6,6 +6,7 @@ import pytest
 
 from app.common.pagination import CursorCodec
 from app.core.exceptions import ApiError
+from app.modules.reports.queries import TOTAL_FIELDS
 from app.modules.reports.service import REPORTS, ReportService
 from tests.reports.test_schemas import END, START, example_row
 
@@ -15,6 +16,13 @@ GENERATED = datetime(2026, 11, 14, 3, 0, tzinfo=UTC)
 def service_with_rows(kind, rows, company=None):
     service = ReportService(Mock(), CursorCodec(b"s" * 32))
     detached = {"generatedAt": GENERATED, "rows": rows}
+    if kind in TOTAL_FIELDS:
+        detached["totals"] = {
+            name: sum(int(row[name]) for row in rows)
+            if name in {"numberOfIssues", "receiptCount"}
+            else Decimal(sum(int(row[name]) for row in rows))
+            for name in TOTAL_FIELDS[kind]
+        }
     if kind == "sales":
         detached["companySalesAmount"] = Decimal(
             company if company is not None else sum(int(row["salesAmount"]) for row in rows)
@@ -46,7 +54,7 @@ def test_default_sort_totals_and_query_arguments():
     }
     assert result.generatedAt == GENERATED and result.fromDate == START
     service.queries.read.assert_called_once_with(
-        "sales", START, END, {"agencyId": "2", "typeId": 1}
+        "sales", START, END, {"agencyId": "2", "typeId": 1, "wardId": None, "productId": None}
     )
 
 
@@ -139,6 +147,7 @@ def test_foreign_tampered_or_stale_cursor_is_rejected():
         "generatedAt": GENERATED,
         "rows": sales_rows(1, 2, 3)[1:],
         "companySalesAmount": Decimal(5),
+        "totals": {"numberOfIssues": 5, "salesAmount": Decimal(5)},
     }
     with pytest.raises(ApiError) as error:
         service.read("sales", START, END, limit=1, cursor=cursor)

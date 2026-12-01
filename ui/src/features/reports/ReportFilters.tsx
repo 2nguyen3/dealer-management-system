@@ -3,7 +3,8 @@ import type { FormEvent } from 'react'
 import { DateField } from '../../components/blocks/DateField'
 import { ToggleGroup, ToggleGroupItem } from '@/components/shadcn/toggle-group'
 import { Button } from '../../components/ui/Button'
-import { EntityPicker } from '../../components/ui/EntityPicker'
+import { EntityMultiSelect } from '../../components/ui/EntityMultiSelect'
+import { MultiSelect } from '../../components/ui/MultiSelect'
 import { Select } from '../../components/ui/Select'
 import { RECEIPT_TYPES, reports, type ReportQuery } from './contracts'
 import { enumOptions, methodLabel } from '@/lib/labels'
@@ -47,8 +48,18 @@ export function ReportFilters({
   applyDisabled,
 }: ReportFiltersProps) {
   const kind = draft.kind
-  const setFilter = (filter: string, value: string) =>
-    onChange({ ...draft, filters: { ...draft.filters, [filter]: value } })
+  const setFilter = (filter: string, values: string[]) =>
+    onChange({
+      ...draft,
+      filters: {
+        ...draft.filters,
+        [filter]: values.length > 1 ? values : (values[0] ?? ''),
+      },
+    })
+  const selected = (filter: string): string[] => {
+    const value = draft.filters[filter]
+    return Array.isArray(value) ? value : value ? [value] : []
+  }
   const preset = matchingPreset(draft, month)
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -109,16 +120,16 @@ export function ReportFilters({
         />
         {reports[kind].filters.map((filter) =>
           filter === 'receiptType' ? (
-            <Select
+            <MultiSelect
               key={`${kind}-${filter}`}
               id={`report-${filter}`}
               label={filterLabels[filter] ?? filter}
-              value={draft.filters[filter] || ''}
-              onChange={(e) => setFilter(filter, e.target.value)}
-              options={enumOptions(RECEIPT_TYPES, methodLabel, t('Tất cả'))}
+              values={selected(filter)}
+              onChange={(values) => setFilter(filter, values)}
+              options={enumOptions(RECEIPT_TYPES, methodLabel)}
             />
           ) : (
-            <EntityPicker
+            <EntityMultiSelect
               key={`${kind}-${filter}`}
               id={`report-${filter}`}
               resource={pickerResource[filter as keyof typeof pickerResource]}
@@ -126,8 +137,8 @@ export function ReportFilters({
               placeholder={
                 filter === 'wardId' ? t('Tất cả phường/xã') : t('Tất cả')
               }
-              value={draft.filters[filter] || ''}
-              onChange={(value) => setFilter(filter, value)}
+              values={selected(filter)}
+              onChange={(values) => setFilter(filter, values)}
             />
           ),
         )}

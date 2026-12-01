@@ -1,4 +1,6 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import type { CSSProperties } from 'react'
+import type { MascotVariant } from './appearance'
+import styles from './PetMascot.module.css'
 
 export type PetMood =
   'idle' | 'wave' | 'happy' | 'think' | 'puzzled' | 'sad' | 'sleep'
@@ -9,253 +11,373 @@ export interface PetLook {
   y: number
 }
 
-const EYE = '#7dd3fc'
-const SCREEN = '#0b1324'
-const centered = {
-  transformBox: 'fill-box',
-  transformOrigin: 'center',
-} as const
+const INK = '#20252c'
+const PAPER = '#f1f2ee'
+const METAL = '#b8bec5'
 
-/** Moods whose eyes are open pupils that blink and follow the pointer. */
-const OPEN_EYES: ReadonlySet<PetMood> = new Set(['idle', 'think', 'puzzled'])
-
-/**
- * Blinks every few seconds with a timer (a 150 ms state flip), so an idle
- * pet costs nothing between blinks instead of animating every frame.
- */
-function useBlink(enabled: boolean): boolean {
-  const [blink, setBlink] = useState(false)
-  useEffect(() => {
-    if (!enabled) return
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)')
-    if (reduce?.matches) return
-    let timer = 0
-    const schedule = () => {
-      timer = window.setTimeout(
-        () => {
-          setBlink(true)
-          timer = window.setTimeout(() => {
-            setBlink(false)
-            schedule()
-          }, 150)
-        },
-        3200 + Math.random() * 2400,
-      )
-    }
-    schedule()
-    return () => window.clearTimeout(timer)
-  }, [enabled])
-  return enabled && blink
-}
-
-function Eyes({ mood }: { mood: PetMood }) {
-  const blink = useBlink(OPEN_EYES.has(mood))
-  if (mood === 'happy' || mood === 'wave')
+function Eyes({ mood, robot }: { mood: PetMood; robot: boolean }) {
+  const ink = robot ? PAPER : INK
+  if (mood === 'happy' || mood === 'wave' || mood === 'sleep') {
+    const sleeping = mood === 'sleep'
     return (
       <g
-        stroke={EYE}
-        strokeWidth="2.4"
+        data-eyes={sleeping ? 'sleep' : 'happy'}
+        stroke={ink}
+        strokeWidth="2"
         strokeLinecap="round"
         fill="none"
-        data-eyes="happy"
       >
-        <path d="M22.5 29.5 Q25 25.5 27.5 29.5" />
-        <path d="M36.5 29.5 Q39 25.5 41.5 29.5" />
+        <path d={sleeping ? 'M22 29 Q25 32 28 29' : 'M22 30 Q25 25 28 30'} />
+        <path d={sleeping ? 'M36 29 Q39 32 42 29' : 'M36 30 Q39 25 42 30'} />
       </g>
     )
-  if (mood === 'sleep')
-    return (
-      <g stroke={EYE} strokeWidth="2.2" strokeLinecap="round" data-eyes="sleep">
-        <path d="M22.5 29 Q25 31 27.5 29" fill="none" />
-        <path d="M36.5 29 Q39 31 41.5 29" fill="none" />
-      </g>
-    )
-  if (mood === 'sad')
-    return (
-      <g data-eyes="sad">
-        <rect x="23" y="27" width="4.5" height="5" rx="2.2" fill={EYE} />
-        <rect x="36.5" y="27" width="4.5" height="5" rx="2.2" fill={EYE} />
-        <g stroke={EYE} strokeWidth="1.6" strokeLinecap="round">
-          <path d="M22 24.5 L27.5 23" />
-          <path d="M42 24.5 L36.5 23" />
-        </g>
-      </g>
-    )
-  // idle / think / puzzled: pupils that blink and follow the pointer. The
-  // offset comes from CSS variables set by the host (no React re-render).
-  const small = mood === 'puzzled'
-  const follow: CSSProperties = {
-    transform:
-      mood === 'think'
-        ? 'translate(2.2px, -2px)'
-        : 'translate(calc(var(--pet-look-x, 0) * 2.6px), calc(var(--pet-look-y, 0) * 2px))',
-    transition: 'transform 180ms ease-out',
   }
   return (
-    <g data-eyes={mood} style={follow}>
-      <g
-        style={{
-          ...centered,
-          transform: blink ? 'scaleY(0.1)' : 'none',
-          transition: 'transform 70ms ease-in-out',
-        }}
-      >
-        <rect x="22.5" y="25" width="5" height="7.5" rx="2.5" fill={EYE} />
+    <g data-eyes={mood}>
+      <g className={styles.gaze} data-thinking={mood === 'think'} fill={ink}>
         <rect
-          x={small ? 37 : 36.5}
-          y={small ? 26.5 : 25}
-          width={small ? 4 : 5}
-          height={small ? 5 : 7.5}
-          rx="2.2"
-          fill={EYE}
+          x="23"
+          y={mood === 'sad' ? 28 : 25.5}
+          width="4"
+          height={mood === 'sad' ? 5 : 7}
+          rx="2"
         />
+        <rect
+          x="37"
+          y={mood === 'puzzled' ? 27 : mood === 'sad' ? 28 : 25.5}
+          width="4"
+          height={mood === 'puzzled' || mood === 'sad' ? 5 : 7}
+          rx="2"
+        />
+        {!robot && (
+          <g fill={PAPER}>
+            <circle cx="24.3" cy="27" r="0.7" />
+            <circle cx="38.3" cy="27" r="0.7" />
+          </g>
+        )}
       </g>
+      {mood === 'sad' && (
+        <g stroke={ink} strokeWidth="1.5" strokeLinecap="round">
+          <path d="M22 24.5 28 23" />
+          <path d="M36 23 42 24.5" />
+        </g>
+      )}
+      {mood === 'puzzled' && (
+        <path
+          d="m36 23 6-1.5"
+          stroke={ink}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+        />
+      )}
     </g>
   )
 }
 
-function Mouth({ mood }: { mood: PetMood }) {
-  const common = {
-    stroke: EYE,
-    strokeWidth: 1.8,
-    strokeLinecap: 'round' as const,
-    fill: 'none',
-  }
-  switch (mood) {
-    case 'happy':
-    case 'wave':
-      return <path d="M28.5 34.5 Q32 39 35.5 34.5 Z" fill={EYE} />
-    case 'sad':
-      return <path d="M29 37 Q32 34.5 35 37" {...common} />
-    case 'puzzled':
-      return <path d="M28.5 36 Q30.5 34.5 32 36 T35.5 36" {...common} />
-    case 'think':
-      return <path d="M30 36 L34 36" {...common} />
-    case 'sleep':
-      return <circle cx="32" cy="36" r="1.4" fill={EYE} />
-    default:
-      return <path d="M29 35 Q32 37.5 35 35" {...common} />
+function Mouth({ mood, robot }: { mood: PetMood; robot: boolean }) {
+  const ink = robot ? PAPER : INK
+  if (mood === 'sleep')
+    return <ellipse cx="32" cy="37" rx="1.4" ry="1.8" fill={ink} />
+  if (mood === 'happy' || mood === 'wave')
+    return <path d="M28.5 35.5 Q32 42 35.5 35.5 Z" fill={ink} />
+  return (
+    <path
+      d={
+        mood === 'sad'
+          ? 'M29 38 Q32 34.5 35 38'
+          : mood === 'puzzled'
+            ? 'M28.5 37 Q30.5 35.5 32 37 T35.5 37'
+            : mood === 'think'
+              ? 'M30 37 h4'
+              : 'M29 36 Q32 39 35 36'
+      }
+      stroke={ink}
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      fill="none"
+    />
+  )
+}
+
+function Silhouette({ variant }: { variant: MascotVariant }) {
+  switch (variant) {
+    case 'robot':
+      return (
+        <g data-shape="robot">
+          <path d="M32 12 V7" stroke="var(--primary)" strokeWidth="2.5" />
+          <circle cx="32" cy="6" r="3" fill={METAL} />
+          <rect x="7" y="25" width="8" height="13" rx="4" fill={METAL} />
+          <rect x="49" y="25" width="8" height="13" rx="4" fill={METAL} />
+          <rect x="21" y="47" width="8" height="10" rx="3" fill={INK} />
+          <rect x="35" y="47" width="8" height="10" rx="3" fill={INK} />
+          <rect
+            x="12"
+            y="12"
+            width="40"
+            height="39"
+            rx="14"
+            fill="var(--primary)"
+          />
+          <path
+            d="M19 18 Q23 15 29 15"
+            stroke={PAPER}
+            strokeOpacity=".55"
+            strokeWidth="2"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <rect x="17" y="21" width="30" height="22" rx="8" fill={INK} />
+          <path
+            d="M26 47 h12"
+            stroke={INK}
+            strokeOpacity=".25"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+          <g className={styles.hand}>
+            <rect
+              x="51"
+              y="36"
+              width="7"
+              height="12"
+              rx="3.5"
+              fill="var(--primary)"
+            />
+            <circle cx="54.5" cy="39" r="1" fill={PAPER} opacity=".6" />
+          </g>
+          <rect
+            x="6"
+            y="36"
+            width="7"
+            height="12"
+            rx="3.5"
+            fill="var(--primary)"
+          />
+        </g>
+      )
+    case 'cat':
+      return (
+        <g data-shape="cat">
+          <path
+            d="M45 49 C62 54 62 36 55 37 C50 38 56 44 50 45"
+            fill="none"
+            stroke="var(--primary)"
+            strokeWidth="6"
+            strokeLinecap="round"
+          />
+          <path
+            d="M18 24 16 7 Q24 8 29 18 M35 18 Q42 8 49 7 L47 27"
+            fill="var(--primary)"
+            stroke="var(--primary)"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <path
+            d="m19 12 2 11 6-4 M45 12 l-6 7 6 4"
+            fill={PAPER}
+            opacity=".65"
+          />
+          <path
+            d="M15 29 Q14 18 32 18 Q50 18 49 29 L47 45 Q44 55 32 55 Q20 55 17 45 Z"
+            fill="var(--primary)"
+          />
+          <ellipse cx="32" cy="34" rx="15" ry="13" fill={PAPER} />
+          <path d="m30 32 2 2 2-2" fill={INK} />
+          <path
+            d="M16 33 10 32 M16 37 10 39 M48 33 54 32 M48 37 54 39"
+            stroke={INK}
+            strokeWidth="1.2"
+            strokeLinecap="round"
+          />
+          <ellipse cx="25" cy="53" rx="5" ry="3" fill={PAPER} />
+          <ellipse cx="39" cy="53" rx="5" ry="3" fill={PAPER} />
+          <g className={styles.hand}>
+            <ellipse cx="49" cy="45" rx="4" ry="6" fill="var(--primary)" />
+            <path
+              d="m47.5 47 .2 2 m2-2 .2 2"
+              stroke={INK}
+              strokeOpacity=".4"
+              strokeLinecap="round"
+            />
+          </g>
+        </g>
+      )
+    case 'fox':
+      return (
+        <g data-shape="fox">
+          <path
+            d="M39 50 Q54 57 60 40 Q52 33 46 38 Q47 44 39 44"
+            fill="var(--primary)"
+          />
+          <path
+            d="M53 38 Q57 38 60 40 Q58 47 54 49 L51 46 54 44 51 42 Z"
+            fill={PAPER}
+          />
+          <path
+            d="M20 32 Q15 46 22 54 H40 Q47 45 41 32"
+            fill="var(--primary)"
+          />
+          <path
+            d="m17 28-3-22 16 13 h4 L50 6 47 28 32 46 Z"
+            fill="var(--primary)"
+            stroke="var(--primary)"
+            strokeWidth="2"
+            strokeLinejoin="round"
+          />
+          <path d="m18 13 2 11 6-4 M46 13 l-8 7 6 4" fill={INK} opacity=".35" />
+          <path
+            d="M16 27 Q23 24 32 34 Q41 24 48 27 L44 37 32 46 20 37 Z"
+            fill={PAPER}
+          />
+          <path d="M29.5 32 h5 L32 35 Z" fill={INK} />
+          <path d="m27 46 5 5 5-5" fill={PAPER} />
+          <path
+            d="M23 53 h6 M35 53 h6"
+            stroke={INK}
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <g className={styles.hand}>
+            <path
+              d="M45 39 Q53 40 49 49 Q45 52 44 47 Z"
+              fill="var(--primary)"
+            />
+            <path
+              d="m45 48 4 1"
+              stroke={INK}
+              strokeOpacity=".4"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </g>
+        </g>
+      )
+    case 'owl':
+      return (
+        <g data-shape="owl">
+          <path
+            d="m16 25-3-16 13 8 h12 L51 9 48 25 Q55 49 42 54 H22 Q9 49 16 25"
+            fill="var(--primary)"
+          />
+          <path
+            d="m18 18 5 3 M41 21 l5-3"
+            stroke={INK}
+            strokeOpacity=".3"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+          <path
+            d="M32 24 C22 13 11 25 18 37 Q22 43 32 42 Q42 43 46 37 C53 25 42 13 32 24"
+            fill={PAPER}
+          />
+          <path d="m29.5 32 2.5 4 2.5-4 L32 30 Z" fill={INK} />
+          <path d="M13 31 Q6 43 17 49 L20 38" fill="var(--primary)" />
+          <path
+            d="M23 46 l3 3 3-3 m6 0 3 3 3-3 M29 50 l3 2 3-2"
+            fill="none"
+            stroke={PAPER}
+            strokeOpacity=".65"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M23 55 h6 M35 55 h6"
+            stroke={INK}
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <g className={styles.hand}>
+            <path d="M49 31 Q58 43 47 49 L43 38" fill="var(--primary)" />
+            <path
+              d="m49 40-1 4"
+              stroke={INK}
+              strokeOpacity=".25"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+            />
+          </g>
+        </g>
+      )
   }
 }
 
-/**
- * The assistant's companion: a small screen-faced robot that bobs, blinks,
- * follows the pointer with its eyes and changes expression with its mood.
- * Purely decorative (aria-hidden); the surrounding button carries the name.
- *
- * Performance: the idle bob and shadow are CSS transform animations on HTML
- * wrappers (`.pet-bob`, `.pet-shadow` in styles.css), which the compositor
- * runs without main-thread work; SVG-internal motion only happens on events
- * (blink, wave, thinking bulb). Pointer tracking reads `--pet-look-x/y`.
- */
+/** Decorative; the host supplies the accessible name. No idle animation or JS loop. */
 export function PetMascot({
   mood,
   look,
   size = 64,
+  variant = 'robot',
+  effects = true,
 }: {
   mood: PetMood
-  /** Optional fixed gaze; otherwise inherited `--pet-look-x/y` variables. */
   look?: PetLook
   size?: number
+  variant?: MascotVariant
+  effects?: boolean
 }) {
-  const sleeping = mood === 'sleep'
-  const bulb =
-    mood === 'think' ? '#fbbf24' : mood === 'sad' ? '#f87171' : '#5eead4'
+  const clamp = (value: number) =>
+    Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : 0
   const gaze = look
-    ? ({ '--pet-look-x': look.x, '--pet-look-y': look.y } as CSSProperties)
-    : undefined
+    ? { '--pet-look-x': clamp(look.x), '--pet-look-y': clamp(look.y) }
+    : {}
   return (
     <span
       aria-hidden="true"
+      className={styles.root}
       data-mood={mood}
-      className="pet relative inline-block shrink-0"
-      style={{ width: size, height: size, fontSize: size * 0.22, ...gaze }}
+      data-variant={variant}
+      data-effects={effects}
+      style={{ width: size, height: size, ...gaze } as CSSProperties}
     >
-      <span className="pet-shadow absolute bottom-[2.5%] left-1/2 h-[8%] w-[47%] rounded-[50%] bg-foreground/15" />
-      <span className="pet-bob absolute inset-0">
+      <span className={styles.shadow} />
+      <span key={`${variant}-${mood}`} className={styles.pose}>
         <svg
           viewBox="0 0 64 64"
           width={size}
           height={size}
           focusable="false"
-          className="overflow-visible"
+          className={styles.drawing}
         >
-          {/* Antenna */}
-          <line
-            x1="32"
-            y1="11"
-            x2="32"
-            y2="5.5"
-            stroke="var(--primary)"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          <circle
-            cx="32"
-            cy="4.5"
-            r="2.8"
-            fill={bulb}
-            className={mood === 'think' ? 'pet-pulse' : undefined}
-          />
-          {/* Arms */}
-          <rect
-            x="5.5"
-            y="31"
-            width="7"
-            height="11"
-            rx="3.5"
-            fill="var(--primary)"
-          />
-          <rect
-            key={mood === 'wave' ? 'wave' : 'rest'}
-            x="51.5"
-            y="31"
-            width="7"
-            height="11"
-            rx="3.5"
-            fill="var(--primary)"
-            className={mood === 'wave' ? 'pet-wave' : undefined}
-            style={{ transformBox: 'fill-box', transformOrigin: '50% 15%' }}
-          />
-          {/* Body */}
-          <rect
-            x="10"
-            y="11"
-            width="44"
-            height="40"
-            rx="16"
-            fill="var(--primary)"
-          />
-          <path
-            d="M17 17 Q22 13.5 30 13.5"
-            stroke="white"
-            strokeOpacity="0.35"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            fill="none"
-          />
-          {/* Face screen */}
-          <rect x="15.5" y="19" width="33" height="23" rx="9" fill={SCREEN} />
-          <Eyes mood={mood} />
-          <Mouth mood={mood} />
-          {(mood === 'happy' || mood === 'wave') && (
-            <g fill="#fb7185" opacity="0.55">
-              <circle cx="19.5" cy="35" r="2" />
-              <circle cx="44.5" cy="35" r="2" />
+          <Silhouette variant={variant} />
+          <Eyes mood={mood} robot={variant === 'robot'} />
+          <Mouth mood={mood} robot={variant === 'robot'} />
+          {mood === 'think' && (
+            <g className={styles.signal} fill={METAL}>
+              <circle cx="47" cy="11" r="1.5" />
+              <circle cx="51" cy="7" r="2" />
+              <circle cx="56" cy="4" r="2.5" />
             </g>
+          )}
+          {mood === 'puzzled' && (
+            <text
+              x="53"
+              y="17"
+              textAnchor="middle"
+              fill={INK}
+              stroke={PAPER}
+              strokeWidth=".6"
+              paintOrder="stroke"
+              fontSize="13"
+              fontWeight="700"
+            >
+              ?
+            </text>
+          )}
+          {mood === 'sleep' && (
+            <text
+              className={styles.sleep}
+              x="52"
+              y="15"
+              fill={METAL}
+              fontSize="11"
+              fontWeight="600"
+            >
+              z
+            </text>
           )}
         </svg>
       </span>
-      {sleeping && (
-        <span className="pet-z absolute end-[6%] top-0 text-[0.6em] leading-none font-semibold text-muted-foreground">
-          z
-        </span>
-      )}
-      {mood === 'puzzled' && (
-        <span className="absolute end-[2%] top-0 animate-in text-[0.7em] leading-none font-bold text-amber-500 duration-200 zoom-in-50 fade-in-0">
-          ?
-        </span>
-      )}
     </span>
   )
 }
