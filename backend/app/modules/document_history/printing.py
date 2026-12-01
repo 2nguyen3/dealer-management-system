@@ -8,6 +8,7 @@ from base64 import b64encode
 from decimal import Decimal, InvalidOperation
 from html import escape
 from io import BytesIO
+from itertools import zip_longest
 from pathlib import Path
 from threading import Lock
 from urllib.parse import quote
@@ -38,11 +39,11 @@ ASSETS = Path(__file__).parents[1] / "reports" / "assets"
 LOGO_PATH = ASSETS / "agentra-logo.png"
 ICON_PATH = ASSETS / "agentra-icon.png"
 BRAND_LINE = "Agentra · Hệ thống quản lý phân phối"
-INK = colors.HexColor("#24332b")
-MUTED = colors.HexColor("#647168")
-ACCENT = colors.HexColor("#244b34")
-STRIPE = colors.HexColor("#f3f6f3")
-RULE = colors.HexColor("#d5ded6")
+INK = colors.HexColor("#233742")
+MUTED = colors.HexColor("#5b7080")
+ACCENT = colors.HexColor("#195c6b")
+STRIPE = colors.HexColor("#eaf3f5")
+RULE = colors.HexColor("#cddfe3")
 PAGE_MARGIN = 36
 TOP_MARGIN = 52
 GOODS_SIGNATURES = ("Người lập phiếu", "Người giao hàng", "Người nhận hàng")
@@ -297,7 +298,7 @@ def html_page(title, body) -> bytes:
         ".metadata>div{grid-template-columns:110px 1fr}.signatures{gap:12px}}"
         '</style></head><body><header class="brand">'
         f'<img src="data:image/png;base64,{logo}" alt="Agentra">'
-        f"<div><p>{escape(BRAND_LINE)}</p><h1>{escape(title)}</h1></div></header>"
+        f"<div><h1>{escape(title)}</h1></div></header>"
         f"<main>{body}</main><footer>Agentra · {escape(title)}</footer></body></html>"
     ).encode()
 
@@ -325,13 +326,18 @@ def running_header(canvas, document, title) -> None:
     canvas.line(
         document.leftMargin, top - 39, document.pagesize[0] - document.rightMargin, top - 39
     )
+    canvas.setStrokeColor(ACCENT)
+    canvas.setLineWidth(2)
+    canvas.line(document.leftMargin, top - 39, document.leftMargin + 52, top - 39)
     canvas.restoreState()
 
 
 def page_footer(canvas, left, total) -> None:
     width = canvas._pagesize[0]
     canvas.saveState()
-    canvas.setStrokeColor(RULE)
+    canvas.setFillColor(STRIPE)
+    canvas.rect(PAGE_MARGIN, 14, width - 2 * PAGE_MARGIN, 16, fill=1, stroke=0)
+    canvas.setStrokeColor(ACCENT)
     canvas.setLineWidth(0.5)
     canvas.line(PAGE_MARGIN, 30, width - PAGE_MARGIN, 30)
     canvas.setFont(FONT, 8)
@@ -339,9 +345,9 @@ def page_footer(canvas, left, total) -> None:
     available = width - 2 * PAGE_MARGIN - 120
     while pdfmetrics.stringWidth(left, FONT, 8) > available:
         left = left[:-2] + "…"
-    canvas.drawString(PAGE_MARGIN, 20, left)
+    canvas.drawString(PAGE_MARGIN + 5, 20, left)
     canvas.drawRightString(
-        width - PAGE_MARGIN, 20, f"Agentra · Trang {canvas.getPageNumber()}/{total}"
+        width - PAGE_MARGIN - 5, 20, f"Agentra · Trang {canvas.getPageNumber()}/{total}"
     )
     canvas.restoreState()
 
@@ -373,14 +379,11 @@ def pdf_banner(title, style, width):
     heading = ParagraphStyle(
         "DocumentHeading", parent=style, fontSize=19, leading=25, textColor=ACCENT
     )
-    muted = ParagraphStyle("DocumentBrand", parent=style, fontSize=8, leading=12, textColor=MUTED)
     banner = Table(
         [
             [
                 Image(str(LOGO_PATH), width=82, height=82 * 234 / 320),
                 [
-                    Paragraph(escape(BRAND_LINE), muted),
-                    Spacer(1, 5),
                     Paragraph(escape(title), heading),
                 ],
             ]
@@ -392,7 +395,8 @@ def pdf_banner(title, style, width):
         TableStyle(
             [
                 ("BACKGROUND", (0, 0), (-1, -1), STRIPE),
-                ("LINEBELOW", (0, 0), (-1, -1), 0.8, ACCENT),
+                ("LINEBEFORE", (0, 0), (0, 0), 5, ACCENT),
+                ("LINEBELOW", (0, 0), (-1, -1), 2, colors.HexColor("#d4873b")),
                 ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                 ("LEFTPADDING", (0, 0), (-1, -1), 12),
                 ("RIGHTPADDING", (0, 0), (-1, -1), 12),
@@ -432,6 +436,22 @@ def pdf_metadata(metadata, style, width):
         for i, (key, _) in enumerate(metadata)
         if "(VNĐ)" in key
     )
+    for index, (key, value) in enumerate(metadata):
+        if key == "Trạng thái":
+            cancelled = (
+                "CANCELLED" in str(value)
+                or "KHÔNG THÀNH" in str(value)
+                or "HẾT HẠN" in str(value)
+                or "QUÁ HẠN" in str(value)
+            )
+            commands.append(
+                (
+                    "BACKGROUND",
+                    (0, index),
+                    (-1, index),
+                    colors.HexColor("#f8eaea" if cancelled else "#e8f1ec"),
+                )
+            )
     table.setStyle(TableStyle(commands))
     return table
 
@@ -449,7 +469,7 @@ def render_pdf(document) -> bytes:
         story.append(Spacer(1, 14))
         right = ParagraphStyle("DocumentNumber", parent=style, alignment=2)
         centred = ParagraphStyle("DocumentIndex", parent=style, alignment=1)
-        head = ParagraphStyle("DocumentTableHead", parent=style, fontSize=8, textColor=ACCENT)
+        head = ParagraphStyle("DocumentTableHead", parent=style, fontSize=8, textColor=colors.white)
         data = [
             [
                 Paragraph(
@@ -458,27 +478,46 @@ def render_pdf(document) -> bytes:
                 for i, value in enumerate(HEADINGS)
             ]
         ]
-        data += [
-            [
-                Paragraph(escape(str(value)), right if i > 2 else centred if i == 0 else style)
-                for i, value in enumerate(row)
-            ]
-            for row in rows
-        ]
+        for row in rows:
+            chunks = []
+            for value in row[1:]:
+                text, parts = str(value), []
+                while text:
+                    end = min(120, len(text))
+                    newline = text.find("\n", 0, end)
+                    if newline >= 0:
+                        end = newline + 1
+                    elif end < len(text):
+                        boundary = text.rfind(" ", 0, end)
+                        if boundary > 0:
+                            end = boundary + 1
+                    parts.append(text[:end])
+                    text = text[end:]
+                chunks.append(parts or [""])
+            for part, values in enumerate(zip_longest(*chunks, fillvalue=""), 1):
+                continuation = row[0] if part == 1 else f"{row[0]}.{part}"
+                data.append(
+                    [
+                        Paragraph(
+                            escape(str(value)).replace("\n", "<br/>"),
+                            right if i > 2 else centred if i == 0 else style,
+                        )
+                        for i, value in enumerate([continuation, *values])
+                    ]
+                )
         table = LongTable(
             data,
             colWidths=[30, 160, 40, 65, 95, width - 390],
             repeatRows=1,
             hAlign="LEFT",
-            # Keep ordinary line items intact; still allow exceptionally tall names to continue.
-            splitInRow=140,
+            splitInRow=0,
         )
         table.setStyle(
             TableStyle(
                 [
                     ("LINEBELOW", (0, 0), (-1, 0), 0.7, ACCENT),
                     ("LINEBELOW", (0, 1), (-1, -1), 0.3, RULE),
-                    ("BACKGROUND", (0, 0), (-1, 0), STRIPE),
+                    ("BACKGROUND", (0, 0), (-1, 0), ACCENT),
                     ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, STRIPE]),
                     ("VALIGN", (0, 0), (-1, -1), "TOP"),
                     ("TOPPADDING", (0, 0), (-1, -1), 7),
@@ -487,6 +526,27 @@ def render_pdf(document) -> bytes:
             )
         )
         story.append(table)
+        total = Table(
+            [
+                [
+                    Paragraph("Tổng tiền (VNĐ)", style),
+                    Paragraph(number(document["totalAmount"]), right),
+                ]
+            ],
+            colWidths=[width * 0.6, width * 0.4],
+            hAlign="LEFT",
+        )
+        total.setStyle(
+            TableStyle(
+                [
+                    ("BACKGROUND", (0, 0), (-1, -1), STRIPE),
+                    ("LINEABOVE", (0, 0), (-1, 0), 1.2, ACCENT),
+                    ("TOPPADDING", (0, 0), (-1, -1), 8),
+                    ("BOTTOMPADDING", (0, 0), (-1, -1), 8),
+                ]
+            )
+        )
+        story.append(total)
     roles = SIGNATURES if document["kind"] == "PAYMENT_RECEIPT" else GOODS_SIGNATURES
     centred = ParagraphStyle("Signature", parent=style, alignment=1)
     hint = ParagraphStyle("SignatureHint", parent=centred, fontSize=8, textColor=MUTED)
