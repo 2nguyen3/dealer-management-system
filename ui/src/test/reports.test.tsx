@@ -28,6 +28,16 @@ import {
 import * as api from '../lib/api'
 import { formatVND } from '../lib/formatters'
 import * as exports from '../features/reports/export'
+import { toast } from 'sonner'
+
+vi.mock('sonner', () => ({
+  toast: {
+    loading: vi.fn(() => 202),
+    success: vi.fn(),
+    error: vi.fn(),
+    dismiss: vi.fn(),
+  },
+}))
 import { huge, reportFixture } from './reportFixtures'
 
 const auth = vi.hoisted(() => ({
@@ -135,6 +145,7 @@ describe('authoritative reports', { timeout: 20000 }, () => {
   afterEach(() => vi.unstubAllGlobals())
   beforeEach(() => {
     vi.restoreAllMocks()
+    vi.clearAllMocks()
     pickerRows = []
     auth.user = { id: '1' }
     auth.allowedFunctions = ['reports.read', 'sales.read', 'debt.read']
@@ -907,13 +918,29 @@ describe('authoritative reports', { timeout: 20000 }, () => {
       expect(exportTrigger().disabled).toBe(true)
       expect(exportTrigger().getAttribute('title')).toContain('Đang xuất')
       expect(reportCalls()).toHaveLength(1)
+      expect(toast.loading).toHaveBeenCalledWith(
+        'Đang xuất toàn bộ kết quả đã lọc...',
+      )
+      expect(
+        screen.queryByText('Đang xuất toàn bộ kết quả đã lọc...'),
+      ).toBeNull()
       await act(async () => {
         finish()
       })
-      await screen.findByText('Đã tải tệp báo cáo toàn bộ kết quả đã lọc.')
+      await waitFor(() =>
+        expect(toast.success).toHaveBeenCalledWith('Đã tải tệp báo cáo.', {
+          id: 202,
+        }),
+      )
+      expect(
+        screen.queryByText('Đã tải tệp báo cáo toàn bộ kết quả đã lọc.'),
+      ).toBeNull()
       download.mockRejectedValueOnce(new Error('HTTP 406'))
       await exportAs(format)
-      await screen.findByText('HTTP 406')
+      await waitFor(() =>
+        expect(toast.error).toHaveBeenCalledWith('HTTP 406', { id: 202 }),
+      )
+      expect(screen.queryByText('HTTP 406')).toBeNull()
       expect(download).toHaveBeenCalledTimes(2)
     },
   )
@@ -930,6 +957,8 @@ describe('authoritative reports', { timeout: 20000 }, () => {
     auth.allowedFunctions = []
     view.rerender(<ReportsPage />)
     expect(signal.aborted).toBe(true)
+    expect(toast.dismiss).toHaveBeenCalledWith(202)
+    expect(toast.success).not.toHaveBeenCalled()
     expect(screen.queryByText('Đại lý nguồn')).toBeNull()
   })
 })
