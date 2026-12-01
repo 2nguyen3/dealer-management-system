@@ -1,5 +1,5 @@
 import { Eye, KeyRound, Plus, RefreshCw, Trash2, UserX } from 'lucide-react'
-import { notifyNextStep } from '../../components/guide/notifyNextStep'
+import { notifyOperation } from '../../components/guide/notifyNextStep'
 import { masterNotice } from '../guide/workflows'
 import {
   useEffect,
@@ -207,7 +207,6 @@ export function MasterPage({ config }: { config: MasterConfig }) {
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const [version, setVersion] = useState(0)
   const intent = useRef(new Intent())
   useEffect(() => {
@@ -249,7 +248,6 @@ export function MasterPage({ config }: { config: MasterConfig }) {
     event.preventDefault()
     if (busy || !canManage || (!creating && !detail?.etag)) return
     setError('')
-    setNotice('')
     try {
       const body: Row = {}
       for (const field of config.fields) {
@@ -288,8 +286,7 @@ export function MasterPage({ config }: { config: MasterConfig }) {
         },
         false,
       )
-      setNotice(creating ? t('Đã thêm mới.') : t('Đã lưu thay đổi.'))
-      notifyNextStep(masterNotice(config.path, creating))
+      notifyOperation(masterNotice(config.path, creating))
       setCreating(false)
       setSelected('')
       setDetail(null)
@@ -312,7 +309,6 @@ export function MasterPage({ config }: { config: MasterConfig }) {
       return
     setBusy(true)
     setError('')
-    setNotice('')
     try {
       await intent.current.send(
         `${config.path}/${selected}${name === 'delete' ? '' : `/${name}`}`,
@@ -327,13 +323,14 @@ export function MasterPage({ config }: { config: MasterConfig }) {
         },
         name === 'terminate',
       )
-      setNotice(
-        name === 'password-reset'
-          ? t(
-              'Đã đặt lại mật khẩu và đăng xuất các phiên cũ. Tài khoản đang khóa vẫn giữ trạng thái khóa.',
-            )
-          : t('Đã thực hiện thao tác.'),
-      )
+      notifyOperation({
+        done:
+          name === 'password-reset'
+            ? t(
+                'Đã đặt lại mật khẩu và đăng xuất các phiên cũ. Tài khoản đang khóa vẫn giữ trạng thái khóa.',
+              )
+            : t('Đã thực hiện thao tác.'),
+      })
       setSelected('')
       setDetail(null)
       setPassword('')
@@ -496,11 +493,6 @@ export function MasterPage({ config }: { config: MasterConfig }) {
     error && !creating && !selected ? (
       <Alert key="error" type="error">
         {error}
-      </Alert>
-    ) : null,
-    notice ? (
-      <Alert key="notice" type="success">
-        {notice}
       </Alert>
     ) : null,
     list.error ? (
