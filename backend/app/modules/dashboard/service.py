@@ -7,6 +7,7 @@ from app.modules.auth.service import AuthService, utc_now
 from app.modules.auth.tokens import decode_access_token
 from app.modules.dashboard.repository import DashboardRepository
 from app.modules.dashboard.schemas import DashboardFilters, DashboardResponse, Month
+from app.modules.reports.service import REPORTS, ReportService
 
 DRAFT_READERS = {
     "stockReceipts": {"stock.receipt.prepare", "stock.receipt.post"},
@@ -22,6 +23,13 @@ SECTION_READERS = {
 }
 # Any section reader is admitted; every section is then projected by its own readers.
 ADMISSION = tuple(sorted(set().union(*SECTION_READERS.values())))
+REPORT_READERS = {
+    "sales": {"reports.read", "sales.read"},
+    "product-sales": {"reports.read", "sales.read"},
+    "debt": {"reports.read", "debt.read"},
+    "collections": {"reports.read", "debt.read"},
+    "inventory": {"reports.read"},
+}
 
 
 def month_bounds(month):
@@ -51,6 +59,13 @@ class DashboardService:
         self.limiter = limiter
 
     def get(self, token, month, filters=None):
+        return self._read(token, month, filters, exporting=False)
+
+    def get_export(self, token, month, filters=None):
+        """Materialize authorized datasets together, releasing the DB before rendering."""
+        return self._read(token, month, filters, exporting=True)
+
+    def _read(self, token, month, filters, *, exporting):
         bounds, months = month_bounds(month)
         try:
             filters = DashboardFilters.model_validate(filters or {})
@@ -68,6 +83,8 @@ class DashboardService:
                 principal = auth.authenticate(token)
                 allowed = frozenset(auth.get_current_user(principal).allowedFunctions)
                 if not allowed.intersection(ADMISSION):
+                    raise AuthError(403, "FORBIDDEN", "Permission denied")
+                if exporting and "reports.read" not in allowed:
                     raise AuthError(403, "FORBIDDEN", "Permission denied")
                 if self.limiter is not None:
                     self.limiter(principal.user_id)
@@ -89,4 +106,32 @@ class DashboardService:
                             [key for key, codes in DRAFT_READERS.items() if allowed & codes],
                             **scope,
                         )
-                return DashboardResponse.model_validate(result)
+                snapshot = DashboardResponse.model_validate(result)
+                if not exporting:
+                    return snapshot
+                # ReportService is a projection-only reader, not an auth boundary. Its
+                # export path uses one complete statement per kind and the exact same
+                # filter/row/totals validation as the report endpoint, without cursors.
+                reports = {}
+                reader = ReportService(session, codec=None)
+                selected = filters.model_dump(exclude_none=True)
+                for kind, readers in REPORT_READERS.items():
+                    if not readers <= allowed:
+                        continue
+                    supported = REPORTS[kind].filters.model_fields
+                    report = reader.read(
+                        kind,
+                        bounds["start"],
+                        bounds["end"],
+                        filters={key: value for key, value in selected.items() if key in supported},
+                        export=True,
+                    )
+                    # Statement clocks differ, but all rows share this transaction's
+                    # MVCC snapshot. Publish one point-in-time label across the file.
+                    report["period"]["generatedAt"] = snapshot.model_dump(mode="json")["asOf"]
+                    reports[kind] = report
+                return {
+                    "snapshot": snapshot.model_dump(mode="json"),
+                    "filters": filters.model_dump(mode="json", exclude_none=True),
+                    "reports": reports,
+                }
