@@ -7,6 +7,7 @@ import { apiFetch } from '../../lib/api'
 import { PasswordToggle } from './PasswordToggle'
 import { useAuth } from './useAuth'
 import { t } from '@/lib/i18n/core'
+import { toast } from 'sonner'
 
 export interface ChangePasswordModalProps {
   isOpen: boolean
@@ -70,6 +71,7 @@ export function ChangePasswordModal({
       })
 
       setIsSuccess(true)
+      toast.success(t('Đổi mật khẩu thành công'))
       setTimeout(async () => {
         await logout()
       }, 1500)
@@ -99,11 +101,11 @@ export function ChangePasswordModal({
       maxWidth="sm"
     >
       {isSuccess ? (
-        <Alert type="success" title={t('Đổi mật khẩu thành công')}>
+        <p role="status" className="text-sm text-muted-foreground">
           {t(
             'Mật khẩu của bạn đã được cập nhật. Bạn sẽ được chuyển về màn hình đăng nhập...',
           )}
-        </Alert>
+        </p>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {errorMessage && <Alert type="error">{errorMessage}</Alert>}
