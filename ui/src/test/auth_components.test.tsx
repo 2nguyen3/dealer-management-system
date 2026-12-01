@@ -8,10 +8,17 @@ import { LoginPage } from '../features/authentication/LoginPage'
 import { ResetPasswordPage } from '../features/authentication/ResetPasswordPage'
 import { clearSession } from '../features/authentication/session'
 
+const success = vi.hoisted(() => vi.fn())
+vi.mock('sonner', async (original) => {
+  const actual = await original<typeof import('sonner')>()
+  return { ...actual, toast: Object.assign(actual.toast, { success }) }
+})
+
 describe('Authentication Components', () => {
   beforeEach(() => {
     clearSession()
     vi.restoreAllMocks()
+    success.mockClear()
     window.history.replaceState(null, '', '/')
   })
 
@@ -192,7 +199,13 @@ describe('Authentication Components', () => {
         screen.getByRole('button', { name: /Gửi yêu cầu đặt lại/i }),
       )
 
-      expect(await screen.findByText(/Đã ghi nhận yêu cầu/i)).toBeDefined()
+      await waitFor(() =>
+        expect(success).toHaveBeenCalledExactlyOnceWith('Đã ghi nhận yêu cầu'),
+      )
+      expect(
+        screen.getByText(/^Nếu địa chỉ email tồn tại trên hệ thống/),
+      ).toBeTruthy()
+      expect(document.querySelector('[data-slot="alert"]')).toBeNull()
     })
   })
 

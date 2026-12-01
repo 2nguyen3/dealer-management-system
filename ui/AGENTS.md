@@ -90,6 +90,14 @@ progress/success/errors use one scoped Sonner toast rather than inline status
 banners. Keep blocking data and field-validation errors inline. Reports adapt KPI
 columns to their real count; legends must wrap long values without page overflow.
 
+Operation confirmations across CRUD/admin/document workbenches are toast-only:
+use `notifyOperation` for one mandatory confirmation, with optional next-step
+guidance when hints are enabled and a normal toast when hints are off. Do not also
+render an inline success Alert. Partial draft-save/post failures use a warning
+toast and retain the actionable inline error; blocking field/data errors stay
+inline. Authentication completion instructions remain plain content with a toast,
+not a green notification strip. Real business status badges remain unchanged.
+
 ## Project purpose and current state
 
 **Agentra** is the app name. DMS means **Dealer Management System**, for managing the

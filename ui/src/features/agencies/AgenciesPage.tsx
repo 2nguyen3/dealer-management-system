@@ -11,7 +11,7 @@ import {
   Tags,
   Trash2,
 } from 'lucide-react'
-import { notifyNextStep } from '../../components/guide/notifyNextStep'
+import { notifyOperation } from '../../components/guide/notifyNextStep'
 import { t } from '../../lib/i18n/core'
 import {
   useCallback,
@@ -84,7 +84,11 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
   const [agencies, setAgencies] = useState<Agency[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [successNotice, setSuccessNotice] = useState<string | null>(null)
+  const [wardVersion, setWardVersion] = useState(0)
+  function notifyAgencyOperation(step: Parameters<typeof notifyOperation>[0]) {
+    setWardVersion((version) => version + 1)
+    notifyOperation(step)
+  }
 
   // Filters
   const [search, setSearch] = useState('')
@@ -223,7 +227,7 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
       .then(setWards)
       .catch(() => {})
     return () => controller.abort()
-  }, [successNotice])
+  }, [wardVersion])
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -318,8 +322,7 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
         },
       })
       setIsCreateOpen(false)
-      setSuccessNotice(t('Đã tiếp nhận đại lý mới thành công.'))
-      notifyNextStep({
+      notifyAgencyOperation({
         done: t('Đã tiếp nhận đại lý {name}.', { name: formName.trim() }),
         next: t(
           'Đại lý đã hoạt động. Bước tiếp: lập phiếu xuất hàng cho đại lý trong hạn mức nợ của loại đại lý.',
@@ -414,7 +417,7 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
         },
       })
       setEditAgency(null)
-      setSuccessNotice(t('Đã cập nhật hồ sơ đại lý thành công.'))
+      notifyAgencyOperation({ done: t('Đã cập nhật hồ sơ đại lý thành công.') })
       invalidateCache('/agencies')
       void loadAgencies()
     } catch (err: unknown) {
@@ -487,7 +490,9 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
         },
       })
       setTerminateAgency(null)
-      setSuccessNotice(t('Đã ngừng hợp tác với đại lý thành công.'))
+      notifyAgencyOperation({
+        done: t('Đã ngừng hợp tác với đại lý thành công.'),
+      })
       invalidateCache('/agencies')
       void loadAgencies()
     } catch (err: unknown) {
@@ -538,9 +543,9 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
         ifMatch: deleteAgency.etag,
       })
       setDeleteAgency(null)
-      setSuccessNotice(
-        `${t('Đại lý')} ${deleteAgency.agency.code}: ${t('Xóa')}.`,
-      )
+      notifyAgencyOperation({
+        done: `${t('Đại lý')} ${deleteAgency.agency.code}: ${t('Xóa')}.`,
+      })
       invalidateCache('/agencies')
       void loadAgencies()
     } catch (err) {
@@ -671,9 +676,8 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
         </div>
       )}
 
-      {(successNotice || error) && (
+      {error && (
         <div className="space-y-3">
-          {successNotice && <Alert type="success">{successNotice}</Alert>}
           {error && <Alert type="error">{error}</Alert>}
         </div>
       )}

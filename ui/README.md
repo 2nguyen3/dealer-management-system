@@ -94,6 +94,13 @@ pages. The server renders vector KPI/charts, full trend/matrix tables and every
 permitted detail row across pages. Dirty filters, changing scope and lost permissions
 prevent stale downloads. Export progress/success/errors update one Sonner toast,
 not a banner inside the report. Persistent field/data errors remain inline.
+The same toast-only confirmation rule applies to account/catalogue saves, agency
+actions, permissions, rules and document operations. `notifyOperation` always
+confirms success exactly once even when next-step hints are disabled; optional
+guidance does not create a second toast or an inline success strip. Partial saves
+are warnings, never full-success confirmations. Auth completion pages keep their
+necessary instructions and links as plain content. Business status pills are data,
+not notifications, and remain visible.
 Report KPI and chart layouts use their actual content count and container width;
 five product-sales KPIs fit one row when space permits and wrap into balanced rows
 without invented or empty tiles. Long legend values wrap instead of widening the page.
@@ -170,6 +177,10 @@ and safe result rendering without calling a live model or writing business data.
 widths without resize-triggered requests. `node src/test/dashboard_pdf_browser.cjs`
 checks dirty-filter locking, a single PDF request matching the displayed scope,
 toast-only completion and absence of client pagination/fan-out.
+`node src/test/operation_toasts_browser.cjs` reproduces account editing in Vietnamese
+and English with hints on/off, using intercepted API fixtures only. It checks one
+PATCH with the original ETag, one toast, no inline success strip and no narrow-page
+overflow; it never changes a real account.
 `node src/test/dashboard_filters_browser.cjs` checks real server-to-screen changes:
 agency/product selections change KPI, trend and chart data; Clear restores the
 unfiltered snapshot; staging, identical Apply and resize do not refetch. It verifies

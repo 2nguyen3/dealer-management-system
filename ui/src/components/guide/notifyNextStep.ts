@@ -54,3 +54,9 @@ export function notifyNextStep({ done, next, to }: NextStep): boolean {
   })
   return true
 }
+
+/** Operation confirmation is mandatory; only the optional guidance obeys hints. */
+export function notifyOperation(step: NextStep): void {
+  if (!step.done.trim()) return
+  if (!notifyNextStep(step)) toast.success(step.done)
+}

@@ -9,6 +9,7 @@ import { apiFetch } from '../../lib/api'
 import { AuthLayout } from './AuthLayout'
 import { PasswordToggle } from './PasswordToggle'
 import { t } from '@/lib/i18n/core'
+import { toast } from 'sonner'
 
 export function ResetPasswordPage() {
   const [token] = useState<string | null>(() => {
@@ -95,6 +96,7 @@ export function ResetPasswordPage() {
         requiresAuth: false,
       })
       setIsSuccess(true)
+      toast.success(t('Đặt lại mật khẩu thành công'))
     } catch (err: unknown) {
       const errorObj = err as { code?: string; message?: string }
       if (
@@ -130,11 +132,11 @@ export function ResetPasswordPage() {
               <CircleCheck className="size-6" />
             </span>
           </div>
-          <Alert type="success" title={t('Đặt lại mật khẩu thành công')}>
+          <p role="status" className="text-sm text-muted-foreground">
             {t(
               'Mật khẩu mới của bạn đã được cập nhật thành công. Vui lòng đăng nhập bằng mật khẩu mới.',
             )}
-          </Alert>
+          </p>
           <ShadcnButton asChild size="lg" className="w-full">
             <Link to="/login">
               <LogIn aria-hidden="true" />

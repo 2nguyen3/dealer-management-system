@@ -718,8 +718,16 @@ describe('authoritative reports', { timeout: 20000 }, () => {
     fireEvent.click(trigger)
     for (let offset = 0; offset < 51; offset += 20) {
       await screen.findByRole('checkbox', { name: `Hàng ${offset + 1}` })
-      for (let n = offset + 1; n <= Math.min(offset + 20, 51); n++)
-        fireEvent.click(screen.getByRole('checkbox', { name: `Hàng ${n}` }))
+      const checkboxes = new Map(
+        screen
+          .getAllByRole('checkbox')
+          .map((element) => [element.textContent, element]),
+      )
+      for (let n = offset + 1; n <= Math.min(offset + 20, 51); n++) {
+        const checkbox = checkboxes.get(`Hàng ${n}`)
+        expect(checkbox).toBeDefined()
+        fireEvent.click(checkbox!)
+      }
       if (offset < 40)
         fireEvent.click(
           within(screen.getByRole('dialog', { name: 'Mặt hàng' })).getByRole(

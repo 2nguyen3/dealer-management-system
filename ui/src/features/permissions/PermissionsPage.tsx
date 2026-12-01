@@ -5,7 +5,7 @@ import {
   ShieldOff,
   ShieldQuestion,
 } from 'lucide-react'
-import { notifyNextStep } from '../../components/guide/notifyNextStep'
+import { notifyOperation } from '../../components/guide/notifyNextStep'
 import { t } from '../../lib/i18n/core'
 import { useRef, useState, type ReactNode } from 'react'
 import { PageHeader } from '../../components/blocks/PageHeader'
@@ -104,7 +104,6 @@ export function PermissionsPage() {
   const [busy, setBusy] = useState(false)
   const busyRef = useRef(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
   const intent = useRef(new Intent())
   const inspect = async (fn: Row) => {
     if (busyRef.current || !hasPermission('permissions.manage')) return
@@ -161,7 +160,6 @@ export function PermissionsPage() {
     busyRef.current = true
     setBusy(true)
     setError('')
-    setNotice('')
     try {
       const response = await intent.current.send<unknown>(
         `/user-groups/${pair.group}/permissions/${pair.fn}`,
@@ -183,10 +181,7 @@ export function PermissionsPage() {
       })
       invalidateCache(`/user-groups/${pair.group}/permissions`)
       setGrantsVersion((value) => value + 1)
-      setNotice(
-        t('Máy chủ đã cập nhật quyền. Đang tải lại quyền của phiên hiện tại.'),
-      )
-      notifyNextStep({
+      notifyOperation({
         done: t('Đã cập nhật quyền của nhóm.'),
         next: t(
           'Quyền có hiệu lực ở thao tác tiếp theo của mọi tài khoản trong nhóm; menu của họ đổi theo quyền mới.',
@@ -224,10 +219,9 @@ export function PermissionsPage() {
           </InfoHint>
         }
       />
-      {(error || notice || list.error) && (
+      {(error || list.error) && (
         <div className="space-y-3">
           {error && <Alert type="error">{error}</Alert>}
-          {notice && <Alert type="success">{notice}</Alert>}
           {list.error && <Alert type="error">{list.error}</Alert>}
         </div>
       )}

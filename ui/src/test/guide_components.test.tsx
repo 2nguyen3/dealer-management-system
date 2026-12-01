@@ -8,6 +8,7 @@ import {
   GUIDE_TOASTER,
   NEXT_STEP_DURATION,
   notifyNextStep,
+  notifyOperation,
   registerGuideNavigator,
 } from '../components/guide/notifyNextStep'
 import {
@@ -247,6 +248,25 @@ describe('next-step hints and toasts', () => {
     expect(notifyNextStep({ done: '   ' })).toBe(false)
     setHintsEnabled(false)
     expect(notifyNextStep({ done: 'Đã lưu.' })).toBe(false)
+    expect(success).not.toHaveBeenCalled()
+  })
+
+  it.each([true, false])(
+    'shows exactly one operation toast with hints=%s',
+    (enabled) => {
+      setHintsEnabled(enabled)
+      notifyOperation({ done: 'Đã lưu.', next: 'Kiểm tra danh sách.' })
+      expect(success).toHaveBeenCalledTimes(1)
+      if (enabled)
+        expect(success.mock.calls[0]![1]).toMatchObject({
+          toasterId: GUIDE_TOASTER,
+        })
+      else expect(success).toHaveBeenCalledExactlyOnceWith('Đã lưu.')
+    },
+  )
+
+  it('does not turn a blank operation into an empty toast', () => {
+    notifyOperation({ done: '   ' })
     expect(success).not.toHaveBeenCalled()
   })
 })

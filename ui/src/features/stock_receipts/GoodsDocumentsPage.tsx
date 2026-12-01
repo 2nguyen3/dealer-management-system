@@ -14,14 +14,14 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { PageHeader } from '../../components/blocks/PageHeader'
 import { Skeleton } from '../../components/shadcn/skeleton'
 import { Button as ShadcnButton } from '../../components/shadcn/button'
-import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { ErrorNotice } from '../../components/guide/ErrorNotice'
 import { SafeLink } from '../../components/guide/SafeLink'
 import { LockedButton } from '../../components/guide/LockedButton'
 import { NextActionCallout } from '../../components/guide/NextActionCallout'
-import { notifyNextStep } from '../../components/guide/notifyNextStep'
+import { notifyOperation } from '../../components/guide/notifyNextStep'
+import { toast } from 'sonner'
 import { WorkflowSteps } from '../../components/guide/WorkflowSteps'
 import { t } from '../../lib/i18n/core'
 import { ApiError, apiFetch } from '../../lib/api'
@@ -162,7 +162,6 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
   const [detailError, setDetailError] = useState<string | null>(null)
   const [detailFailure, setDetailFailure] = useState<unknown>(null)
   const [detailLoading, setDetailLoading] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
   const [form, setForm] = useState<{
     mode: FormMode
     initial: DocumentForm
@@ -278,12 +277,13 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
       setBalanceVersion((value) => value + 1)
   }
 
-  async function post(id: string, etag: string, code: string) {
+  async function post(id: string, etag: string, code: string, announce = true) {
     const result = await mutation.run(`${config.path}/${id}/post`, {
       ifMatch: etag,
     })
     const doc = parseDocument(result.data)
-    notifyNextStep(documentNotice('post', kind, doc.code || code))
+    if (announce)
+      notifyOperation(documentNotice('post', kind, doc.code || code))
     return { doc, etag: result.etag }
   }
 
@@ -291,7 +291,7 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
   function collect(doc: DocumentDetail) {
     const amount = receiptAmountAfterIssue(doc.totalAmount, doc.agencyDebt)
     if (!doc.agencyId || amount === null) {
-      setNotice(
+      toast.info(
         t(
           'Đã ghi sổ {code}. Đại lý không còn nợ nên không cần lập phiếu thu.',
           {
@@ -301,6 +301,7 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
       )
       return
     }
+    notifyOperation(documentNotice('post', kind, doc.code))
     navigate(receiptFormLink(doc.agencyId, amount))
   }
 
@@ -334,36 +335,35 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
       setForm(null)
       let postFailure: unknown = null
       if (mode === 'correct') {
-        notifyNextStep(documentNotice('correct', kind, saved.code))
-        setNotice(
-          t('Đã hủy {old} và lập {code} thay thế.', {
+        notifyOperation({
+          ...documentNotice('correct', kind, saved.code),
+          done: t('Đã hủy {old} và lập {code} thay thế.', {
             old: form.doc?.code ?? '',
             code: saved.code,
           }),
-        )
+        })
       } else if (postNow) {
         try {
           if (!result.etag)
             throw new Error(t('Cần tải lại chứng từ trước khi ghi sổ.'))
           await post(saved.id, result.etag, saved.code)
-          setNotice(t('Đã lưu và ghi sổ {code}.', { code: saved.code }))
         } catch (error) {
           postFailure = error
-          setNotice(
+          toast.warning(
             t('Đã lưu nháp {code} nhưng chưa ghi sổ được.', {
               code: saved.code,
             }),
           )
         }
       } else {
-        notifyNextStep(
-          documentNotice(
+        notifyOperation({
+          ...documentNotice(
             mode === 'edit' ? 'update' : 'create',
             kind,
             saved.code,
           ),
-        )
-        setNotice(t('Đã lưu nháp {code}.', { code: saved.code }))
+          done: t('Đã lưu nháp {code}.', { code: saved.code }),
+        })
       }
       for (const prefix of affected[kind]) invalidateCache(prefix)
       setVersion((value) => value + 1)
@@ -406,7 +406,7 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
       setHandoff(created)
       for (const prefix of ['/online-payments', '/agencies'])
         invalidateCache(prefix)
-      notifyNextStep({
+      notifyOperation({
         done: t('Đã tạo giao dịch chuyển khoản VNPAY.'),
         next: t(
           'Bước tiếp: gửi mã QR hoặc phiếu báo PDF cho đại lý. Phiếu thu được lập tự động khi tiền về.',
@@ -423,11 +423,15 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
     if (!detail?.etag || mutation.busy || !canPost || exceedsDebt) return
     setDetailError(null)
     try {
-      const posted = await post(detail.doc.id, detail.etag, detail.doc.code)
+      const posted = await post(
+        detail.doc.id,
+        detail.etag,
+        detail.doc.code,
+        then === 'stay',
+      )
       setConfirm(null)
       refresh()
       if (then === 'collect') collect(posted.doc)
-      else setNotice(t('Đã ghi sổ {code}.', { code: posted.doc.code }))
     } catch (error) {
       setConfirm(null)
       if (kind === 'PAYMENT_RECEIPT' && isPaymentRuleConflict(error)) refresh()
@@ -446,8 +450,10 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
         method: 'DELETE',
         ifMatch: detail.etag,
       })
-      notifyNextStep(documentNotice('delete', kind, detail.doc.code))
-      setNotice(t('Đã xóa nháp {code}.', { code: detail.doc.code }))
+      notifyOperation({
+        ...documentNotice('delete', kind, detail.doc.code),
+        done: t('Đã xóa nháp {code}.', { code: detail.doc.code }),
+      })
       setConfirm(null)
       setSelected(null)
       setDetail(null)
@@ -475,8 +481,10 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
         },
       )
       const doc = parseDocument(result.data)
-      notifyNextStep(documentNotice('cancel', kind, doc.code))
-      setNotice(t('Đã hủy {code}.', { code: doc.code }))
+      notifyOperation({
+        ...documentNotice('cancel', kind, doc.code),
+        done: t('Đã hủy {code}.', { code: doc.code }),
+      })
       setCancelOpen(false)
       refresh()
     } catch (error) {
@@ -626,7 +634,6 @@ function WorkbenchScreen({ kind }: { kind: DocumentKind }) {
           </>
         }
       />
-      {notice && <Alert type="success">{notice}</Alert>}
       <DocumentList
         kind={kind}
         version={version}

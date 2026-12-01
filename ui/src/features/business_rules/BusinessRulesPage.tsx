@@ -1,5 +1,5 @@
 import { Calculator, MapPin, RefreshCw, Save } from 'lucide-react'
-import { notifyNextStep } from '../../components/guide/notifyNextStep'
+import { notifyOperation } from '../../components/guide/notifyNextStep'
 import { WorkflowSteps } from '../../components/guide/WorkflowSteps'
 import { t } from '../../lib/i18n/core'
 import { dirtyRules, ruleSteps } from '../guide/workflows'
@@ -106,7 +106,7 @@ export function BusinessRulesPage() {
           'Đã cập nhật quy định. Đơn giá trên các phiếu xuất đã ghi sổ không thay đổi.',
         ),
       )
-      notifyNextStep({
+      notifyOperation({
         done: t('Đã lưu quy định mới.'),
         next: t(
           'Phiếu xuất ghi sổ từ bây giờ dùng tỷ lệ giá bán mới; tiếp nhận đại lý dùng giới hạn mới.',
@@ -132,10 +132,9 @@ export function BusinessRulesPage() {
           </InfoHint>
         }
       />
-      {(error || notice) && (
+      {error && (
         <div className="space-y-3">
           {error && <Alert type="error">{error}</Alert>}
-          {notice && <Alert type="success">{notice}</Alert>}
         </div>
       )}
       {canManage && (
