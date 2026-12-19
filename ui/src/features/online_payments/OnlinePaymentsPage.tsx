@@ -1,6 +1,4 @@
 import {
-  ArrowLeft,
-  ArrowRight,
   BadgeCheck,
   CircleCheck,
   CircleX,
@@ -21,24 +19,21 @@ import {
   useEffectEvent,
   useRef,
   useState,
-  type FormEvent,
   type ReactNode,
 } from 'react'
-import { CheckoutActions, CheckoutLink, CheckoutQr } from './CheckoutParts'
+import { CheckoutLink, CheckoutQr } from './CheckoutParts'
 import { useSearchParams } from 'react-router'
 import { DateField } from '@/components/blocks/DateField'
 import { PageHeader } from '@/components/blocks/PageHeader'
 import { SortableHeader } from '@/components/data/SortControls'
 import { nextSort, useSort } from '@/components/data/sorting'
 import { CountUp } from '@/components/motion/Motion'
-import { Badge as ShadcnBadge } from '@/components/shadcn/badge'
 import { Button as ShadcnButton } from '@/components/shadcn/button'
 import {
   Popover,
   PopoverContent,
   PopoverTrigger,
 } from '@/components/shadcn/popover'
-import { Separator } from '@/components/shadcn/separator'
 import { Skeleton } from '@/components/shadcn/skeleton'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
@@ -61,10 +56,8 @@ import {
   dateRangeParams,
   id,
   Intent,
-  isPaymentRuleConflict,
   message,
   page,
-  positiveMoney,
   record,
   text,
   type Row,
@@ -74,7 +67,6 @@ import { PdfButton } from '../payment_receipts/PdfButton'
 import {
   ActionBar,
   FilterBar,
-  FormActions,
   SectionCard,
   TableCard,
   TableSkeleton,
@@ -85,18 +77,14 @@ import { PageSummary } from '../payment_receipts/PageSummary'
 import { useSourcePage } from '../payment_receipts/useSourcePage'
 import {
   checkoutUrl,
-  onlineAmountError,
   payment,
   paymentFlowSteps,
   PAYMENT_STATUSES,
 } from './paymentFlow'
-import { DebtPanel } from '../document_history/DebtPanel'
 import { documentLink } from '../document_history/documentContracts'
-import { useAgencyBalance } from '../document_history/useRecords'
 import { SafeLink } from '@/components/guide/SafeLink'
 import { usePathAllowed } from '../guide/usePathAllowed'
 
-const AMOUNT = /^[1-9][0-9]{0,17}$/
 const STATUS_COLORS: Record<string, string> = {
   PENDING: 'var(--warning)',
   SUCCESS: 'var(--success)',
@@ -105,9 +93,6 @@ const STATUS_COLORS: Record<string, string> = {
 }
 /** Server sort enum for GET /online-payments: createdAt, id (±). */
 const DEFAULT_SORT = '-createdAt'
-const WIZARD = [t('Thông tin'), t('Xác nhận'), t('Thanh toán')] as const
-type CreateStep = 'form' | 'confirm' | 'handoff'
-
 function optionalDateTime(value: unknown, fallback: string): string {
   return typeof value === 'string' && value ? formatDateTime(value) : fallback
 }
@@ -156,17 +141,8 @@ export function OnlinePaymentsPage() {
   const [events, setEvents] = useState<Row[]>([])
   const [eventsMore, setEventsMore] = useState(false)
   const [version, setVersion] = useState(0)
-  const [open, setOpen] = useState(false)
-  const [createStep, setCreateStep] = useState<CreateStep>('form')
-  const [agencyId, setAgencyId] = useState('')
-  const [agencyLabel, setAgencyLabel] = useState('')
-  const [amount, setAmount] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
-  const [pendingSetupId, setPendingSetupId] = useState<string | null>(null)
-  const [balanceVersion, setBalanceVersion] = useState(0)
-  const agency = useAgencyBalance(open ? agencyId : '', balanceVersion)
   const pathAllowed = usePathAllowed()
   const intent = useRef(new Intent())
   const reloadList = useEffectEvent(() => {
@@ -261,98 +237,6 @@ export function OnlinePaymentsPage() {
     }
   }, [selected, version, canManage])
 
-  /** Opens the create flow; an accepted (202) setup resumes at confirmation. */
-  const openCreate = () => {
-    setError('')
-    setBalanceVersion((value) => value + 1)
-    if (!pendingSetupId) setNotice('')
-    setCreateStep(pendingSetupId ? 'confirm' : 'form')
-    setOpen(true)
-  }
-
-  const closeCreate = () => {
-    setOpen(false)
-    if (createStep === 'handoff') {
-      setSelected(null)
-      setDetail(null)
-      setCreateStep('form')
-    }
-  }
-
-  const review = () => {
-    setError('')
-    try {
-      if (!agencyId) throw new Error(t('Vui lòng chọn đại lý thanh toán.'))
-      id(agencyId)
-      if (agency.loading) throw new Error(t('Đang đọc công nợ đại lý...'))
-      const amountError = onlineAmountError(
-        amount,
-        agency.balance?.debt ?? null,
-      )
-      if (amountError) throw new Error(amountError)
-      setCreateStep('confirm')
-    } catch (failure) {
-      setError(message(failure))
-    }
-  }
-
-  const create = async (event: FormEvent) => {
-    event.preventDefault()
-    if (busy || !canManage) return
-    setError('')
-    setNotice('')
-    try {
-      const body = {
-        agencyId: id(agencyId),
-        provider: 'VNPAY',
-        amount: positiveMoney(amount),
-      }
-      setBusy(true)
-      const response = await intent.current.send<unknown>('/online-payments', {
-        method: 'POST',
-        body,
-        retainAccepted: true,
-      })
-      const item = payment(response.data)
-      const accepted = response.status === 202
-      setOpen(true)
-      setBalanceVersion((value) => value + 1)
-      setCreateStep(accepted ? 'confirm' : 'handoff')
-      setPendingSetupId(accepted ? id(item.id) : null)
-      setSelected(id(item.id))
-      setDetail(item)
-      if (!accepted) {
-        setAgencyId('')
-        setAgencyLabel('')
-        setAmount('')
-      }
-      if (!accepted)
-        notifyNextStep({
-          done: t('Đã tạo giao dịch thanh toán trực tuyến.'),
-          next: t(
-            'Bước tiếp: gửi liên kết hoặc mã QR để đại lý trả trên VNPAY. Trang trả về không phải là xác nhận thành công; chờ cổng báo (IPN) hoặc bấm đối soát.',
-          ),
-        })
-      setNotice(
-        accepted
-          ? t(
-              'Đang khởi tạo trang thanh toán. Giữ nguyên nội dung và bấm tiếp tục để hoàn tất cùng giao dịch này, không tạo giao dịch mới.',
-            )
-          : t(
-              'Đã tạo giao dịch. Tiền chỉ được ghi nhận khi cổng thanh toán xác nhận thành công.',
-            ),
-      )
-      invalidateCache('/online-payments')
-      list.reload()
-    } catch (failure) {
-      setError(message(failure))
-      if (isPaymentRuleConflict(failure)) setCreateStep('form')
-      setBalanceVersion((value) => value + 1)
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const reconcile = async () => {
     if (!selected || busy || !canManage) return
     setBusy(true)
@@ -399,9 +283,6 @@ export function OnlinePaymentsPage() {
   }))
   const group = (key: string) => groups.find((entry) => entry.key === key)
   const stopped = (group('FAILED')?.count ?? 0) + (group('EXPIRED')?.count ?? 0)
-  const wizardIndex =
-    createStep === 'form' ? 0 : createStep === 'confirm' ? 1 : 2
-
   return (
     <div className="page-container space-y-6">
       <PageHeader
@@ -410,19 +291,8 @@ export function OnlinePaymentsPage() {
         description={t(
           'Tạo giao dịch → đại lý trả trên VNPAY → cổng xác nhận (IPN) → phiếu thu tự động.',
         )}
-        actions={
-          canManage && (
-            <Button
-              icon={<CreditCard className="size-4" />}
-              onClick={openCreate}
-            >
-              {t('Tạo thanh toán mới')}
-            </Button>
-          )
-        }
       />
       {error && <Alert type="error">{error}</Alert>}
-      {notice && <Alert type="info">{notice}</Alert>}
       {!list.loading && list.items.length > 0 && (
         <PageSummary
           title={t('Tổng quan giao dịch')}
@@ -599,198 +469,7 @@ export function OnlinePaymentsPage() {
         />
       </TableCard>
       <Modal
-        isOpen={open}
-        onClose={closeCreate}
-        title={t('Tạo thanh toán trực tuyến')}
-        maxWidth={createStep === 'handoff' ? 'lg' : 'md'}
-      >
-        <div className="space-y-4">
-          <WizardSteps current={wizardIndex} />
-          {error && <Alert type="error">{error}</Alert>}
-          {notice && <Alert type="info">{notice}</Alert>}
-          {createStep === 'form' && (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault()
-                review()
-              }}
-              className="space-y-4"
-            >
-              <EntityPicker
-                resource="agencies"
-                label={t('Đại lý thanh toán')}
-                value={agencyId}
-                onChange={(value, item) => {
-                  setAgencyId(value)
-                  setAgencyLabel(item?.label ?? '')
-                }}
-                required
-              />
-              {agencyId && agency.error && (
-                <Alert type="error">{agency.error}</Alert>
-              )}
-              {agencyId && agency.balance && (
-                <DebtPanel
-                  debt={agency.balance.debt}
-                  maxDebt={agency.balance.maxDebt}
-                  change={AMOUNT.test(amount) ? -BigInt(amount) : null}
-                />
-              )}
-              <Input
-                label={t('Số tiền thanh toán (VND nguyên)')}
-                inputMode="numeric"
-                className="text-end tabular-nums"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                helperText={
-                  AMOUNT.test(amount)
-                    ? formatVND(amount)
-                    : t('Không vượt công nợ hiện tại của đại lý.')
-                }
-                required
-              />
-              {agency.balance && BigInt(agency.balance.debt) > 0n && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  icon={false}
-                  onClick={() => setAmount(agency.balance!.debt)}
-                >
-                  {t('Thu toàn bộ nợ')}
-                </Button>
-              )}
-              <FormActions>
-                <Button type="button" variant="outline" onClick={closeCreate}>
-                  {t('Đóng')}
-                </Button>
-                <Button type="submit" icon={<ArrowRight className="size-4" />}>
-                  {t('Tiếp tục')}
-                </Button>
-              </FormActions>
-            </form>
-          )}
-          {createStep === 'confirm' && (
-            <form onSubmit={create} className="space-y-4">
-              <DetailList
-                entries={[
-                  [t('Đại lý'), agencyLabel || `#${agencyId}`],
-                  [
-                    t('Số tiền'),
-                    <span
-                      key="amount"
-                      className="text-lg font-semibold tabular-nums"
-                    >
-                      {AMOUNT.test(amount) ? formatVND(amount) : amount}
-                    </span>,
-                  ],
-                  [t('Cổng thanh toán'), 'VNPAY'],
-                  [t('Ghi nhận khi'), t('Cổng xác nhận (IPN) thành công')],
-                ]}
-              />
-              <div className="flex items-start gap-2 rounded-lg border border-info/25 bg-info/8 p-3 text-xs text-foreground/80">
-                <ShieldCheck
-                  className="mt-0.5 size-4 shrink-0 text-info"
-                  aria-hidden="true"
-                />
-                <span>
-                  {t(
-                    'Trang quay lại từ VNPAY không phải là xác nhận. Chỉ IPN hợp lệ mới lập phiếu thu.',
-                  )}
-                </span>
-              </div>
-              <FormActions>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  icon={<ArrowLeft className="size-4" />}
-                  onClick={() => {
-                    setError('')
-                    setCreateStep('form')
-                  }}
-                >
-                  {t('Quay lại')}
-                </Button>
-                <Button type="button" variant="outline" onClick={closeCreate}>
-                  {t('Đóng')}
-                </Button>
-                <Button type="submit" isLoading={busy}>
-                  {pendingSetupId
-                    ? t('Tiếp tục khởi tạo thanh toán')
-                    : t('Khởi tạo thanh toán')}
-                </Button>
-              </FormActions>
-            </form>
-          )}
-          {createStep === 'handoff' && detail && (
-            <div className="space-y-4">
-              {detailSteps && (
-                <FlowSteps
-                  label={t('Tiến trình thanh toán')}
-                  steps={detailSteps}
-                />
-              )}
-              <div className="grid gap-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
-                {payable ? (
-                  <CheckoutQr url={url} size={152} />
-                ) : (
-                  <div className="flex size-40 items-center justify-center rounded-xl border border-dashed text-center text-xs text-muted-foreground">
-                    {detail.status === 'PENDING'
-                      ? t('Chưa có liên kết')
-                      : t('Không cần thanh toán')}
-                  </div>
-                )}
-                <div className="min-w-0 space-y-3">
-                  <div>
-                    <p className="text-xs text-muted-foreground">
-                      {t('Số tiền cần trả')}
-                    </p>
-                    <p className="text-3xl font-semibold tracking-tight tabular-nums">
-                      {formatVND(String(detail.amount))}
-                    </p>
-                    <p className="truncate font-mono text-xs text-muted-foreground">
-                      {String(detail.merchantReference)}
-                    </p>
-                  </div>
-                  {payable && <CheckoutActions url={url} />}
-                  <p className="text-xs text-muted-foreground">
-                    {t(
-                      'Gửi mã QR hoặc liên kết cho đại lý. Trạng thái chỉ đổi khi cổng xác nhận.',
-                    )}
-                  </p>
-                </div>
-              </div>
-              <ActionBar>
-                <Button
-                  variant="ghost"
-                  icon={<RefreshCw className="size-4" />}
-                  onClick={() => setVersion((value) => value + 1)}
-                >
-                  {t('Kiểm tra trạng thái')}
-                </Button>
-                <PdfButton
-                  path={`/online-payments/${String(detail.id)}/print`}
-                  filename={`phieu-bao-thanh-toan-${String(detail.id)}.pdf`}
-                >
-                  {t('Tải PDF phiếu báo thanh toán')}
-                </PdfButton>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setOpen(false)
-                    setCreateStep('form')
-                  }}
-                >
-                  {t('Xem chi tiết')}
-                </Button>
-                <Button onClick={closeCreate}>Xong</Button>
-              </ActionBar>
-            </div>
-          )}
-        </div>
-      </Modal>
-      <Modal
-        isOpen={!!selected && !open}
+        isOpen={!!selected}
         onClose={() => {
           setSelected(null)
           setDetail(null)
@@ -858,11 +537,6 @@ export function OnlinePaymentsPage() {
               {canManage && detail.status === 'PENDING' && (
                 <Button variant="outline" disabled={busy} onClick={reconcile}>
                   {t('Đối soát giao dịch hiện tại')}
-                </Button>
-              )}
-              {canManage && selected === pendingSetupId && (
-                <Button disabled={busy} onClick={openCreate}>
-                  {t('Tiếp tục khởi tạo thanh toán')}
                 </Button>
               )}
               {payable && (
@@ -994,50 +668,6 @@ function ReceiptLink({
     </SafeLink>
   ) : (
     <>{label}</>
-  )
-}
-
-/** "1 Thông tin — 2 Xác nhận — 3 Thanh toán" header of the create dialog. */
-function WizardSteps({ current }: { current: number }) {
-  return (
-    <ol
-      className="flex items-center gap-2"
-      aria-label={t('Các bước tạo thanh toán')}
-    >
-      {WIZARD.map((label, index) => (
-        <li
-          key={label}
-          aria-current={index === current ? 'step' : undefined}
-          className={cn(
-            'flex items-center gap-1.5 text-xs font-medium',
-            index > 0 && 'flex-1',
-          )}
-        >
-          {index > 0 && (
-            <Separator
-              className={cn(
-                'me-1 flex-1 transition-colors duration-500',
-                index <= current && 'bg-primary',
-              )}
-            />
-          )}
-          <ShadcnBadge
-            variant={index <= current ? 'default' : 'outline'}
-            className="size-5 justify-center rounded-full p-0 tabular-nums"
-          >
-            {index < current ? <CircleCheck /> : index + 1}
-          </ShadcnBadge>
-          <span
-            className={cn(
-              index === current ? 'text-foreground' : 'text-muted-foreground',
-              index !== current && 'hidden sm:inline',
-            )}
-          >
-            {label}
-          </span>
-        </li>
-      ))}
-    </ol>
   )
 }
 

@@ -41,11 +41,14 @@ def test_acceptance_date_vs_existing_draft_history_both_orders(
         )
         session.commit()
 
+    current = client.get(agency.headers["Location"])
+    assert current.status_code == 200
+
     def acceptance(session):
         return service(AgencyService, session, actor).update(
             int(agency.json()["id"]),
             AgencyUpdate(acceptedDate="2026-01-03"),
-            Preconditions(agency.headers["ETag"]),
+            Preconditions(current.headers["ETag"]),
         )
 
     def history(session):

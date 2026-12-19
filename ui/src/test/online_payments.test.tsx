@@ -103,7 +103,6 @@ describe('OnlinePaymentsPage Component', () => {
       maxDebt: '5000000',
     },
   ]
-  let agency102: () => unknown = () => agencies[1]
 
   const agencyResponse = (path: string) => {
     if (path.startsWith('/agencies?'))
@@ -116,62 +115,21 @@ describe('OnlinePaymentsPage Component', () => {
         etag: null,
       }
     if (path === '/agencies/102')
-      return { data: agency102(), status: 200, etag: null }
+      return { data: agencies[1], status: 200, etag: null }
     return null
   }
-
-  const pickAgency = async (dialog: HTMLElement) => {
-    const agency = within(dialog).getByRole('combobox', {
-      name: /Đại lý thanh toán/,
-    })
-    fireEvent.focus(agency)
-    fireEvent.click(
-      await screen.findByRole('option', {
-        name: /^DL-102 — Đại lý Toàn Thắng/,
-      }),
-    )
-  }
-
-  const debtPanel = (dialog: HTMLElement) =>
-    within(dialog).findByLabelText('Công nợ đại lý')
 
   const detailValue = (scope: HTMLElement, label: string) =>
     within(scope).getByText(label).nextElementSibling?.textContent
 
-  const fillCreate = async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Tạo thanh toán mới' }))
-    const dialog = screen.getByRole('dialog')
-    await pickAgency(dialog)
-    await debtPanel(dialog)
-    fireEvent.change(screen.getByLabelText(/Số tiền thanh toán/), {
-      target: { value: '300000' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }))
-    await within(screen.getByRole('dialog')).findByText('Ghi nhận khi')
-  }
-
-  const reviseAmount = async (value: string) => {
-    fireEvent.click(screen.getByRole('button', { name: 'Quay lại' }))
-    fireEvent.change(await screen.findByLabelText(/Số tiền thanh toán/), {
-      target: { value },
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }))
-    await within(screen.getByRole('dialog')).findByText('Ghi nhận khi')
-  }
-
   const mockServer = (
     current: () => Record<string, unknown> = () => samplePayments[1]!,
-    create?: (
-      options: apiModule.RequestOptions,
-    ) => Promise<apiModule.ApiResponse<unknown>>,
   ) =>
     vi
       .spyOn(apiModule, 'apiFetch')
       .mockImplementation(async (path, options = {}) => {
         const agency = agencyResponse(path)
         if (agency) return agency
-        if (path === '/online-payments' && options.method === 'POST' && create)
-          return create(options)
         if (path === '/online-payments/1002')
           return { data: current(), status: 200, etag: null }
         if (
@@ -196,7 +154,6 @@ describe('OnlinePaymentsPage Component', () => {
 
   beforeEach(() => {
     vi.restoreAllMocks()
-    agency102 = () => agencies[1]
     vi.spyOn(apiModule, 'apiFetch').mockImplementation(async (path: string) => {
       const agency = agencyResponse(path)
       if (agency) return agency
@@ -357,159 +314,13 @@ describe('OnlinePaymentsPage Component', () => {
     })
   })
 
-  it('opens and closes create payment modal', async () => {
-    render(
-      <MemoryRouter>
-        <AuthContext.Provider value={mockAuthContext}>
-          <OnlinePaymentsPage />
-        </AuthContext.Provider>
-      </MemoryRouter>,
-    )
-
-    await waitFor(() => {
-      expect(screen.getByText('REF-2026-001')).toBeDefined()
-    })
-
-    const createBtn = screen.getByRole('button', {
-      name: 'Tạo thanh toán mới',
-    })
-    fireEvent.click(createBtn)
-
+  it('keeps the transaction page focused on tracking and reconciliation', async () => {
+    renderPage()
+    await screen.findByText('REF-2026-002')
     expect(
-      screen.getByRole('combobox', { name: /Đại lý thanh toán/ }),
-    ).toBeDefined()
-    expect(screen.queryByLabelText(/ID đại lý/)).toBeNull()
-    expect(
-      screen.getByLabelText(/Số tiền thanh toán \(VND nguyên\)/i, {
-        selector: 'input',
-      }),
-    ).toBeDefined()
-
-    const closeBtn = screen.getByRole('button', { name: 'Đóng' })
-    fireEvent.click(closeBtn)
-
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('combobox', { name: /Đại lý thanh toán/ }),
-      ).toBeNull()
-    })
+      screen.queryByRole('button', { name: 'Tạo thanh toán mới' }),
+    ).toBeNull()
   })
-
-  // Multi-step wizard flows: allow extra time on a loaded CI machine.
-  it('retries COMMAND_OUTCOME_UNKNOWN with the same body/key and blocks changed input', async () => {
-    const create = vi
-      .fn()
-      .mockRejectedValueOnce(
-        new apiModule.ApiError(
-          409,
-          'COMMAND_OUTCOME_UNKNOWN',
-          'Outcome unknown',
-        ),
-      )
-      .mockResolvedValue({ data: samplePayments[1], status: 200, etag: null })
-    mockServer(undefined, create)
-    renderPage()
-    await fillCreate()
-    fireEvent.click(screen.getByRole('button', { name: 'Khởi tạo thanh toán' }))
-    expect(
-      await within(screen.getByRole('dialog')).findByText('Outcome unknown'),
-    ).toBeDefined()
-    await reviseAmount('1')
-    fireEvent.click(screen.getByRole('button', { name: 'Khởi tạo thanh toán' }))
-    await within(screen.getByRole('dialog')).findByText(/Giữ nguyên nội dung/)
-    expect(create).toHaveBeenCalledTimes(1)
-    await reviseAmount('300000')
-    fireEvent.click(screen.getByRole('button', { name: 'Khởi tạo thanh toán' }))
-    expect(
-      await screen.findByRole('link', { name: 'Mở trang thanh toán' }),
-    ).toBeDefined()
-    expect(create).toHaveBeenCalledTimes(2)
-    expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
-    expect(create.mock.calls[0]?.[0]).toMatchObject({
-      body: { agencyId: '102', provider: 'VNPAY', amount: '300000' },
-      idempotencyKey: expect.any(String),
-    })
-  }, 20_000)
-
-  it('keeps 202 resumable after closing the form, replays the same key, and clears on 200', async () => {
-    const create = vi
-      .fn()
-      .mockResolvedValueOnce({
-        data: { ...samplePayments[1], checkoutUrl: null },
-        status: 202,
-        etag: null,
-      })
-      .mockResolvedValue({ data: samplePayments[1], status: 200, etag: null })
-    mockServer(() => ({ ...samplePayments[1]!, checkoutUrl: null }), create)
-    renderPage()
-    await fillCreate()
-    fireEvent.click(screen.getByRole('button', { name: 'Khởi tạo thanh toán' }))
-    await screen.findByRole('button', { name: 'Tiếp tục khởi tạo thanh toán' })
-    expect(
-      within(screen.getByRole('dialog')).getByText('300.000 ₫'),
-    ).toBeDefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }))
-    expect(create).toHaveBeenCalledTimes(1)
-    fireEvent.click(
-      await screen.findByRole('button', {
-        name: 'Tiếp tục khởi tạo thanh toán',
-      }),
-    )
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Tiếp tục khởi tạo thanh toán' }),
-    )
-    const link = await screen.findByRole('link', {
-      name: 'Mở trang thanh toán',
-    })
-    expect(link.getAttribute('href')).toBe(samplePayments[1]?.checkoutUrl)
-    expect(link.getAttribute('target')).toBe('_blank')
-    expect(link.getAttribute('rel')).toBe('noreferrer')
-    expect(create.mock.calls[1]).toEqual(create.mock.calls[0])
-    fireEvent.click(screen.getByRole('button', { name: 'Đóng hộp thoại' }))
-    await fillCreate()
-    fireEvent.click(screen.getByRole('button', { name: 'Khởi tạo thanh toán' }))
-    await screen.findByRole('link', { name: 'Mở trang thanh toán' })
-    expect(create).toHaveBeenCalledTimes(3)
-    expect(create.mock.calls[2]?.[0]?.idempotencyKey).not.toBe(
-      create.mock.calls[0]?.[0]?.idempotencyKey,
-    )
-  }, 20_000)
-
-  it.each(['PAYMENT_IN_PROGRESS', 'PAYMENT_EXCEEDS_DEBT'])(
-    'returns to the form with the latest debt after %s and does not claim success',
-    async (code) => {
-      const error = apiModule.errorCodeMessage(code)!
-      const create = vi.fn(async () => {
-        agency102 = () => ({ ...agencies[1], debt: '100000' })
-        throw new apiModule.ApiError(409, code, error)
-      })
-      mockServer(undefined, create)
-      renderPage()
-      await fillCreate()
-      const dialog = screen.getByRole('dialog')
-      fireEvent.click(
-        within(dialog).getByRole('button', { name: 'Khởi tạo thanh toán' }),
-      )
-      await within(dialog).findByText(error)
-      const panel = await debtPanel(dialog)
-      expect(within(panel).getByText('100.000 ₫')).toBeDefined()
-      expect(
-        (
-          within(dialog).getByLabelText(
-            /Số tiền thanh toán/,
-          ) as HTMLInputElement
-        ).value,
-      ).toBe('300000')
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }))
-      await within(dialog).findByText(
-        'Số tiền vượt công nợ hiện tại (100.000 ₫).',
-      )
-      expect(create).toHaveBeenCalledTimes(1)
-      expect(
-        within(dialog).queryByRole('link', { name: 'Mở trang thanh toán' }),
-      ).toBeNull()
-    },
-  )
 
   it.each(['button', 'focus'])(
     'synchronizes authoritative detail and list on %s refresh',
@@ -658,123 +469,6 @@ describe('OnlinePaymentsPage Component', () => {
     ).toBeNull()
   })
 
-  it('requires an agency and a whole amount before the confirmation step', async () => {
-    const create = vi.fn()
-    mockServer(undefined, create)
-    renderPage()
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Tạo thanh toán mới' }),
-    )
-    const dialog = screen.getByRole('dialog')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }))
-    // Without an agency the form never reaches the confirmation step.
-    expect(
-      within(dialog).queryByRole('button', { name: 'Khởi tạo thanh toán' }),
-    ).toBeNull()
-    await pickAgency(dialog)
-    await debtPanel(dialog)
-    fireEvent.change(within(dialog).getByLabelText(/Số tiền thanh toán/), {
-      target: { value: '0' },
-    })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }))
-    expect(
-      await within(dialog).findByText(/Số tiền phải là số nguyên VND dương/),
-    ).toBeDefined()
-    expect(
-      within(dialog).queryByRole('button', { name: 'Khởi tạo thanh toán' }),
-    ).toBeNull()
-    expect(create).not.toHaveBeenCalled()
-  })
-
-  it('shows the current debt and blocks an amount above it', async () => {
-    const create = vi.fn()
-    mockServer(undefined, create)
-    renderPage()
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Tạo thanh toán mới' }),
-    )
-    const dialog = screen.getByRole('dialog')
-    await pickAgency(dialog)
-    const panel = await debtPanel(dialog)
-    expect(within(panel).getByText('1.250.000 ₫')).toBeDefined()
-    expect(within(panel).getByText('5.000.000 ₫')).toBeDefined()
-    const amount = within(dialog).getByLabelText(/Số tiền thanh toán/)
-    fireEvent.change(amount, { target: { value: '1250001' } })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }))
-    expect(
-      await within(dialog).findByText(
-        'Số tiền vượt công nợ hiện tại (1.250.000 ₫).',
-      ),
-    ).toBeDefined()
-    expect(
-      within(dialog).queryByRole('button', { name: 'Khởi tạo thanh toán' }),
-    ).toBeNull()
-    // Boundary: exactly the current debt, filled by the shortcut.
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Thu toàn bộ nợ' }),
-    )
-    expect((amount as HTMLInputElement).value).toBe('1250000')
-    expect(within(panel).getByText('0 ₫')).toBeDefined()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }))
-    expect(
-      await within(dialog).findByRole('button', {
-        name: 'Khởi tạo thanh toán',
-      }),
-    ).toBeDefined()
-    expect(create).not.toHaveBeenCalled()
-  })
-
-  it.each([
-    ['0', 'Đại lý hiện không còn nợ để thanh toán.'],
-    ['-200000', 'Đại lý hiện không còn nợ để thanh toán.'],
-  ])('blocks a payment when the agency debt is %s', async (debt, expected) => {
-    agency102 = () => ({ ...agencies[1], debt })
-    const create = vi.fn()
-    mockServer(undefined, create)
-    renderPage()
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Tạo thanh toán mới' }),
-    )
-    const dialog = screen.getByRole('dialog')
-    await pickAgency(dialog)
-    await debtPanel(dialog)
-    expect(
-      within(dialog).queryByRole('button', { name: 'Thu toàn bộ nợ' }),
-    ).toBeNull()
-    fireEvent.change(within(dialog).getByLabelText(/Số tiền thanh toán/), {
-      target: { value: '1' },
-    })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }))
-    expect(await within(dialog).findByText(expected)).toBeDefined()
-    expect(create).not.toHaveBeenCalled()
-  })
-
-  it('blocks the review when the agency balance cannot be read', async () => {
-    agency102 = () => ({ ...agencies[1], debt: 'abc' })
-    const create = vi.fn()
-    mockServer(undefined, create)
-    renderPage()
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Tạo thanh toán mới' }),
-    )
-    const dialog = screen.getByRole('dialog')
-    await pickAgency(dialog)
-    expect(
-      await within(dialog).findByText('Thông tin công nợ đại lý không hợp lệ.'),
-    ).toBeDefined()
-    expect(within(dialog).queryByLabelText('Công nợ đại lý')).toBeNull()
-    fireEvent.change(within(dialog).getByLabelText(/Số tiền thanh toán/), {
-      target: { value: '1' },
-    })
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Tiếp tục' }))
-    expect(
-      await within(dialog).findByText(
-        'Chưa đọc được công nợ hiện tại của đại lý.',
-      ),
-    ).toBeDefined()
-    expect(create).not.toHaveBeenCalled()
-  })
-
   it('reconciles only a PENDING payment and invalidates document caches', async () => {
     const invalidate = vi.spyOn(cacheModule, 'invalidateCache')
     const fetch = mockServer(() => samplePayments[1]!)
@@ -900,43 +594,6 @@ describe('OnlinePaymentsPage Component', () => {
     )
     expect(await within(dialog).findByText('#502')).toBeDefined()
   })
-
-  it('confirms a summary, then hands off with tracker, QR and detail link', async () => {
-    const create = vi
-      .fn()
-      .mockResolvedValue({ data: samplePayments[1], status: 201, etag: null })
-    mockServer(undefined, create)
-    renderPage()
-    await fillCreate()
-    const confirm = screen.getByRole('dialog')
-    expect(within(confirm).getByText('300.000 ₫')).toBeDefined()
-    expect(within(confirm).getByText('VNPAY')).toBeDefined()
-    expect(create).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Khởi tạo thanh toán' }))
-    const link = await screen.findByRole('link', {
-      name: 'Mở trang thanh toán',
-    })
-    const dialog = screen.getByRole('dialog')
-    expect(link.getAttribute('href')).toBe(samplePayments[1]!.checkoutUrl)
-    const tracker = within(dialog).getByRole('region', {
-      name: 'Tiến trình thanh toán',
-    })
-    const current = tracker.querySelector('[aria-current="step"]')!
-    expect(current.textContent).toContain('Đại lý thanh toán trên VNPAY')
-    expect(dialog.querySelector('svg title')?.textContent).toBe(
-      'Mã QR trang thanh toán VNPAY',
-    )
-    expect(
-      within(dialog).getByRole('button', { name: 'Kiểm tra trạng thái' }),
-    ).toBeDefined()
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Xem chi tiết' }),
-    )
-    expect(
-      await screen.findByRole('dialog', { name: 'Chi tiết giao dịch' }),
-    ).toBeDefined()
-    expect(create).toHaveBeenCalledTimes(1)
-  }, 20_000)
 
   it('shows a server FAILED status as a stopped branch without a checkout link', async () => {
     mockServer(() => ({ ...samplePayments[1]!, status: 'FAILED' }))

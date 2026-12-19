@@ -232,7 +232,8 @@ uv run python -m app.db.verify --seeded --regression
 - `verify` kiểm tra 16 bảng, timestamp, `debt`/`stock`/`lastPurchasePrice`/tổng phiếu khớp
   chứng từ POSTED, chuỗi thay thế trỏ tới phiếu CANCELLED, phiếu thu ONLINE khớp giao dịch,
   sức chứa phường, 168 phường, 22 chức năng và audit không lộ hash.
-- `--seeded` thêm: mật khẩu từng tài khoản khớp hash Argon2id, khối lượng/tình huống seed,
+- `--seeded` thêm: mật khẩu từng tài khoản khớp hash Argon2id, số chứng từ đã ghi nhận
+  trong giai đoạn mẫu từ tháng 6 đến hết tháng 11/2026, tình huống seed trên toàn bộ lịch sử,
   replay theo thời gian (tồn không âm, QĐ2/QĐ3 tại thời điểm ghi sổ), nợ cuối báo cáo tháng
   hiện tại = `agency.debt`, quét từ cấm trên mọi cột text, giờ hành chính, số điện thoại/địa chỉ.
 - `--regression` chạy [`regression.sql`](../../backend/app/db/sql/regression.sql)
