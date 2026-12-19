@@ -43,6 +43,7 @@ EXPECTED_TABLES = {
 }
 VN = timezone(timedelta(hours=7))
 HISTORY_START = date(2026, 6, 1)
+PLANNED_HISTORY_END_EXCLUSIVE = date(2026, 12, 1)
 HOLIDAYS = {date(2026, 9, 1), date(2026, 9, 2)}
 OPEN, CLOSE = time(7, 30), time(17, 30)
 
@@ -192,9 +193,11 @@ def check_accounts(connection, data) -> None:
 def check_volumes(connection) -> None:
     rows = connection.execute(
         text(
-            "SELECT kind, count(*) FILTER (WHERE status <> 'DRAFT') AS recorded, "
+            "SELECT kind, count(*) FILTER (WHERE status <> 'DRAFT' "
+            'AND "businessDate" < :planned_end) AS recorded, '
             "count(*) FILTER (WHERE status = 'DRAFT') AS drafts FROM dms.document GROUP BY kind"
-        )
+        ),
+        {"planned_end": PLANNED_HISTORY_END_EXCLUSIVE},
     ).all()
     volume = {row.kind: row.recorded for row in rows}
     drafts = sum(row.drafts for row in rows)

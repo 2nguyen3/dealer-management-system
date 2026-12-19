@@ -1188,7 +1188,8 @@ class Seeder:
     def split_settlement(self, moment: datetime, agency_id: int) -> None:
         # Collect part online, then price the cash receipt from the updated balance.
         amount = self.payable(agency_id) // 2
-        self.start_online(moment, agency_id, amount, "SUCCESS")
+        if amount > 0:
+            self.start_online(moment, agency_id, amount, "SUCCESS")
         self.schedule(moment + timedelta(hours=1), self.settle, agency_id, "CASH")
 
     def deactivate(self, moment: datetime, key: str) -> None:

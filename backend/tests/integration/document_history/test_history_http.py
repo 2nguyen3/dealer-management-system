@@ -84,7 +84,7 @@ def test_print_pdf_and_html(login, documents, history, world):
 
     html = client.get(f"/api/v1/documents/{replacement.id}/print")
     assert html.status_code == 200 and html.headers["content-type"].startswith("text/html")
-    assert f"Thay thế cho:</strong> {issue.code}" in html.text
+    assert f"<dt>Thay thế cho</dt><dd>{issue.code}</dd>" in html.text
     payment = client.get(
         f"/api/v1/documents/{history.payment.id}/print", headers={"Accept": "application/pdf"}
     )
