@@ -48,7 +48,6 @@ import { TooltipProvider } from '@/components/shadcn/tooltip'
 import { ModeToggle } from '@/components/theme/ModeToggle'
 import { initials } from '../features/profile/profileModel'
 import { ChangePasswordModal } from '../features/authentication/ChangePasswordModal'
-import { GuideButton } from '../features/guide/GuideButton'
 import { FavoriteButton } from '../features/portal/FavoriteButton'
 import { useAuth } from '../features/authentication/useAuth'
 import {
@@ -373,16 +372,7 @@ export function ShellLayout() {
             )}
             <PageIconContext.Provider value={pageIcon}>
               <PageToolsContext.Provider
-                value={
-                  <>
-                    <GuideButton
-                      key={guidePath}
-                      path={guidePath}
-                      title={pageLabel}
-                    />
-                    <FavoriteButton path={guidePath} title={pageLabel} />
-                  </>
-                }
+                value={<FavoriteButton path={guidePath} title={pageLabel} />}
               >
                 <PageNavigationContext.Provider
                   value={<SectionTabs pathname={location.pathname} />}

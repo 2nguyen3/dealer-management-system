@@ -407,7 +407,7 @@ function Companion({
           }
           whileTap={!animate ? undefined : { scale: 0.96 }}
           className={cn(
-            'relative flex touch-none items-center justify-center rounded-[22px] bg-card shadow-[var(--card-shadow)] ring-1 ring-border outline-none select-none',
+            'relative flex touch-none items-center justify-center rounded-[22px] outline-none select-none',
             'focus-visible:ring-4 focus-visible:ring-ring/40',
             drag ? 'cursor-grabbing' : 'cursor-pointer',
           )}

@@ -117,8 +117,8 @@ async function run() {
           .getByRole('button', { name: /^Hướng dẫn:/ })
         assert.equal(
           await tools.count(),
-          1,
-          `${route}: page tools missing from main header`,
+          0,
+          `${route}: guide button is visible`,
         )
       }
       const slug = route === '/' ? 'portal' : route.slice(1)

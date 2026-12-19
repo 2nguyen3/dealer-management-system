@@ -94,12 +94,12 @@ người dùng được phép dùng.
 | Phiếu nhập hàng (PN) | Nhập hàng vào kho; ghi sổ làm tăng tồn kho. |
 | Phiếu xuất hàng (PX) | Xuất hàng cho đại lý; ghi sổ làm giảm tồn kho và tăng công nợ. |
 | Phiếu thu tiền (PT) | Thu tiền mặt, hoặc chuyển khoản VNPAY: hệ thống tạo mã QR và phiếu báo thanh toán PDF, khi đại lý trả xong phiếu thu được ghi sổ tự động. Mọi phiếu thu đều xuất được PDF. |
-| Thanh toán trực tuyến | Theo dõi giao dịch VNPAY (đang chờ, thành công, thất bại, hết hạn). |
+| Giao dịch trực tuyến (trong Phiếu thu tiền) | Theo dõi giao dịch VNPAY (đang chờ, thành công, thất bại, hết hạn). |
 | Danh mục & Quy định | Loại đại lý (hạn mức nợ), đơn vị tính, quy định (số đại lý tối đa mỗi phường, tỷ lệ giá bán). |
 | Người dùng & Phân quyền | Tài khoản, nhóm người dùng và quyền theo chức năng. |
 | Nhật ký hệ thống | Lịch sử thao tác của người dùng. |
 | Lịch sử chứng từ | Tìm, xem, in chứng từ; hủy hoặc sửa chứng từ trong tháng hiện tại (bắt buộc ghi lý do). |
 
 Quy trình chứng từ: **Nháp → Ghi sổ → Hủy**. Chỉ phiếu đã ghi sổ mới ảnh hưởng tồn kho
-và công nợ. Mỗi đại lý chỉ được có một phiếu thu nháp hoặc một thanh toán đang chờ tại một thời điểm. Số tiền thu không được vượt dư nợ lúc lập phiếu và lúc ghi sổ. Mỗi trang có nút **GUIDE** giải thích cách dùng. Giao diện hỗ trợ 24 ngôn ngữ và
+và công nợ. Mỗi đại lý chỉ được có một phiếu thu nháp hoặc một thanh toán đang chờ tại một thời điểm. Số tiền thu không được vượt dư nợ lúc lập phiếu và lúc ghi sổ. Giao diện hỗ trợ 24 ngôn ngữ và
 nhiều bảng màu sáng/tối, đổi trong trang Hồ sơ.
