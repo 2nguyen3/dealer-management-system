@@ -85,7 +85,7 @@ export function FavoritesDeck({ favorites }: { favorites: FavoritesApi }) {
           icon={<Star className="size-6" />}
           title={t('Chưa có chức năng yêu thích')}
           description={t(
-            'Bấm ngôi sao trên thẻ ở tab Chức năng nghiệp vụ, nút Thêm vào yêu thích cạnh Hướng dẫn trên mỗi trang, hoặc nút Thêm chức năng.',
+            'Bấm ngôi sao trên thẻ ở tab Chức năng nghiệp vụ, nút Thêm vào yêu thích trên mỗi trang, hoặc nút Thêm chức năng.',
           )}
         />
       ) : (
