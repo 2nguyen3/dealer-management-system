@@ -41,8 +41,7 @@ def example_row(kind, identity="1"):
             "businessDate": f"2026-10-{int(identity):02d}",
             "receiptCount": 2,
             "cashAmount": "100000",
-            "bankTransferAmount": "50000",
-            "onlineAmount": "0",
+            "onlineAmount": "50000",
             "totalAmount": "150000",
         },
     }[kind]

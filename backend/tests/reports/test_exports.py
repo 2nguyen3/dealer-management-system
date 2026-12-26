@@ -114,13 +114,13 @@ def test_empty_reports_render(kind, media):
         assert exports.EMPTY_NOTE in pdf_text(content)
 
 
-def test_collections_charts_use_dates_and_three_receipt_types():
+def test_collections_charts_use_dates_and_both_receipt_methods():
     data = dataset("collections")
-    top, total = exports._chart_rows(data, ("cashAmount", "bankTransferAmount", "onlineAmount"))
+    top, total = exports._chart_rows(data, ("cashAmount", "onlineAmount"))
     assert total == 3 and top[0][0] == "01/10/2026"
-    assert [str(value) for value in top[0][1]] == ["100000", "50000", "0"]
+    assert [str(value) for value in top[0][1]] == ["100000", "50000"]
     kpis = dict(exports._kpis(data))
-    assert kpis["Tổng tiền thu (VND)"] == 450000 and len(kpis) == 4
+    assert kpis["Tổng tiền thu (VND)"] == 450000 and len(kpis) == 3
     assert "6 phiếu thu · Toàn bộ kết quả" in pdf_text(exports.render_pdf(data))
 
 
@@ -225,7 +225,7 @@ def test_plural_filter_labels_display_all_ids_without_queries_or_changed_data():
         ),
         (
             "collections",
-            ["Tổng tiền thu (VND)", "Tiền mặt (VND)", "Chuyển khoản (VND)", "Trực tuyến (VND)"],
+            ["Tổng tiền thu (VND)", "Tiền mặt (VND)", "Chuyển khoản (VNPAY) (VND)"],
         ),
     ],
 )

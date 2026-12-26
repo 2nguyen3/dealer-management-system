@@ -23,7 +23,6 @@ TOTAL_FIELDS = {
     "collections": (
         "receiptCount",
         "cashAmount",
-        "bankTransferAmount",
         "onlineAmount",
         "totalAmount",
     ),
@@ -165,8 +164,6 @@ COLLECTIONS = f"""
 WITH filtered AS (
   SELECT d."businessDate", count(*) AS "receiptCount",
     coalesce(sum(d."totalAmount") FILTER (WHERE d."receiptType"='CASH'),0) AS "cashAmount",
-    coalesce(sum(d."totalAmount") FILTER (WHERE d."receiptType"='BANK_TRANSFER'),0)
-      AS "bankTransferAmount",
     coalesce(sum(d."totalAmount") FILTER (WHERE d."receiptType"='ONLINE'),0) AS "onlineAmount",
     sum(d."totalAmount") AS "totalAmount"
   FROM dms.document d JOIN dms.agency a ON a.id=d."agencyId"
