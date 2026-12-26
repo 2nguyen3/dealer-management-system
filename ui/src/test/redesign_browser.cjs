@@ -114,7 +114,7 @@ async function run() {
         )
         const tools = page
           .getByRole('banner')
-          .getByRole('button', { name: /^Hướng dẫn:/ })
+          .getByRole('button', { name: /yêu thích/ })
         assert.equal(
           await tools.count(),
           1,

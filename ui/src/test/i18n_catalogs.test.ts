@@ -24,9 +24,8 @@ const CATALOGS = Object.fromEntries(
 const MESSAGES = extractMessages(SOURCES)
 
 describe('message extraction', () => {
-  it('finds the interface messages, including guide and error texts', () => {
+  it('finds the interface messages, including error texts', () => {
     for (const message of [
-      'Hướng dẫn',
       'Đăng nhập',
       'Phân quyền chức năng',
       'Tải lại quy định',
