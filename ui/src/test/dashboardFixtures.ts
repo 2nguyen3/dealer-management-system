@@ -49,8 +49,7 @@ export function snapshotFixture(month: string) {
       receiptCount: 6,
       totalAmount: '700',
       cashAmount: '400',
-      bankTransferAmount: '200',
-      onlineAmount: '100',
+      onlineAmount: '300',
     },
     debt: {
       totalDebt: HUGE,
@@ -152,16 +151,13 @@ function rowsFor(kind: string, params: URLSearchParams) {
     case 'collections': {
       const amounts =
         agencyId === '2'
-          ? { cash: '100', bank: '0', online: '0' }
-          : { cash: '400', bank: '200', online: '100' }
-      const total = String(
-        Number(amounts.cash) + Number(amounts.bank) + Number(amounts.online),
-      )
+          ? { cash: '100', online: '0' }
+          : { cash: '400', online: '300' }
+      const total = String(Number(amounts.cash) + Number(amounts.online))
       const day = {
         businessDate: '2026-10-05',
         receiptCount: 2,
         cashAmount: amounts.cash,
-        bankTransferAmount: amounts.bank,
         onlineAmount: amounts.online,
         totalAmount: total,
       }
@@ -170,7 +166,6 @@ function rowsFor(kind: string, params: URLSearchParams) {
         totals: {
           receiptCount: 2,
           cashAmount: amounts.cash,
-          bankTransferAmount: amounts.bank,
           onlineAmount: amounts.online,
           totalAmount: total,
         },

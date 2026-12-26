@@ -72,7 +72,6 @@ export interface Dashboard {
     receiptCount: number
     totalAmount: string
     cashAmount: string
-    bankTransferAmount: string
     onlineAmount: string
   }
   debt?: {
@@ -138,7 +137,6 @@ export function parseDashboard(
       receiptCount: count,
       totalAmount: money,
       cashAmount: money,
-      bankTransferAmount: money,
       onlineAmount: money,
     }),
     debt: objectRule({
