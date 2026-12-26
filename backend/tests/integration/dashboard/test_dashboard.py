@@ -23,7 +23,7 @@ def activity(ledger, world, dates, stocked):
     cancelled = ledger.post("STOCK_ISSUE", issue(world.second_agency, (world.rice, 4)))
     ledger.cancel("STOCK_ISSUE", cancelled)
     ledger.post("PAYMENT_RECEIPT", payment(world.agency, 100000))
-    ledger.post("PAYMENT_RECEIPT", payment(world.agency, 50000, "BANK_TRANSFER"))
+    ledger.online(world.agency, 50000)
     ledger.online(world.second_agency, 20000)
     voided = ledger.post("PAYMENT_RECEIPT", payment(world.agency, 3000))
     ledger.cancel("PAYMENT_RECEIPT", voided)
@@ -73,8 +73,7 @@ def test_manager_sees_every_section_with_exact_figures(login, activity, world, d
         "receiptCount": 3,
         "totalAmount": "170000",
         "cashAmount": "100000",
-        "bankTransferAmount": "50000",
-        "onlineAmount": "20000",
+        "onlineAmount": "70000",
     }
 
     _, debt = ledger.current()

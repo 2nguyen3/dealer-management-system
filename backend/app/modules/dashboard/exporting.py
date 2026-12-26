@@ -168,8 +168,7 @@ def _collection_mix(source, width):
     for index, (key, label, color) in enumerate(
         (
             ("cashAmount", "Tiền mặt", ACCENT),
-            ("bankTransferAmount", "Chuyển khoản", colors.HexColor("#4776a8")),
-            ("onlineAmount", "Trực tuyến", colors.HexColor("#d28a35")),
+            ("onlineAmount", "Chuyển khoản (VNPAY)", colors.HexColor("#d28a35")),
         )
     ):
         value = Decimal(source[key])
@@ -485,8 +484,7 @@ def render_dashboard_pdf(dataset):
             {"name": label, "amount": source[key]}
             for key, label in (
                 ("cashAmount", "Tiền mặt"),
-                ("bankTransferAmount", "Chuyển khoản"),
-                ("onlineAmount", "Trực tuyến"),
+                ("onlineAmount", "Chuyển khoản (VNPAY)"),
             )
         ]
         charts.append(

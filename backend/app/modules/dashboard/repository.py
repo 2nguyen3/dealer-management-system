@@ -122,8 +122,6 @@ class DashboardRepository:
             SELECT count(*) AS "receiptCount",
               coalesce(sum("totalAmount"),0) AS "totalAmount",
               coalesce(sum("totalAmount") FILTER (WHERE "receiptType"='CASH'),0) AS "cashAmount",
-              coalesce(sum("totalAmount") FILTER (WHERE "receiptType"='BANK_TRANSFER'),0)
-                AS "bankTransferAmount",
               coalesce(sum("totalAmount") FILTER (WHERE "receiptType"='ONLINE'),0)
                 AS "onlineAmount"
             FROM dms.document d
