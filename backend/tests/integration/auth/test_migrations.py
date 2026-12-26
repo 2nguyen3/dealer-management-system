@@ -72,7 +72,7 @@ def test_populated_0010_rebuilds_to_fresh_0011_schema(database_factory):
         with engine.connect() as connection:
             assert schema_shape(connection) == expected
             assert connection.scalar(text("SELECT version_num FROM public.alembic_version")) == (
-                "0011"
+                "0012"
             )
             for table in ("app_user", "auth_token", "unit", "agency", "product", "document"):
                 assert connection.scalar(text(f"SELECT count(*) FROM dms.{table}")) == 0
@@ -195,3 +195,61 @@ def test_orm_mappings(engine):
             },
         )
         assert compare_metadata(context, Base.metadata) == []
+
+
+def test_0012_turns_manual_transfers_into_cash_and_keeps_every_other_value(database_factory):
+    columns = 'id, "agencyId", "businessDate", status, "totalAmount", "postedAt", "cancelledAt"'
+    with database_factory("0011") as engine:
+        with engine.begin() as connection:
+            connection.exec_driver_sql(
+                """
+                INSERT INTO dms.app_user ("fullName", email, "passwordHash", "groupId")
+                  VALUES ('Kế toán', 'ketoan@example.com', 'hash', 4);
+                INSERT INTO dms.agency (name, "typeId", "wardId", address, phone, "acceptedDate")
+                  VALUES ('Tạp hóa An', 1, 1, '1 Lê Lợi', '0900000001', dms.business_today());
+                INSERT INTO dms.document (kind, "agencyId", "receiptType", "businessDate",
+                    "totalAmount", note)
+                  SELECT 'PAYMENT_RECEIPT', a.id, v.method, dms.business_today(), 1000, v.note
+                  FROM dms.agency a, (VALUES (1, 'BANK_TRANSFER', 'Chuyển khoản ACB'),
+                    (2, 'BANK_TRANSFER', 'Trả đợt 1'), (3, 'CASH', NULL), (4, 'ONLINE', 'VNPAY X'),
+                    (5, 'BANK_TRANSFER', NULL)) v(n, method, note) ORDER BY v.n;
+                UPDATE dms.document SET status = 'POSTED', "postedAt" = dms.app_now(),
+                  "postedBy" = 1 WHERE id < 5;
+                UPDATE dms.document SET status = 'CANCELLED', "cancelledAt" = dms.app_now(),
+                  "cancelledBy" = 1, "cancelReason" = 'Chuyển khoản chưa về' WHERE id = 1;
+                """
+            )
+            before = connection.execute(text(f"SELECT {columns} FROM dms.document ORDER BY id"))
+            before = before.all()
+        migrate(engine.url)
+        with engine.begin() as connection:
+            after = connection.execute(text(f"SELECT {columns} FROM dms.document ORDER BY id"))
+            assert after.all() == before
+            assert connection.execute(
+                text('SELECT "receiptType", note, "cancelReason" FROM dms.document ORDER BY id')
+            ).all() == [
+                ("CASH", "Thu tiền mặt", "Tiền chưa về quỹ công ty, hủy chờ đối soát"),
+                ("CASH", "Trả đợt 1", None),
+                ("CASH", None, None),
+                ("ONLINE", "VNPAY X", None),
+                ("CASH", None, None),
+            ]
+            # The previous method stays in the append-only audit log.
+            assert (
+                connection.scalar(
+                    text(
+                        "SELECT count(*) FROM dms.audit_log WHERE \"entityName\" = 'document' AND "
+                        "\"oldData\"->>'receiptType' = 'BANK_TRANSFER' "
+                        "AND \"newData\"->>'receiptType' = 'CASH'"
+                    )
+                )
+                == 3
+            )
+        # The immutability guard is back on and the retired method is rejected.
+        for statement in (
+            "UPDATE dms.document SET note = 'x' WHERE id = 2",
+            'INSERT INTO dms.document (kind, "agencyId", "receiptType", "businessDate") '
+            "SELECT 'PAYMENT_RECEIPT', id, 'BANK_TRANSFER', dms.business_today() FROM dms.agency",
+        ):
+            with pytest.raises(IntegrityError), engine.begin() as connection:
+                connection.execute(text(statement))

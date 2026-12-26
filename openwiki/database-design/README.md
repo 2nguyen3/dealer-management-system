@@ -95,7 +95,7 @@ erDiagram
 | `STOCK_ISSUE` | `PX-<id>` | có | có (đơn giá xuất chốt khi ghi sổ) | `product.stock −= SL`; `agency.debt += tổng` |
 | `PAYMENT_RECEIPT` | `PT-<id>` | có | không (chỉ số tiền) | `agency.debt −= số tiền` |
 
-- `receiptType`: `CASH | BANK_TRANSFER | ONLINE`; `ONLINE` chỉ do IPN VNPAY tạo.
+- `receiptType`: `CASH | ONLINE` (từ `0012`); `ONLINE` hiển thị là Chuyển khoản (VNPAY), chỉ do IPN VNPAY tạo.
 - Trạng thái `DRAFT → POSTED → CANCELLED`. Nháp sửa/xóa tự do (không cần lý do). Đã ghi sổ
   thì nội dung bất biến, chỉ được **hủy** (bắt buộc lý do, đảo đúng ảnh hưởng).
 - **Sửa có lý do** = hủy phiếu cũ + tạo phiếu mới `POSTED` có `replacesDocumentId` trỏ về phiếu
@@ -260,6 +260,8 @@ Không chạy `DMS.sql` lên database có dữ liệu cần giữ.
 - `0010`: thay `district` bằng danh mục 168 phường/xã TP.HCM 2025.
 - `0011` (14/11/2026): đơn giản hóa như trên; production được xóa và seed lại theo quyết định
   của người dùng.
+- `0012` (26/12/2026): phiếu thu chỉ còn `CASH` và `ONLINE`; phiếu `BANK_TRANSFER` cũ chuyển
+  thành `CASH`, giá trị cũ còn trong `audit_log`.
 
 Mô tả chi tiết thiết kế 29 bảng cũ (transaction FIFO, trả hàng, refund, kiểm kê, 54 regression
 cũ) còn trong lịch sử git của file này và trong các snapshot `backend/alembic/sql/0001–0010`;

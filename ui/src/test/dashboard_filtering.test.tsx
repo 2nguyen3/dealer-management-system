@@ -146,8 +146,7 @@ function filteredReport(path: string) {
       totals: {
         receiptCount: 7,
         cashAmount: '91',
-        bankTransferAmount: '23',
-        onlineAmount: '0',
+        onlineAmount: '23',
         totalAmount: '114',
       },
     }

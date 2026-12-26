@@ -429,8 +429,7 @@ export function DashboardOverview({
   const collectionParts = (
     [
       ['cashAmount', t('Tiền mặt'), 'var(--chart-1)'],
-      ['bankTransferAmount', t('Chuyển khoản'), 'var(--chart-2)'],
-      ['onlineAmount', t('Trực tuyến'), 'var(--chart-3)'],
+      ['onlineAmount', t('Chuyển khoản (VNPAY)'), 'var(--chart-3)'],
     ] as const
   ).map(([key, label, color]) => ({ key, label, color }))
   const collectionMix = collections

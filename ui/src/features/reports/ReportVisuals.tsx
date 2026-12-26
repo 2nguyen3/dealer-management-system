@@ -6,7 +6,6 @@ import {
   CircleOff,
   CreditCard,
   FileText,
-  Globe,
   HandCoins,
   PackageCheck,
   PieChart,
@@ -189,12 +188,11 @@ function kpisOf(kind: ReportKind, page: ReportPage): Kpi[] {
         ),
         moneyKpi(t('Tiền mặt'), totals, 'cashAmount', <Banknote />),
         moneyKpi(
-          t('Chuyển khoản'),
+          t('Chuyển khoản (VNPAY)'),
           totals,
-          'bankTransferAmount',
+          'onlineAmount',
           <CreditCard />,
         ),
-        moneyKpi(t('Trực tuyến'), totals, 'onlineAmount', <Globe />),
       ]
   }
 }
@@ -357,7 +355,6 @@ function chartsOf(kind: ReportKind, page: ReportPage): ChartSpec[] {
       return [
         timeline(kind, items, t('Tiền thu theo ngày'), [
           series('cashAmount', 'var(--chart-1)'),
-          series('bankTransferAmount', 'var(--chart-2)'),
           series('onlineAmount', 'var(--chart-3)'),
         ]),
         ranked(

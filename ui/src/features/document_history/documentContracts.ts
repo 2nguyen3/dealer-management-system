@@ -68,20 +68,16 @@ export const documentKinds = {
 export type DocumentKind = keyof typeof documentKinds
 export type GoodsKind = 'STOCK_RECEIPT' | 'STOCK_ISSUE'
 export type DocumentStatus = 'DRAFT' | 'POSTED' | 'CANCELLED'
-export type ReceiptType = 'CASH' | 'BANK_TRANSFER' | 'ONLINE'
+export type ReceiptType = 'CASH' | 'ONLINE'
 /** Receipt types a person may choose; ONLINE is created only by VNPAY IPN. */
-export const MANUAL_RECEIPT_TYPES = ['CASH', 'BANK_TRANSFER'] as const
+export const MANUAL_RECEIPT_TYPES = ['CASH'] as const
 export type ManualReceiptType = (typeof MANUAL_RECEIPT_TYPES)[number]
 export const DOCUMENT_STATUSES: readonly DocumentStatus[] = [
   'DRAFT',
   'POSTED',
   'CANCELLED',
 ]
-export const RECEIPT_TYPES: readonly ReceiptType[] = [
-  'CASH',
-  'BANK_TRANSFER',
-  'ONLINE',
-]
+export const RECEIPT_TYPES: readonly ReceiptType[] = ['CASH', 'ONLINE']
 export type PermissionCheck = (
   permission: FunctionCode | FunctionCode[],
 ) => boolean
@@ -437,7 +433,7 @@ export function formFromDocument(doc: DocumentDetail): DocumentForm {
     businessDate: doc.businessDate,
     note: doc.note ?? '',
     agencyId: doc.agencyId ?? '',
-    receiptType: doc.receiptType === 'BANK_TRANSFER' ? 'BANK_TRANSFER' : 'CASH',
+    receiptType: 'CASH',
     amount: doc.kind === 'PAYMENT_RECEIPT' ? doc.totalAmount : '',
     lines: doc.lines.length
       ? doc.lines.map((line) => ({

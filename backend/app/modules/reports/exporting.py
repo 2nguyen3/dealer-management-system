@@ -94,7 +94,6 @@ MONEY_FIELDS = {
     "paidAmount",
     "closingDebt",
     "cashAmount",
-    "bankTransferAmount",
     "onlineAmount",
     "totalAmount",
 }
@@ -115,8 +114,7 @@ FIELD_LABELS = {
     "soldQuantity": "Số lượng bán",
     "receiptCount": "Số phiếu thu",
     "cashAmount": "Tiền mặt",
-    "bankTransferAmount": "Chuyển khoản",
-    "onlineAmount": "Trực tuyến",
+    "onlineAmount": "Chuyển khoản (VNPAY)",
     "totalAmount": "Tổng tiền thu",
     "__rows": "Mặt hàng",
     "__moving": "Có nhập/xuất",
@@ -159,11 +157,11 @@ VISUALS = {
         ),
     },
     "collections": {
-        "kpis": ("totalAmount", "cashAmount", "bankTransferAmount", "onlineAmount"),
+        "kpis": ("totalAmount", "cashAmount", "onlineAmount"),
         "charts": (
             (
                 "Tiền thu theo ngày",
-                ("cashAmount", "bankTransferAmount", "onlineAmount"),
+                ("cashAmount", "onlineAmount"),
             ),
             ("Ngày thu nhiều nhất", ("totalAmount",)),
         ),
@@ -830,10 +828,7 @@ def _composition(dataset):
     if kind == "collections":
         return (
             "Cơ cấu hình thức thu",
-            [
-                (FIELD_LABELS[key], get(key))
-                for key in ("cashAmount", "bankTransferAmount", "onlineAmount")
-            ],
+            [(FIELD_LABELS[key], get(key)) for key in ("cashAmount", "onlineAmount")],
             get("totalAmount"),
             False,
         )

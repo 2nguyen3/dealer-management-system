@@ -22,7 +22,7 @@ def period(dates):
 @pytest.fixture
 def trading(ledger, world, stocked):
     ledger.post("STOCK_ISSUE", issue(world.agency, (world.noodles, 2)))
-    ledger.post("PAYMENT_RECEIPT", payment(world.agency, 54321, "BANK_TRANSFER"))
+    ledger.post("PAYMENT_RECEIPT", payment(world.agency, 54321))
     ledger.online(world.agency, 1000)
 
 
@@ -66,7 +66,7 @@ def test_manager_reads_every_report_as_exact_json(login, period, trading, world,
         "/api/v1/reports/collections", params=period | {"receiptType": "ONLINE"}
     ).json()
     assert collections["totals"]["onlineAmount"] == "1000"
-    assert collections["totals"]["bankTransferAmount"] == "0"
+    assert collections["totals"]["cashAmount"] == "0"
     assert [row["businessDate"] for row in collections["items"]] == [dates["today"].isoformat()]
 
 

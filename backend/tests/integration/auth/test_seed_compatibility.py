@@ -71,7 +71,7 @@ def test_seed_refuses_partially_populated_schema(database_factory, settings):
         with engine.begin() as connection:
             connection.execute(text("INSERT INTO dms.unit (code, name) VALUES ('CAI', 'Cái')"))
         build, config = patched(engine, settings)
-        with build, config, pytest.raises(SeedError, match="empty migrated 0011"):
+        with build, config, pytest.raises(SeedError, match="empty migrated 0012"):
             main()
         with engine.connect() as connection:
             assert connection.scalar(text("SELECT count(*) FROM dms.agency")) == 0

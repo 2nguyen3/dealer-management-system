@@ -150,7 +150,7 @@ def test_collections_type_and_ward_restrict_actual_receipts_and_export_scope(
     for agency in (world.agency, world.second_agency):
         ledger.post("STOCK_ISSUE", issue(agency, (world.noodles, 2)))
     ledger.post("PAYMENT_RECEIPT", payment(world.agency, 10000, "CASH"))
-    ledger.post("PAYMENT_RECEIPT", payment(world.agency, 20000, "BANK_TRANSFER"))
+    ledger.online(world.agency, 20000)
     ledger.online(world.agency, 30000)
     ledger.post("PAYMENT_RECEIPT", payment(world.second_agency, 40000, "CASH"))
     ledger.online(world.second_agency, 50000)
@@ -158,7 +158,7 @@ def test_collections_type_and_ward_restrict_actual_receipts_and_export_scope(
         "agencyIds": [str(world.agency), str(world.second_agency)],
         "typeIds": [1, 2],
         "wardIds": [1, 2],
-        "receiptTypes": ["CASH", "ONLINE", "BANK_TRANSFER"],
+        "receiptTypes": ["CASH", "ONLINE"],
     }
     all_receipts = reports.read("collections", dates["start"], dates["end"], filters=filters)
     assert all_receipts.totals.totalAmount == 150000 and all_receipts.totals.receiptCount == 5
@@ -168,8 +168,7 @@ def test_collections_type_and_ward_restrict_actual_receipts_and_export_scope(
         assert result.totals.model_dump(mode="json") == {
             "receiptCount": 3,
             "cashAmount": "10000",
-            "bankTransferAmount": "20000",
-            "onlineAmount": "30000",
+            "onlineAmount": "50000",
             "totalAmount": "60000",
         }
         assert result.items[0].receiptCount == 3 and result.items[0].totalAmount == 60000
@@ -285,21 +284,20 @@ def test_plural_collections_receipt_types_and_agencies_compute_exact_amounts(
     for agency in (world.agency, world.second_agency):
         ledger.post("STOCK_ISSUE", issue(agency, (world.noodles, 2)))
     ledger.post("PAYMENT_RECEIPT", payment(world.agency, 10000, "CASH"))
-    ledger.post("PAYMENT_RECEIPT", payment(world.agency, 20000, "BANK_TRANSFER"))
+    ledger.online(world.agency, 20000)
     ledger.online(world.agency, 30000)
     ledger.post("PAYMENT_RECEIPT", payment(world.second_agency, 40000, "CASH"))
-    ledger.post("PAYMENT_RECEIPT", payment(world.second_agency, 50000, "BANK_TRANSFER"))
+    ledger.online(world.second_agency, 50000)
     filters = {
         "agencyIds": [str(world.agency), str(world.second_agency)],
-        "receiptTypes": ["BANK_TRANSFER", "CASH", "CASH"],
+        "receiptTypes": ["ONLINE", "CASH", "CASH"],
     }
     result = reports.read("collections", dates["start"], dates["end"], filters=filters)
     assert result.totals.model_dump(mode="json") == {
-        "receiptCount": 4,
+        "receiptCount": 5,
         "cashAmount": "50000",
-        "bankTransferAmount": "70000",
-        "onlineAmount": "0",
-        "totalAmount": "120000",
+        "onlineAmount": "100000",
+        "totalAmount": "150000",
     }
     export = reports.read("collections", dates["start"], dates["end"], filters=filters, export=True)
     assert export["totals"] == result.totals.model_dump(mode="json")
@@ -314,7 +312,7 @@ def test_plural_collections_receipt_types_and_agencies_compute_exact_amounts(
         "collections",
         dates["start"],
         dates["end"],
-        filters=filters | {"receiptType": "ONLINE"},
+        filters=filters | {"receiptTypes": ["CASH"], "receiptType": "ONLINE"},
     )
     assert contradiction.items == [] and contradiction.totals.totalAmount == 0
 
@@ -476,7 +474,7 @@ def debt_scenario(ledger, world, dates):
     )
     ledger.post("STOCK_ISSUE", issue(world.agency, (world.noodles, 3)))
     ledger.post("PAYMENT_RECEIPT", payment(world.agency, 100000))
-    ledger.post("PAYMENT_RECEIPT", payment(world.agency, 50000, "BANK_TRANSFER"))
+    ledger.online(world.agency, 50000)
     cancelled = ledger.post("PAYMENT_RECEIPT", payment(world.agency, 70000))
     ledger.cancel("PAYMENT_RECEIPT", cancelled)
     cancelled_issue = ledger.post("STOCK_ISSUE", issue(world.agency, (world.noodles, 4)))
@@ -642,7 +640,7 @@ def test_collections_split_by_receipt_type_and_date(reports, ledger, world, date
     ledger.post("PAYMENT_RECEIPT", payment(world.agency, 300000, business_date=previous))
     ledger.post("PAYMENT_RECEIPT", payment(world.agency, 100000, business_date=dates["start"]))
     ledger.post("PAYMENT_RECEIPT", payment(world.agency, 120000))
-    ledger.post("PAYMENT_RECEIPT", payment(world.agency, 80000, "BANK_TRANSFER"))
+    ledger.online(world.agency, 80000)
     ledger.online(world.agency, 50000)
     cancelled = ledger.post("PAYMENT_RECEIPT", payment(world.agency, 1000))
     ledger.cancel("PAYMENT_RECEIPT", cancelled)
@@ -652,16 +650,15 @@ def test_collections_split_by_receipt_type_and_date(reports, ledger, world, date
     assert result.totals.model_dump(mode="json") == {
         "receiptCount": 4,
         "cashAmount": "220000",
-        "bankTransferAmount": "80000",
-        "onlineAmount": "50000",
+        "onlineAmount": "130000",
         "totalAmount": "350000",
     }
     rows = {row.businessDate: row for row in result.items}
     assert [row.businessDate for row in result.items] == sorted(rows)
     for row in result.items:
-        assert row.totalAmount == row.cashAmount + row.bankTransferAmount + row.onlineAmount
+        assert row.totalAmount == row.cashAmount + row.onlineAmount
     latest = rows[dates["today"]]
-    assert latest.bankTransferAmount == 80000 and latest.onlineAmount == 50000
+    assert latest.onlineAmount == 130000
     if dates["today"] != dates["start"]:
         assert set(rows) == {dates["start"], dates["today"]}
         assert rows[dates["start"]].cashAmount == 100000

@@ -106,7 +106,6 @@ TABLES: dict[str, TableSpec] = {
             ("businessDate", "businessDate", "date"),
             ("receiptCount", "receiptCount", "integer"),
             ("cashAmount", "cashAmount", "money"),
-            ("bankTransferAmount", "bankTransferAmount", "money"),
             ("onlineAmount", "onlineAmount", "money"),
             ("totalAmount", "totalAmount", "money"),
         ),

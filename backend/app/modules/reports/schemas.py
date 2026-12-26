@@ -26,7 +26,7 @@ from app.common.schemas import (
 
 Count = Annotated[int, Field(strict=True, ge=0)]
 Text = Annotated[str, Field(strict=True)]
-ReceiptType = Literal["CASH", "BANK_TRANSFER", "ONLINE"]
+ReceiptType = Literal["CASH", "ONLINE"]
 ReportIds = Annotated[list[Id], Field(max_length=50)]
 ReportCatalogIds = Annotated[list[CatalogParameter], Field(max_length=50)]
 ReportReceiptTypes = Annotated[list[ReceiptType], Field(max_length=50)]
@@ -197,7 +197,6 @@ class ProductSalesReportResponse(ReportPeriod):
 class CollectionAmounts(ApiModel):
     receiptCount: Count
     cashAmount: AggregateMoney
-    bankTransferAmount: AggregateMoney
     onlineAmount: AggregateMoney
     totalAmount: AggregateMoney
 
@@ -206,7 +205,6 @@ class CollectionsReportRow(ApiModel):
     businessDate: BusinessDate
     receiptCount: Count
     cashAmount: AggregateMoney
-    bankTransferAmount: AggregateMoney
     onlineAmount: AggregateMoney
     totalAmount: AggregateMoney
 

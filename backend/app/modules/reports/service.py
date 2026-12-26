@@ -117,8 +117,7 @@ COLUMN_LABELS = {
     "businessDate": "Ngày",
     "receiptCount": "Số phiếu thu",
     "cashAmount": "Tiền mặt",
-    "bankTransferAmount": "Chuyển khoản",
-    "onlineAmount": "Trực tuyến",
+    "onlineAmount": "Chuyển khoản (VNPAY)",
     "totalAmount": "Tổng tiền thu",
 }
 

@@ -99,7 +99,6 @@ class DashboardCollections(ApiModel):
     receiptCount: Count
     totalAmount: AggregateMoney
     cashAmount: AggregateMoney
-    bankTransferAmount: AggregateMoney
     onlineAmount: AggregateMoney
 
 

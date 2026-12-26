@@ -320,8 +320,8 @@ SPECIALS = [
     (date(2026, 10, 21), "duplicate_receipt", "Lập trùng phiếu nhập của nhà cung cấp"),
     (
         date(2026, 10, 28),
-        "cancel_transfer",
-        "Chuyển khoản chưa về tài khoản công ty, hủy chờ đối soát",
+        "cancel_payment",
+        "Tiền chưa về quỹ công ty, hủy chờ đối soát",
     ),
     (date(2026, 11, 4), "correct_issue", "Nhập sai số lượng dòng 1, lập lại phiếu"),
     (date(2026, 11, 11), "cancel_issue", "Đại lý báo tạm đóng cửa sửa chữa, chưa nhận hàng"),
@@ -350,13 +350,10 @@ ONLINE_PLAN = [
 ]
 
 PAYMENT_NOTES = [
-    "Khách chuyển khoản Vietcombank",
-    "Chuyển khoản Techcombank, nội dung ghi tên cửa hàng",
     "Thu tiền mặt khi giao hàng",
     "Trả đợt 1 theo thỏa thuận",
     "Trả đợt 2, còn lại cuối tháng thanh toán",
     "Chủ cửa hàng gửi tiền qua nhân viên giao hàng",
-    "Chuyển khoản ACB",
 ]
 ISSUE_NOTES = [
     "Giao trước 10 giờ sáng",

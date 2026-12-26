@@ -238,7 +238,7 @@ Table dms.document {
   kind text [not null, check: `kind IN ('STOCK_RECEIPT', 'STOCK_ISSUE', 'PAYMENT_RECEIPT')`]
   code text [unique, note: 'Generated stored theo kind: PN-/PX-/PT- ghép id.']
   "agencyId" bigint
-  "receiptType" text [check: `"receiptType" IN ('CASH', 'BANK_TRANSFER', 'ONLINE')`, note: 'Chỉ phiếu thu; ONLINE chỉ do IPN VNPAY tạo.']
+  "receiptType" text [check: `"receiptType" IN ('CASH', 'ONLINE')`, note: 'Chỉ phiếu thu; hai hình thức từ 0012; ONLINE chỉ do IPN VNPAY tạo.']
   "businessDate" date [not null, note: 'Không sau hôm nay (ck_document_business_date); không trước acceptedDate của đại lý.']
   status text [not null, default: 'DRAFT', check: `status IN ('DRAFT', 'POSTED', 'CANCELLED')`]
   "totalAmount" money_vnd [not null, default: 0, check: `"totalAmount" >= 0`]

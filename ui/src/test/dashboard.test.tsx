@@ -396,8 +396,7 @@ describe('executive dashboard — snapshot only', { timeout: 20000 }, () => {
     )
     expect(rows).toEqual([
       ['Tiền mặt', '400 ₫'],
-      ['Chuyển khoản', '200 ₫'],
-      ['Trực tuyến', '100 ₫'],
+      ['Chuyển khoản (VNPAY)', '300 ₫'],
       ['Tổng thu', '700 ₫'],
     ])
   })
@@ -436,7 +435,6 @@ describe('executive dashboard — snapshot only', { timeout: 20000 }, () => {
           receiptCount: 0,
           totalAmount: '0',
           cashAmount: '0',
-          bankTransferAmount: '0',
           onlineAmount: '0',
         },
       }),
@@ -611,8 +609,8 @@ describe(
       showTable('Thu tiền theo hình thức')
       const channels = card('Thu tiền theo hình thức').textContent
       expect(channels).toContain('400 ₫')
-      expect(channels).toContain('200 ₫')
-      expect(channels).toContain('Trực tuyến')
+      expect(channels).toContain('300 ₫')
+      expect(channels).toContain('Chuyển khoản (VNPAY)')
       expect(card('Sức khỏe tồn kho')).toBeTruthy()
     })
 
@@ -807,7 +805,7 @@ describe(
         card('Ma trận đại lý').querySelectorAll('tbody tr[aria-selected=true]'),
       ).toHaveLength(2)
       showTable('Thu tiền theo hình thức')
-      for (const amount of ['400', '200', '100'])
+      for (const amount of ['400', '300'])
         expect(card('Thu tiền theo hình thức').textContent).toContain(
           formatVND(amount),
         )

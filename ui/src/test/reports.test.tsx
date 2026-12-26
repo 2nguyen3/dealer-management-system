@@ -206,7 +206,9 @@ describe('authoritative reports', { timeout: 20000 }, () => {
       // KPI strip and three chart cards (two measures + composition) with a
       // table view each.
       const kpis = within(region).getByRole('group', { name: 'Chỉ số chính' })
-      expect(kpis.children).toHaveLength(kind === 'product-sales' ? 5 : 4)
+      expect(kpis.children).toHaveLength(
+        kind === 'product-sales' ? 5 : kind === 'collections' ? 3 : 4,
+      )
       expect(
         within(region).getAllByRole('radio', { name: 'Bảng số liệu' }),
       ).toHaveLength(3)
@@ -259,7 +261,7 @@ describe('authoritative reports', { timeout: 20000 }, () => {
       if (kind === 'collections') {
         expect(within(kpis).getByText('Tổng thu')).toBeTruthy()
         expect(within(kpis).getByText('3 phiếu thu')).toBeTruthy()
-        expect(within(kpis).getByText('Trực tuyến')).toBeTruthy()
+        expect(within(kpis).getByText('Chuyển khoản (VNPAY)')).toBeTruthy()
         expect(screen.getByText('Tiền thu theo ngày')).toBeTruthy()
         expect(screen.getByText('Cơ cấu hình thức thu')).toBeTruthy()
         expect(
@@ -506,15 +508,14 @@ describe('authoritative reports', { timeout: 20000 }, () => {
     expect(screen.getAllByRole('checkbox').map((o) => o.textContent)).toEqual([
       'Tất cả',
       'Tiền mặt',
-      'Chuyển khoản',
-      'Trực tuyến (VNPAY)',
+      'Chuyển khoản (VNPAY)',
     ])
     expect(
       nativeSelectBridge(screen.getByRole('combobox', { name: 'Sắp xếp' }))
         .value,
     ).toBe('businessDate')
     fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Trực tuyến (VNPAY)' }),
+      screen.getByRole('checkbox', { name: 'Chuyển khoản (VNPAY)' }),
     )
     fireEvent.click(type)
     await choose('Đại lý', '4')
@@ -669,7 +670,7 @@ describe('authoritative reports', { timeout: 20000 }, () => {
     const trigger = filterTrigger('Hình thức thu')
     fireEvent.click(trigger)
     fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Trực tuyến (VNPAY)' }),
+      screen.getByRole('checkbox', { name: 'Chuyển khoản (VNPAY)' }),
     )
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tiền mặt' }))
     expect(trigger.textContent).toBe('2 đã chọn')

@@ -72,7 +72,7 @@ export interface ReportPage {
 }
 
 /** Collection channels of a payment receipt (report filter `receiptType`). */
-export const RECEIPT_TYPES = ['CASH', 'BANK_TRANSFER', 'ONLINE'] as const
+export const RECEIPT_TYPES = ['CASH', 'ONLINE'] as const
 
 export const agencyIdentity = {
   agencyId: id,
@@ -96,7 +96,6 @@ export const debtAmounts = {
 export const collectionAmounts = {
   receiptCount: count,
   cashAmount: money,
-  bankTransferAmount: money,
   onlineAmount: money,
   totalAmount: money,
 }
@@ -264,8 +263,7 @@ export const labels: Record<string, string> = {
   businessDate: t('Ngày'),
   receiptCount: t('Số phiếu thu'),
   cashAmount: t('Tiền mặt (VND)'),
-  bankTransferAmount: t('Chuyển khoản (VND)'),
-  onlineAmount: t('Trực tuyến (VND)'),
+  onlineAmount: t('Chuyển khoản (VNPAY)'),
   totalAmount: t('Tổng thu (VND)'),
 }
 

@@ -58,8 +58,7 @@ def snapshot():
         "collections": {
             "receiptCount": 2,
             "cashAmount": "100000",
-            "bankTransferAmount": "50000",
-            "onlineAmount": "0",
+            "onlineAmount": "50000",
             "totalAmount": "150000",
         },
         "drafts": {"stockReceipts": 2, "stockIssues": 1, "paymentReceipts": 1},

@@ -167,7 +167,7 @@ describe('document list columns and filters per kind', () => {
     expect(screen.getByRole('columnheader', { name: 'Đại lý' })).toBeDefined()
     expect(screen.queryByRole('columnheader', { name: 'Hình thức' })).toBeNull()
     view.unmount()
-    const payment = detail('PAYMENT_RECEIPT', { receiptType: 'BANK_TRANSFER' })
+    const payment = detail('PAYMENT_RECEIPT', { receiptType: 'ONLINE' })
     vi.mocked(cache.cachedApiFetch).mockResolvedValue(
       response(page([summary(payment)])),
     )
@@ -176,7 +176,9 @@ describe('document list columns and filters per kind', () => {
     expect(
       screen.getByRole('columnheader', { name: 'Hình thức' }),
     ).toBeDefined()
-    expect(screen.getAllByText('Chuyển khoản').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Chuyển khoản (VNPAY)').length).toBeGreaterThan(
+      0,
+    )
   })
 
   it('hides the agency column on receipts and offers only the three statuses', async () => {

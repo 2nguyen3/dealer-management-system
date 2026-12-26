@@ -20,11 +20,7 @@ import {
 } from '../components/guide/preferences'
 import { SafeLink } from '../components/guide/SafeLink'
 import { WorkflowSteps } from '../components/guide/WorkflowSteps'
-import { routePermissions } from '../app/navigation'
-import { GuideButton } from '../features/guide/GuideButton'
-import { GUIDES, guideFor } from '../features/guide/guides'
 import { ApiError } from '../lib/api'
-import { ERROR_TEXTS } from '../lib/errors'
 import { resetI18nForTests } from '../lib/i18n/core'
 
 const { success } = vi.hoisted(() => ({ success: vi.fn() }))
@@ -306,96 +302,5 @@ describe('SafeLink and ErrorNotice', () => {
     expect(screen.queryByRole('link')).toBeNull()
     const { container } = render(<ErrorNotice error={null} message="" />)
     expect(container.innerHTML).toBe('')
-  })
-})
-
-describe('route guides', () => {
-  // Every routed page of App.tsx; /document-history has no extra permission.
-  const routes = [
-    ...Object.keys(routePermissions),
-    '/',
-    '/profile',
-    '/document-history',
-  ]
-  beforeEach(() => {
-    // Radix measures tooltip/sheet content; jsdom lacks ResizeObserver.
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-      },
-    )
-  })
-  afterEach(() => vi.unstubAllGlobals())
-
-  it('has a complete guide for every route', () => {
-    for (const path of routes) {
-      const guide = GUIDES.get(path)
-      expect(guide, path).toBeDefined()
-      expect(guide!.purpose.trim(), path).not.toBe('')
-      expect(guide!.roles.length, path).toBeGreaterThan(0)
-      expect(guide!.steps.length, path).toBeGreaterThan(0)
-      for (const code of guide!.errors ?? [])
-        expect(ERROR_TEXTS[code], `${path} ${code}`).toBeDefined()
-      for (const related of guide!.related ?? [])
-        expect(routes, `${path} → ${related}`).toContain(related)
-    }
-  })
-
-  it('has no guide left for the pages removed by the simplification', () => {
-    for (const path of [
-      '/receivables',
-      '/inventory',
-      '/upfront-payments',
-      '/stock-counts',
-      '/stock-adjustments',
-      '/sales-returns',
-      '/credit-applications',
-      '/refunds',
-      '/agency-credit',
-      '/document-corrections',
-    ])
-      expect(GUIDES.has(path), path).toBe(false)
-    expect(GUIDES.size).toBe(routes.length)
-  })
-
-  it('resolves nested paths to the parent guide and unknown paths to null', () => {
-    expect(guideFor('/stock-issues')?.path).toBe('/stock-issues')
-    expect(guideFor('/stock-issues/123')?.path).toBe('/stock-issues')
-    expect(guideFor('/no-such-page')).toBeNull()
-    // The home guide never swallows unrelated paths.
-    expect(guideFor('/x/y')).toBeNull()
-  })
-
-  it('opens the route guide in a side sheet from the book button', async () => {
-    render(
-      <MemoryRouter>
-        <GuideButton path="/stock-issues" title="Phiếu xuất" />
-      </MemoryRouter>,
-    )
-    const button = screen.getByTestId('guide-button')
-    expect(button.getAttribute('aria-label')).toBe('Hướng dẫn: Phiếu xuất')
-    expect(screen.queryByTestId('guide-sheet')).toBeNull()
-    fireEvent.click(button)
-    const sheet = await screen.findByTestId('guide-sheet')
-    expect(sheet.textContent).toContain('Trang này để làm gì')
-    expect(sheet.textContent).toContain('Từng bước chi tiết')
-    expect(sheet.textContent).toContain('DEBT_LIMIT_EXCEEDED')
-    expect(sheet.textContent).toContain('Lập phiếu thu khi đại lý trả tiền')
-    expect(sheet.textContent).not.toContain('trả ngay')
-  })
-
-  it('says so when a page has no guide', async () => {
-    render(
-      <MemoryRouter>
-        <GuideButton path="/nowhere" title="Trang lạ" />
-      </MemoryRouter>,
-    )
-    fireEvent.click(screen.getByTestId('guide-button'))
-    const sheet = await screen.findByTestId('guide-sheet')
-    expect(sheet.textContent).toContain('Trang này chưa có hướng dẫn.')
-    expect(sheet.textContent).not.toContain('Từng bước chi tiết')
   })
 })

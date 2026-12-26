@@ -1,4 +1,4 @@
-"""Seed v2 (handoff 6): realistic, chronological Agentra business history on a fresh 0011 schema.
+"""Seed v2 (handoff 6): realistic, chronological Agentra business history on a fresh 0012 schema.
 
 The whole seed is ONE transaction under an advisory lock. Every document is created,
 posted, cancelled or corrected through ``DocumentService`` (embedded savepoints) with
@@ -723,11 +723,9 @@ class Seeder:
                 amount = max(amount, Decimal(300_000))
         if amount <= 0 or amount > available:
             return None
-        kind = kind or ("CASH" if self.rng.random() < 0.55 else "BANK_TRANSFER")
+        kind = kind or "CASH"  # VNPAY receipts come from ONLINE_PLAN checkouts
         if note is None and self.rng.random() < 0.2:
             note = self.rng.choice(data.PAYMENT_NOTES)
-            if kind == "CASH" and "huyển khoản" in note:
-                note = None
         actor = self.accountant()
         identifier = self.documents("PAYMENT_RECEIPT", actor).create(
             PaymentReceiptInput(
@@ -1115,7 +1113,7 @@ class Seeder:
                     identifier,
                 )
                 return
-        elif action == "cancel_transfer":
+        elif action == "cancel_payment":
             choices = [
                 r
                 for r in self.agencies.values()
@@ -1130,7 +1128,7 @@ class Seeder:
                 amount = (self.payable(record["id"]) * Decimal("0.4") / 100_000).to_integral_value(
                     rounding="ROUND_FLOOR"
                 ) * 100_000
-                identifier = self.create_payment(moment, record["id"], amount, "BANK_TRANSFER")
+                identifier = self.create_payment(moment, record["id"], amount, "CASH")
                 posted = moment + timedelta(minutes=self.rng.randint(5, 15))
                 self.schedule(posted, self.post, "PAYMENT_RECEIPT", identifier)
                 self.schedule(
@@ -1167,9 +1165,7 @@ class Seeder:
         """Full payment of the remaining debt."""
         available = self.payable(agency_id)
         if available > 0:
-            self.payment_then_post(
-                moment, agency_id, available, kind or self.rng.choice(["CASH", "BANK_TRANSFER"])
-            )
+            self.payment_then_post(moment, agency_id, available, kind or "CASH")
 
     def terminate(self, moment: datetime, agency_id: int, reason: str) -> None:
         debt, _, _ = self.agency_state(agency_id)
@@ -1419,9 +1415,7 @@ class Seeder:
             if planned_day == day:
                 hour = (
                     (9, 30)
-                    if action.startswith(
-                        ("duplicate", "wrong", "cancel_transfer", "cancel_receipt")
-                    )
+                    if action.startswith(("duplicate", "wrong", "cancel_payment", "cancel_receipt"))
                     else (14, 30)
                 )
                 self.schedule(
@@ -1491,7 +1485,7 @@ def seed(session: Session, today: date) -> Counter:
         )
     ).scalar_one()
     if not empty:
-        raise SeedError("Seed v2 requires an empty migrated 0011 schema")
+        raise SeedError("Seed v2 requires an empty migrated 0012 schema")
     seeder = Seeder(session, today)
     seeder.seed_users()
     seeder.seed_catalogue()

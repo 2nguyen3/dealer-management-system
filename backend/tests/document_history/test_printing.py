@@ -125,7 +125,7 @@ def test_rows_of_a_posted_payment_and_a_draft_receipt():
         kind="PAYMENT_RECEIPT",
         code="PT-8",
         status="POSTED",
-        receiptType="BANK_TRANSFER",
+        receiptType="ONLINE",
         totalAmount="500000",
         replaces=None,
         replacedBy=None,
@@ -136,7 +136,7 @@ def test_rows_of_a_posted_payment_and_a_draft_receipt():
     )
     title, metadata, rows = document_rows(payment)
     labels = dict(metadata)
-    assert title == "Phiếu thu tiền PT-8" and labels["Hình thức thu"] == "Chuyển khoản"
+    assert title == "Phiếu thu tiền PT-8" and labels["Hình thức thu"] == "Chuyển khoản (VNPAY)"
     assert labels["Trạng thái"] == "ĐÃ GHI SỔ / POSTED" and rows == []
     assert not {"Lý do hủy", "Thay thế cho", "Đã được thay bằng", "Ghi chú"} & set(labels)
 

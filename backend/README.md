@@ -2,7 +2,7 @@
 
 ## Current Report Filters And Documents - 2026-11-29
 
-The current simplified application still exposes 93 API operations on schema head 0011. The older checkpoints below are historical. Existing report GET operations
+The current simplified application still exposes 93 API operations on schema head 0012. The older checkpoints below are historical. Existing report GET operations
 now additionally accept repeated query parameters:
 
 | Report                   | Plural filters                    |

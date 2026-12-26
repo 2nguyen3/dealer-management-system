@@ -27,8 +27,7 @@ export function reportFixture(
   const collections = {
     receiptCount: 3,
     cashAmount: '1',
-    bankTransferAmount: '2',
-    onlineAmount: '0',
+    onlineAmount: '2',
     totalAmount: '3',
   }
   const rows = {
@@ -115,8 +114,7 @@ export function dashboardFixture() {
       receiptCount: 5,
       totalAmount: '600',
       cashAmount: '100',
-      bankTransferAmount: '200',
-      onlineAmount: '300',
+      onlineAmount: '500',
     },
     debt: {
       totalDebt: huge,
