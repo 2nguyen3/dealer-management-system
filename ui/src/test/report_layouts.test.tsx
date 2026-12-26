@@ -61,13 +61,8 @@ const cases: {
   },
   {
     kind: 'collections',
-    labels: ['Tổng thu', 'Tiền mặt', 'Chuyển khoản', 'Trực tuyến'],
-    values: [
-      formatCompactVND(3),
-      formatCompactVND(1),
-      formatCompactVND(2),
-      formatCompactVND(0),
-    ],
+    labels: ['Tổng thu', 'Tiền mặt', 'Chuyển khoản (VNPAY)'],
+    values: [formatCompactVND(3), formatCompactVND(1), formatCompactVND(2)],
     money: ['3', '1', '2', '0'],
   },
 ]

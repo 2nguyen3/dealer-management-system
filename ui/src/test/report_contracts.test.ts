@@ -215,7 +215,7 @@ describe('exact source report validation', () => {
         typeId: ['2147483647', '2', '10', '2'],
         wardId: ['2147483647', '2', '10', '2'],
         productId: ['9223372036854775807', '10', '2', '10'],
-        receiptType: ['ONLINE', 'CASH', 'BANK_TRANSFER', 'ONLINE'],
+        receiptType: ['ONLINE', 'CASH', 'ONLINE'],
         // Plural names are wire-only: unknown/unsupported filters never leak.
         wardIds: ['3'],
         madeUpFilter: ['bad'],
@@ -237,7 +237,7 @@ describe('exact source report validation', () => {
           !allowed
             ? []
             : singular === 'receiptType'
-              ? ['BANK_TRANSFER', 'CASH', 'ONLINE']
+              ? ['CASH', 'ONLINE']
               : [
                   '2',
                   '10',
@@ -261,7 +261,7 @@ describe('exact source report validation', () => {
     ['sales', 'typeId', '2147483647', '2147483648'],
     ['debt', 'wardId', '2147483647', '2147483648'],
     ['inventory', 'productId', '9223372036854775807', '9223372036854775808'],
-    ['collections', 'receiptType', 'ONLINE', 'REFUND'],
+    ['collections', 'receiptType', 'ONLINE', 'BANK_TRANSFER'],
   ] as const)(
     'validates every %s %s array member with the scalar bounds',
     (kind, field, valid, invalid) => {
@@ -402,7 +402,7 @@ describe('simplified report fields', () => {
   it('sends the collections receipt type only as a contract enum value', () => {
     const path = (receiptType: string) =>
       reportPath({ ...reportQuery('collections'), filters: { receiptType } })
-    for (const value of ['CASH', 'BANK_TRANSFER', 'ONLINE'])
+    for (const value of ['CASH', 'ONLINE'])
       expect(
         new URL(path(value), 'http://t').searchParams.get('receiptType'),
       ).toBe(value)

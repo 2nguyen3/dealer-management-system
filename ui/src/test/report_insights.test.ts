@@ -51,7 +51,6 @@ function day(date: string, cash: string, total = cash): ReportRow {
     businessDate: date,
     receiptCount: 1,
     cashAmount: cash,
-    bankTransferAmount: '0',
     onlineAmount: '0',
     totalAmount: total,
   }
@@ -273,11 +272,9 @@ describe('report insights', () => {
     expect(mix.centerValue).toBe(formatCompactVND(3))
     expect(mix.parts.map((part) => [part.key, part.value])).toEqual([
       ['cashAmount', 1],
-      ['bankTransferAmount', 2],
-      ['onlineAmount', 0],
+      ['onlineAmount', 2],
     ])
     expect(mix.parts[1]!.ratio).toBeCloseTo(2 / 3)
-    expect(mix.parts[2]!.ratio).toBe(0)
   })
 
   it('never draws a negative slice and handles missing totals', () => {
@@ -372,7 +369,6 @@ describe('report display', () => {
     expect(isNumeric('receiptCount')).toBe(true)
     for (const key of [
       'cashAmount',
-      'bankTransferAmount',
       'onlineAmount',
       'totalAmount',
       'paidAmount',
@@ -392,7 +388,6 @@ describe('report display', () => {
       'businessDate',
       'receiptCount',
       'cashAmount',
-      'bankTransferAmount',
       'onlineAmount',
       'totalAmount',
     ])

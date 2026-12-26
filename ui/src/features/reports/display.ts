@@ -36,8 +36,7 @@ export const columnLabels: Record<string, string> = {
   businessDate: t('Ngày'),
   receiptCount: t('Số phiếu thu'),
   cashAmount: t('Tiền mặt'),
-  bankTransferAmount: t('Chuyển khoản'),
-  onlineAmount: t('Trực tuyến'),
+  onlineAmount: t('Chuyển khoản (VNPAY)'),
   totalAmount: t('Tổng thu'),
 }
 

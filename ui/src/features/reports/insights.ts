@@ -203,11 +203,10 @@ export interface Composition {
 const collectionParts = [
   { key: 'cashAmount', label: t('Tiền mặt'), color: 'var(--chart-1)' },
   {
-    key: 'bankTransferAmount',
-    label: t('Chuyển khoản'),
-    color: 'var(--chart-2)',
+    key: 'onlineAmount',
+    label: t('Chuyển khoản (VNPAY)'),
+    color: 'var(--chart-3)',
   },
-  { key: 'onlineAmount', label: t('Trực tuyến'), color: 'var(--chart-3)' },
 ]
 
 const PRODUCT_COLORS = [
