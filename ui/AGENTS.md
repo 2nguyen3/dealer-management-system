@@ -2,7 +2,7 @@
 
 ## Business simplification checkpoint - 2026-11-14
 
-Features in `src/features/`: authentication, home, portal, guide, profile, dashboard,
+Features in `src/features/`: authentication, home, portal, profile, dashboard,
 reports, agencies, products, agency_types, units, wards, business_rules, master_data,
 stock_receipts, stock_issues, payment_receipts, online_payments, document_history,
 users, user_groups, permissions, audit_logs, chatbot. The chatbot is a floating companion
@@ -43,7 +43,7 @@ from `ui/` unless stated otherwise.
 2026-11-28 presentation redesign: `src/tokens.css` owns the shared neutral
 light/dark tokens, six accent-only palette overrides, fixed semantic signals and
 ordered chart colours. `PageHeader` uses `PageHeaderHostContext` to portal titles,
-guide/favourite buttons and actions into the single persistent shell header;
+favourite button and actions into the single persistent shell header;
 there is no second page banner. `PageNavigationContext` inserts section tabs into
 the content area. The sidebar is 304px and becomes a drawer below 1200px.
 Dashboard's overview/agencies/products/
@@ -276,8 +276,8 @@ Lists sort server-side through `SortableHeader`/`SortMenu` + `useSort`
 
 Interface text is translated (24 languages, Vietnamese source/default): wrap strings in
 `t()`/`msg()` from `src/lib/i18n/core.ts`, never translate business data, keep VND, and
-use logical CSS utilities for RTL. See `README.md` → Interface languages. Every page has a
-GUIDE button (`src/features/guide/`) whose content must cover each route.
+use logical CSS utilities for RTL. See `README.md` → Interface languages. The per-page
+GUIDE was removed 26/12/2026; `src/features/guide/` keeps only workflow/next-step helpers.
 
 Charts follow the validated categorical palette `--chart-1..8` in fixed entity
 order (never cycled or rank-coloured), single-hue magnitude, no dual axes, a legend

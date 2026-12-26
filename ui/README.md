@@ -61,7 +61,7 @@ foregrounds are contrast-calculated, and the boot script applies the saved colou
 before React mounts. All numbers use tabular figures.
 
 Workspace pages follow main header, controls, content. `PageHeader` portals the
-page title, guide, favourite and actions into the single shell header through
+page title, favourite and actions into the single shell header through
 `PageHeaderHostContext`; no secondary title banner is rendered in the page.
 Route-backed catalogue/administration tabs remain in the content area.
 The header is compact and icon-free; actions follow a wrapping inline order rather

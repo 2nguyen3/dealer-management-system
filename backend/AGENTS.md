@@ -20,6 +20,10 @@ the contract with `uv run python -m scripts.gen_openapi`. Gates and numbers:
 `../openwiki/backend-design/plan/simplification/VERIFICATION.md`. Everything below is
 historical pre-0011 context unless it describes tooling still present.
 
+2026-12-26: head 0012 keeps two receipt methods, CASH and ONLINE (labelled Chuyển khoản
+(VNPAY)); manual BANK_TRANSFER rows became CASH (old values stay in audit_log), and
+`bankTransferAmount` is gone from reports, dashboard, exports and the contract.
+
 2026-11-26 feedback: Agency responses now expose read-only `canDelete`, true only when
 debt is zero and no document or online payment references the agency. DELETE still
 rechecks references under lock and physically removes eligible records; otherwise
