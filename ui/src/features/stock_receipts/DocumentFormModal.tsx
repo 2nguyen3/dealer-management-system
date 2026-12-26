@@ -86,7 +86,7 @@ export function DocumentFormModal({
   const correct = mode === 'correct'
   const payment = kind === 'PAYMENT_RECEIPT'
   const goods = kind !== 'PAYMENT_RECEIPT'
-  // Transfers go through VNPAY; old manual transfers stay editable/correctable.
+  // Transfers go through VNPAY; drafts and corrections are always cash.
   const newReceipt = payment && mode === 'create'
   const [transfer, setTransfer] = useState(false)
   const viaVnpay = newReceipt && transfer && canTransfer && !!onTransfer

@@ -16,8 +16,8 @@ describe('labels', () => {
     expect(statusLabel('POSTED')).toBe('Đã ghi sổ')
     expect(statusLabel('CANCELED')).toBe(statusLabel('CANCELLED'))
     expect(kindLabel('STOCK_ISSUE')).toBe('Phiếu xuất hàng')
-    expect(methodLabel('BANK_TRANSFER')).toBe('Chuyển khoản')
-    expect(receiptTypeLabel('ONLINE')).toBe('Trực tuyến (VNPAY)')
+    expect(methodLabel('ONLINE')).toBe('Chuyển khoản (VNPAY)')
+    expect(receiptTypeLabel('ONLINE')).toBe('Chuyển khoản (VNPAY)')
     expect(kindLabel('PAYMENT_RECEIPT')).toBe('Phiếu thu tiền')
     // Kinds and statuses of removed features fall back to the raw value.
     expect(kindLabel('REFUND')).toBe('REFUND')

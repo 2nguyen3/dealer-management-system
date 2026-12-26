@@ -49,15 +49,13 @@ const KIND_LABELS: Record<string, string> = {
 
 const METHOD_LABELS: Record<string, string> = {
   CASH: t('Tiền mặt'),
-  BANK_TRANSFER: t('Chuyển khoản'),
-  ONLINE: t('Trực tuyến (VNPAY)'),
+  ONLINE: t('Chuyển khoản (VNPAY)'),
 }
 
 /** `receiptType` of a payment receipt; ONLINE is created only by VNPAY. */
 const RECEIPT_TYPE_LABELS: Record<string, string> = {
   CASH: t('Tiền mặt'),
-  BANK_TRANSFER: t('Chuyển khoản'),
-  ONLINE: t('Trực tuyến (VNPAY)'),
+  ONLINE: t('Chuyển khoản (VNPAY)'),
 }
 
 const AUDIT_ACTION_LABELS: Record<string, string> = {

@@ -256,7 +256,7 @@ describe('document request bodies', () => {
     expect(
       documentBody(
         'PAYMENT_RECEIPT',
-        form({ receiptType: 'BANK_TRANSFER', amount: ' 1000 ' }),
+        form({ receiptType: 'CASH', amount: ' 1000 ' }),
         'draft',
         TODAY,
       ),
@@ -264,7 +264,7 @@ describe('document request bodies', () => {
       businessDate: TODAY,
       note: null,
       agencyId: '401',
-      receiptType: 'BANK_TRANSFER',
+      receiptType: 'CASH',
       amount: '1000',
     })
   })
@@ -361,11 +361,11 @@ describe('document request bodies', () => {
     ])
     expect(formFromDocument(detail('STOCK_ISSUE')).lines[0]?.unitPrice).toBe('')
     const payment = formFromDocument(
-      detail('PAYMENT_RECEIPT', { receiptType: 'BANK_TRANSFER', note: null }),
+      detail('PAYMENT_RECEIPT', { receiptType: 'CASH', note: null }),
     )
     expect(payment).toMatchObject({
       amount: '300000',
-      receiptType: 'BANK_TRANSFER',
+      receiptType: 'CASH',
       note: '',
       agencyId: '401',
       reason: '',

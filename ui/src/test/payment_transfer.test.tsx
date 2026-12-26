@@ -240,14 +240,14 @@ describe('payment receipt form: transfer channel', () => {
     ).toBeDefined()
   })
 
-  it('keeps manual types when editing an existing draft', () => {
+  it('offers cash only when editing an existing draft', () => {
     renderForm({
       mode: 'edit',
-      doc: detail('PAYMENT_RECEIPT', { receiptType: 'BANK_TRANSFER' }),
-      initial: { ...emptyForm(), receiptType: 'BANK_TRANSFER', amount: '1' },
+      doc: detail('PAYMENT_RECEIPT', { receiptType: 'CASH' }),
+      initial: { ...emptyForm(), receiptType: 'CASH', amount: '1' },
     })
-    expect(optionValues(methodSelect())).toEqual(['CASH', 'BANK_TRANSFER'])
-    expect(methodSelect().value).toBe('BANK_TRANSFER')
+    expect(optionValues(methodSelect())).toEqual(['CASH'])
+    expect(methodSelect().value).toBe('CASH')
   })
 })
 
