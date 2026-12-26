@@ -232,9 +232,7 @@ def check_volumes(connection) -> None:
             )
         ).scalars()
     )
-    require(
-        receipt_types == {"CASH", "BANK_TRANSFER", "ONLINE"}, "cash, transfer and online receipts"
-    )
+    require(receipt_types == {"CASH", "ONLINE"}, "cash and VNPAY receipts")
     months = connection.execute(
         text(
             "SELECT date_trunc('month', \"businessDate\")::date AS month, kind, count(*) "
@@ -410,7 +408,7 @@ def replay(connection) -> None:
     requests = connection.execute(
         text("""
         SELECT id, "agencyId", "totalAmount" AS amount, "createdAt", "postedAt" AS finished
-        FROM dms.document WHERE "receiptType" IN ('CASH', 'BANK_TRANSFER')
+        FROM dms.document WHERE "receiptType" = 'CASH'
         UNION ALL
         SELECT id, "agencyId", amount, "createdAt",
             CASE WHEN status <> 'PENDING' THEN "updatedAt" END FROM dms.online_payment
