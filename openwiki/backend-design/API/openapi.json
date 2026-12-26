@@ -30165,7 +30165,6 @@
                 {
                   "enum": [
                     "CASH",
-                    "BANK_TRANSFER",
                     "ONLINE"
                   ],
                   "type": "string"
@@ -35818,7 +35817,6 @@
                 {
                   "enum": [
                     "CASH",
-                    "BANK_TRANSFER",
                     "ONLINE"
                   ],
                   "type": "string"
@@ -41473,7 +41471,6 @@
                 {
                   "enum": [
                     "CASH",
-                    "BANK_TRANSFER",
                     "ONLINE"
                   ],
                   "type": "string"
@@ -50822,7 +50819,6 @@
                 {
                   "enum": [
                     "CASH",
-                    "BANK_TRANSFER",
                     "ONLINE"
                   ],
                   "type": "string"
@@ -55804,7 +55800,6 @@
                 {
                   "enum": [
                     "CASH",
-                    "BANK_TRANSFER",
                     "ONLINE"
                   ],
                   "type": "string"
@@ -55850,7 +55845,6 @@
                   "items": {
                     "enum": [
                       "CASH",
-                      "BANK_TRANSFER",
                       "ONLINE"
                     ],
                     "type": "string"
@@ -57866,7 +57860,6 @@
         "type": "string",
         "enum": [
           "CASH",
-          "BANK_TRANSFER",
           "ONLINE"
         ]
       },
@@ -58405,7 +58398,6 @@
                 "type": "string",
                 "enum": [
                   "CASH",
-                  "BANK_TRANSFER",
                   "ONLINE"
                 ]
               },
@@ -60305,7 +60297,6 @@
                 "type": "string",
                 "enum": [
                   "CASH",
-                  "BANK_TRANSFER",
                   "ONLINE"
                 ]
               },
@@ -60471,11 +60462,6 @@
             "pattern": "^(0|[1-9][0-9]*)$",
             "title": "Cashamount"
           },
-          "bankTransferAmount": {
-            "type": "string",
-            "pattern": "^(0|[1-9][0-9]*)$",
-            "title": "Banktransferamount"
-          },
           "onlineAmount": {
             "type": "string",
             "pattern": "^(0|[1-9][0-9]*)$",
@@ -60492,7 +60478,6 @@
         "required": [
           "receiptCount",
           "cashAmount",
-          "bankTransferAmount",
           "onlineAmount",
           "totalAmount"
         ],
@@ -60558,11 +60543,6 @@
             "pattern": "^(0|[1-9][0-9]*)$",
             "title": "Cashamount"
           },
-          "bankTransferAmount": {
-            "type": "string",
-            "pattern": "^(0|[1-9][0-9]*)$",
-            "title": "Banktransferamount"
-          },
           "onlineAmount": {
             "type": "string",
             "pattern": "^(0|[1-9][0-9]*)$",
@@ -60580,7 +60560,6 @@
           "businessDate",
           "receiptCount",
           "cashAmount",
-          "bankTransferAmount",
           "onlineAmount",
           "totalAmount"
         ],
@@ -60624,11 +60603,6 @@
             "pattern": "^(0|[1-9][0-9]*)$",
             "title": "Cashamount"
           },
-          "bankTransferAmount": {
-            "type": "string",
-            "pattern": "^(0|[1-9][0-9]*)$",
-            "title": "Banktransferamount"
-          },
           "onlineAmount": {
             "type": "string",
             "pattern": "^(0|[1-9][0-9]*)$",
@@ -60641,7 +60615,6 @@
           "receiptCount",
           "totalAmount",
           "cashAmount",
-          "bankTransferAmount",
           "onlineAmount"
         ],
         "title": "DashboardCollections"
@@ -60773,7 +60746,6 @@
                 "type": "string",
                 "enum": [
                   "CASH",
-                  "BANK_TRANSFER",
                   "ONLINE"
                 ]
               },
@@ -61376,10 +61348,7 @@
           },
           "receiptType": {
             "type": "string",
-            "enum": [
-              "CASH",
-              "BANK_TRANSFER"
-            ],
+            "const": "CASH",
             "title": "Receipttype",
             "default": "CASH"
           },
@@ -61425,10 +61394,7 @@
           },
           "receiptType": {
             "type": "string",
-            "enum": [
-              "CASH",
-              "BANK_TRANSFER"
-            ],
+            "const": "CASH",
             "title": "Receipttype",
             "default": "CASH"
           },
@@ -62295,8 +62261,7 @@
       "ManualReceiptType": {
         "type": "string",
         "enum": [
-          "CASH",
-          "BANK_TRANSFER"
+          "CASH"
         ]
       },
       "ChatTurn": {
