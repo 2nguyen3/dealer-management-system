@@ -368,9 +368,9 @@ def test_payment_cannot_exceed_current_debt(documents, world, engine, indebted):
     with pytest.raises(ApiError) as error:
         post_new(service, payment_body(world.agency, 1_020_001))
     assert code(error) == "PAYMENT_EXCEEDS_DEBT"
-    partial = post_new(service, payment_body(world.agency, 20_000, "BANK_TRANSFER"))
+    partial = post_new(service, payment_body(world.agency, 20_000))
     assert partial.agencyDebt == Decimal(1_000_000)
-    assert partial.receiptType == "BANK_TRANSFER" and partial.lines == []
+    assert partial.receiptType == "CASH" and partial.lines == []
     exact = post_new(service, payment_body(world.agency, 1_000_000))
     assert exact.agencyDebt == 0
     assert balances(engine, world)[1][world.agency] == 0
@@ -396,7 +396,7 @@ def test_correct_payment(documents, world, engine, indebted):
     service = documents("PAYMENT_RECEIPT")
     payment = post_new(service, payment_body(world.agency, 500_000))
     body = PaymentReceiptCorrection.model_validate(
-        {"reason": "Ghi nhầm số tiền", "amount": "1020000", "receiptType": "BANK_TRANSFER"}
+        {"reason": "Ghi nhầm số tiền", "amount": "1020000", "receiptType": "CASH"}
     )
     replacement = service.correct(int(payment.id), body, match(service, payment))
     assert replacement.totalAmount == Decimal(1_020_000)

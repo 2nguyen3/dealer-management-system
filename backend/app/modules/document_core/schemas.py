@@ -23,8 +23,8 @@ from app.common.schemas import (
 
 DocumentKind = Literal["STOCK_RECEIPT", "STOCK_ISSUE", "PAYMENT_RECEIPT"]
 DocumentStatus = Literal["DRAFT", "POSTED", "CANCELLED"]
-ReceiptType = Literal["CASH", "BANK_TRANSFER", "ONLINE"]
-ManualReceiptType = Literal["CASH", "BANK_TRANSFER"]
+ReceiptType = Literal["CASH", "ONLINE"]
+ManualReceiptType = Literal["CASH"]
 DocumentCode = Annotated[
     str, Field(pattern=r"^(PN|PX|PT)-[1-9][0-9]*$", json_schema_extra={"readOnly": True})
 ]

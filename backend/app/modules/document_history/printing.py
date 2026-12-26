@@ -59,8 +59,7 @@ STATUSES = {
 }
 RECEIPT_TYPES = {
     "CASH": "Tiền mặt",
-    "BANK_TRANSFER": "Chuyển khoản",
-    "ONLINE": "Thanh toán trực tuyến (VNPAY)",
+    "ONLINE": "Chuyển khoản (VNPAY)",
 }
 HEADINGS = ["STT", "Mặt hàng", "ĐVT", "Số lượng", "Đơn giá", "Thành tiền"]
 SIGNATURES = ("Người nộp tiền", "Người thu tiền")
