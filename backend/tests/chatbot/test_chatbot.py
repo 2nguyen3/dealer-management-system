@@ -434,6 +434,23 @@ def test_orchestrator_keeps_at_most_three_tables_and_truncates_payload():
     assert len(client.calls[1][-1]["content"]) == orch.MAX_TOOL_PAYLOAD
 
 
+def test_orchestrator_puts_row_counts_before_rows():
+    rows = [{"status": "POSTED"}, {"status": "CANCELLED"}, {"status": "POSTED"}, "junk"]
+    data = {"items": rows, "pagination": {"hasMore": True}}
+    fake = FakeTools({"list_payment_receipts": ToolOutcome(True, data)})
+    client = ScriptedClient(tools(call("list_payment_receipts")), say("Xong."))
+    loop(client, fake)
+    content = client.calls[1][-1]["content"]
+    assert content.startswith('{"counts":')
+    assert json.loads(content)["counts"] == {
+        "rowCount": 4,
+        "moreRowsExist": True,
+        "rowCountByStatus": {"POSTED": 2, "CANCELLED": 1},
+    }
+    assert orch.with_counts(AGENCIES)["counts"] == {"rowCount": 2, "moreRowsExist": False}
+    assert orch.with_counts("text") == "text" and orch.with_counts({"items": 1}) == {"items": 1}
+
+
 def test_orchestrator_unavailable_exhausted_and_deadline():
     with pytest.raises(LLMUnavailable):
         loop(ScriptedClient(LLMUnavailable("down")))

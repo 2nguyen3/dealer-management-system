@@ -7,6 +7,7 @@ import json
 import logging
 import re
 import time
+from collections import Counter
 
 from app.modules.chatbot.llm import LLMClient, LLMRateLimited, LLMUnavailable
 from app.modules.chatbot.mcp_client import McpTools
@@ -63,6 +64,24 @@ def without_nulls(value):
     return value
 
 
+def with_counts(data):
+    """Puts row counts before the rows: models miscount lists, and long payloads are cut."""
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        return data
+    rows = data["items"]
+    pagination = data.get("pagination")
+    more = isinstance(pagination, dict) and bool(pagination.get("hasMore"))
+    counts = {"rowCount": len(rows), "moreRowsExist": more}
+    statuses = Counter(
+        row["status"]
+        for row in rows
+        if isinstance(row, dict) and isinstance(row.get("status"), str)
+    )
+    if statuses:
+        counts["rowCountByStatus"] = dict(statuses)
+    return {"counts": counts, **data}
+
+
 def fallback(locale: str) -> str:
     return FALLBACK["vi" if locale.startswith("vi") else "en"]
 
@@ -112,6 +131,14 @@ def system_prompt(today: str, locale: str) -> str:
         "bullets or tables); the result table is shown to the user separately.\n"
         "Rules:\n"
         "- Use the tools for every figure; never invent, estimate or compute numbers.\n"
+        "- For how many rows there are, request limit=100 and copy counts.rowCount and "
+        "counts.rowCountByStatus; never count rows yourself. If counts.moreRowsExist is "
+        "true, say 'at least'.\n"
+        "- Never announce a lookup or say you are still checking: call the tool right away, "
+        "and write text only as the final, complete answer. If a tool rejects an argument, "
+        "correct it and call again.\n"
+        "- Copy enum values exactly. For sort, a leading '-' means descending: the agency "
+        "with the highest debt is list_agencies with sort=-debt, limit=1.\n"
         "- To find an agency or product by name, call list_agencies / list_products with "
         "q=<name>. If several match, list their codes and ask which one; do not guess.\n"
         "- Report periods are half-open: fromDate inclusive, toDate exclusive. 'tháng "
@@ -172,7 +199,7 @@ class Orchestrator:
                     if table is not None and len(tables) < MAX_TABLES:
                         tables.append(table)
                     content = json.dumps(
-                        without_nulls(outcome.data),
+                        without_nulls(with_counts(outcome.data)),
                         ensure_ascii=False,
                         default=str,
                         separators=(",", ":"),
