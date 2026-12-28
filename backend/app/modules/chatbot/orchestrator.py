@@ -7,6 +7,7 @@ import json
 import logging
 import re
 import time
+from collections import Counter
 
 from app.modules.chatbot.llm import LLMClient, LLMRateLimited, LLMUnavailable
 from app.modules.chatbot.mcp_client import McpTools
@@ -61,6 +62,24 @@ def without_nulls(value):
     if isinstance(value, list):
         return [without_nulls(item) for item in value]
     return value
+
+
+def with_counts(data):
+    """Puts row counts before the rows: models miscount lists, and long payloads are cut."""
+    if not isinstance(data, dict) or not isinstance(data.get("items"), list):
+        return data
+    rows = data["items"]
+    pagination = data.get("pagination")
+    more = isinstance(pagination, dict) and bool(pagination.get("hasMore"))
+    counts = {"rowCount": len(rows), "moreRowsExist": more}
+    statuses = Counter(
+        row["status"]
+        for row in rows
+        if isinstance(row, dict) and isinstance(row.get("status"), str)
+    )
+    if statuses:
+        counts["rowCountByStatus"] = dict(statuses)
+    return {"counts": counts, **data}
 
 
 def fallback(locale: str) -> str:
@@ -172,7 +191,7 @@ class Orchestrator:
                     if table is not None and len(tables) < MAX_TABLES:
                         tables.append(table)
                     content = json.dumps(
-                        without_nulls(outcome.data),
+                        without_nulls(with_counts(outcome.data)),
                         ensure_ascii=False,
                         default=str,
                         separators=(",", ":"),
