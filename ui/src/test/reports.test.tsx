@@ -73,6 +73,11 @@ function exportTrigger() {
     name: /Xuất báo cáo/,
   }) as HTMLButtonElement
 }
+/** The reason export is unavailable, read through `aria-describedby`. */
+function shownExportReason() {
+  const id = exportTrigger().getAttribute('aria-describedby')
+  return (id && document.getElementById(id)?.textContent) || ''
+}
 async function exportAs(format: 'pdf' | 'xlsx') {
   fireEvent.keyDown(exportTrigger(), { key: 'Enter' })
   fireEvent.click(
@@ -452,9 +457,7 @@ describe('authoritative reports', { timeout: 20000 }, () => {
     )
     const trigger = exportTrigger()
     expect(trigger.disabled).toBe(true)
-    expect(trigger.getAttribute('title')).toBe(
-      'Xem báo cáo trước để có thể xuất tệp.',
-    )
+    expect(trigger.getAttribute('title')).toBeNull()
     expect(
       document.getElementById(trigger.getAttribute('aria-describedby')!)!
         .textContent,
@@ -855,9 +858,7 @@ describe('authoritative reports', { timeout: 20000 }, () => {
     await choose('Đại lý', '2')
     expect(reportCalls()).toHaveLength(3)
     expect(exportTrigger().disabled).toBe(true)
-    expect(exportTrigger().getAttribute('title')).toContain(
-      'Bộ lọc đã thay đổi',
-    )
+    expect(shownExportReason()).toContain('Bộ lọc đã thay đổi')
     apply()
     await sourceRow()
     expect(reportCalls()[3]![0]).toContain('agencyId=2')
@@ -916,16 +917,14 @@ describe('authoritative reports', { timeout: 20000 }, () => {
       await choose('Đại lý', '7')
       apply()
       await sourceRow()
-      expect(exportTrigger().getAttribute('title')).toBe(
-        'Xuất toàn bộ kết quả đã lọc',
-      )
+      expect(exportTrigger().getAttribute('aria-describedby')).toBeNull()
       await exportAs(format)
       expect(download).toHaveBeenCalledTimes(1)
       expect(download.mock.calls[0]![0].filters).toEqual({ agencyId: '7' })
       expect(download.mock.calls[0]![1]).toBe(format)
       // While exporting the menu is locked, preventing a duplicate export.
       expect(exportTrigger().disabled).toBe(true)
-      expect(exportTrigger().getAttribute('title')).toContain('Đang xuất')
+      expect(shownExportReason()).toContain('Đang xuất')
       expect(reportCalls()).toHaveLength(1)
       expect(toast.loading).toHaveBeenCalledWith(
         'Đang xuất toàn bộ kết quả đã lọc...',

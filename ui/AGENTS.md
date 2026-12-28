@@ -98,6 +98,16 @@ toast and retain the actionable inline error; blocking field/data errors stay
 inline. Authentication completion instructions remain plain content with a toast,
 not a green notification strip. Real business status badges remain unchanged.
 
+28/12/2026 feedback: the page header has no tooltips — no `title` on the heading or its
+action buttons and no `InfoHint` "i" button there (`MasterConfig` has no `description`;
+a disabled export explains itself through `aria-describedby`/`aria-description`).
+Tooltips elsewhere are unchanged. Table headers are start-aligned by a base `th` rule
+and `SortableHeader` matches plain headers (no uppercase) with the sort icon always
+after the label. Toasts have no close button. Popups close through the dialog X, with
+no extra "Đóng" button (confirmation dialogs keep "Hủy"). The floating mascot has a
+transparent background. `EntityPicker` appends the next cursor page on scroll/ArrowDown,
+so every record is reachable without searching.
+
 ## Project purpose and current state
 
 **Agentra** is the app name. DMS means **Dealer Management System**, for managing the

@@ -27,7 +27,6 @@ import { auditActionLabel, enumOptions } from '../../lib/labels'
 import {
   DetailGrid,
   FilterReset,
-  InfoHint,
   ListCard,
   ResultCount,
   TableSkeleton,
@@ -152,14 +151,7 @@ export function AuditLogsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('Nhật ký hệ thống')}
-        actions={
-          <InfoHint label={t('Giới thiệu nhật ký')}>
-            {t('Lịch sử thay đổi dữ liệu. Thông tin nhạy cảm đã được ẩn.')}
-          </InfoHint>
-        }
-      />
+      <PageHeader title={t('Nhật ký hệ thống')} />
       {list.error && <Alert type="error">{list.error}</Alert>}
       <ListCard
         toolbar={

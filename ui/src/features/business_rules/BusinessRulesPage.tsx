@@ -122,16 +122,7 @@ export function BusinessRulesPage() {
   const loading = !etag && !error
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('Thay đổi quy định')}
-        actions={
-          <InfoHint label={t('Giới thiệu quy định')}>
-            {t(
-              'Quy định chung cho việc tiếp nhận đại lý và tính giá bán. Thay đổi chỉ ảnh hưởng tới các chứng từ ghi sổ sau khi lưu.',
-            )}
-          </InfoHint>
-        }
-      />
+      <PageHeader title={t('Thay đổi quy định')} />
       {error && (
         <div className="space-y-3">
           {error && <Alert type="error">{error}</Alert>}

@@ -5,7 +5,6 @@ import { t } from '@/lib/i18n/core'
 const config: MasterConfig = {
   path: '/agency-types',
   title: t('Loại đại lý'),
-  description: t('Phân loại đại lý và giới hạn nợ tối đa của từng loại.'),
   manage: 'agency_type.manage',
   decode: master,
   statuses: ['ACTIVE', 'INACTIVE'],

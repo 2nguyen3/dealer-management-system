@@ -5,9 +5,6 @@ import { t } from '@/lib/i18n/core'
 const config: MasterConfig = {
   path: '/products',
   title: t('Danh mục mặt hàng'),
-  description: t(
-    'Quản lý mặt hàng và đơn vị tính; xem tồn hiện tại, giá nhập gần nhất và giá bán (giá nhập gần nhất × tỷ lệ giá bán).',
-  ),
   manage: 'product.manage',
   decode: product,
   statuses: ['ACTIVE', 'INACTIVE'],

@@ -66,8 +66,8 @@ export function SortableHeader({
         size="sm"
         onClick={() => onSort(field, firstDirection)}
         className={cn(
-          'h-7 gap-1 px-1.5 text-[length:inherit] font-semibold tracking-wider uppercase [&_svg]:size-3.5',
-          align === 'right' ? '-me-1.5 ms-auto flex-row-reverse' : '-ms-1.5',
+          'h-7 gap-1 px-1.5 text-[length:inherit] font-semibold [&_svg]:size-3.5',
+          align === 'right' ? '-me-1.5 ms-auto' : '-ms-1.5',
           direction ? 'text-foreground' : 'text-muted-foreground',
         )}
       >

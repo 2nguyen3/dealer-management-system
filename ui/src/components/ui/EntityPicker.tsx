@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useRef,
   useState,
   type KeyboardEvent,
 } from 'react'
@@ -9,6 +10,7 @@ import { Popover as PopoverPrimitive } from 'radix-ui'
 import { apiFetch } from '../../lib/api'
 import {
   describeItem,
+  nextCursorOf,
   rowsOf,
   type PickerItem,
   type PickerResource,
@@ -66,6 +68,12 @@ export function EntityPicker({
   const [active, setActive] = useState(-1)
   const [selected, setSelected] = useState<PickerItem | null>(null)
   const paramKey = JSON.stringify(params ?? {})
+  // The cursor of the next page, tagged with the search it belongs to.
+  const searchKey = `${resource}|${paramKey}|${query.trim()}`
+  const [more, setMore] = useState<{ key: string; cursor: string } | null>(null)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const moreRequest = useRef<AbortController | null>(null)
+  const nextCursor = more?.key === searchKey ? more.cursor : null
 
   const [resolved, setResolved] = useState<PickerItem | null>(null)
   const current: PickerItem | null = !value
@@ -115,12 +123,15 @@ export function EntityPicker({
           const next = rowsOf(res.data)
             .map((row) => describeItem(resource, row))
             .filter((item): item is PickerItem => item !== null)
+          const cursor = nextCursorOf(res.data)
           setItems(next)
+          setMore(cursor ? { key: searchKey, cursor } : null)
           setActive(next.length ? 0 : -1)
         })
         .catch(() => {
           if (controller.signal.aborted) return
           setItems([])
+          setMore(null)
           setFailed(true)
         })
         .finally(() => {
@@ -130,8 +141,49 @@ export function EntityPicker({
     return () => {
       window.clearTimeout(timer)
       controller.abort()
+      moreRequest.current?.abort()
     }
-  }, [open, query, resource, paramKey])
+  }, [open, query, resource, paramKey, searchKey])
+
+  // The list shows every record: the next page is appended as the user
+  // scrolls (or arrows) to the end, instead of stopping at the first page.
+  const loadMore = useCallback(() => {
+    if (!nextCursor || moreRequest.current) return
+    const controller = new AbortController()
+    moreRequest.current = controller
+    const search = new URLSearchParams(
+      JSON.parse(paramKey) as Record<string, string>,
+    )
+    search.set('limit', String(PAGE_SIZE))
+    if (query.trim()) search.set('q', query.trim())
+    search.set('cursor', nextCursor)
+    setLoadingMore(true)
+    apiFetch<unknown>(`/${resource}?${search.toString()}`, {
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (controller.signal.aborted) return
+        const cursor = nextCursorOf(res.data)
+        const page = rowsOf(res.data)
+          .map((row) => describeItem(resource, row))
+          .filter((item): item is PickerItem => item !== null)
+        setItems((shown) => {
+          const seen = new Set(shown.map((item) => item.id))
+          return [...shown, ...page.filter((item) => !seen.has(item.id))]
+        })
+        setMore(
+          cursor && cursor !== nextCursor ? { key: searchKey, cursor } : null,
+        )
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setMore(null)
+      })
+      .finally(() => {
+        if (moreRequest.current !== controller) return
+        moreRequest.current = null
+        setLoadingMore(false)
+      })
+  }, [nextCursor, paramKey, query, resource, searchKey])
 
   const choose = useCallback(
     (item: PickerItem | null) => {
@@ -143,14 +195,25 @@ export function EntityPicker({
     [onChange],
   )
 
+  // Keyboard navigation keeps the highlighted option inside the scroll area.
+  const reveal = (index: number) =>
+    document
+      .getElementById(`${listId}-${index}`)
+      ?.scrollIntoView?.({ block: 'nearest' })
+
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown') {
       event.preventDefault()
       if (!open) setOpen(true)
-      setActive((index) => Math.min(index + 1, items.length - 1))
+      const next = Math.min(active + 1, items.length - 1)
+      setActive(next)
+      reveal(next)
+      if (next >= items.length - 2) loadMore()
     } else if (event.key === 'ArrowUp') {
       event.preventDefault()
-      setActive((index) => Math.max(index - 1, 0))
+      const next = Math.max(active - 1, 0)
+      setActive(next)
+      reveal(next)
     } else if (event.key === 'Enter' && open) {
       event.preventDefault()
       const item = items[active]
@@ -234,7 +297,21 @@ export function EntityPicker({
                 event.preventDefault()
               }}
             >
-              <ul id={listId} role="listbox" className="entity-picker__list">
+              <ul
+                id={listId}
+                role="listbox"
+                className="entity-picker__list"
+                // Dragging the scrollbar must not blur (and close) the input.
+                onMouseDown={(event) => event.preventDefault()}
+                onScroll={(event) => {
+                  const list = event.currentTarget
+                  if (
+                    list.scrollHeight - list.scrollTop - list.clientHeight <
+                    64
+                  )
+                    loadMore()
+                }}
+              >
                 {loading && items.length === 0 && (
                   <li className="entity-picker__hint">{t('Đang tìm…')}</li>
                 )}
@@ -267,6 +344,9 @@ export function EntityPicker({
                     )}
                   </li>
                 ))}
+                {loadingMore && (
+                  <li className="entity-picker__hint">{t('Đang tải…')}</li>
+                )}
               </ul>
             </PopoverPrimitive.Content>
           </PopoverPrimitive.Portal>

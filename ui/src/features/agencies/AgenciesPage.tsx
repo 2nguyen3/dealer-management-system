@@ -56,7 +56,6 @@ import { AgencyProfileTabs } from './AgencyProfileTabs'
 import {
   DetailGrid,
   FilterReset,
-  InfoHint,
   ListCard,
   ResultCount,
   SearchField,
@@ -634,11 +633,6 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
           title={t('Hồ sơ đại lý')}
           actions={
             <>
-              <InfoHint label={t('Giới thiệu hồ sơ đại lý')}>
-                {t(
-                  'Tiếp nhận đại lý, phân loại, phường/xã và theo dõi nợ hiện tại so với nợ tối đa của loại đại lý.',
-                )}
-              </InfoHint>
               {canManage && (
                 <Button
                   variant="primary"

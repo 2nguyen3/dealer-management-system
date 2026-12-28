@@ -209,3 +209,75 @@ describe('EntityPicker long options', () => {
     expect(input.getAttribute('title')).toBeNull()
   })
 })
+
+describe('EntityPicker paging', () => {
+  const pageOf = (from: number, nextCursor: string | null) => ({
+    items: Array.from({ length: 20 }, (_, index) => ({
+      id: String(from + index),
+      code: `DL-${from + index}`,
+      name: `Đại lý ${from + index}`,
+    })),
+    pagination: { limit: 20, hasMore: nextCursor !== null, nextCursor },
+  })
+  /** jsdom has no layout: place the list at the given scroll position. */
+  function scrollTo(list: HTMLElement, top: number) {
+    Object.defineProperties(list, {
+      scrollHeight: { configurable: true, value: 800 },
+      clientHeight: { configurable: true, value: 320 },
+      scrollTop: { configurable: true, value: top },
+    })
+    fireEvent.scroll(list)
+  }
+
+  it('appends the following pages while scrolling until every record is listed', async () => {
+    const spy = vi
+      .spyOn(apiModule, 'apiFetch')
+      .mockImplementation((path: string) =>
+        path.includes('cursor=c2')
+          ? ok(pageOf(41, null))
+          : path.includes('cursor=c1')
+            ? ok(pageOf(21, 'c2'))
+            : ok(pageOf(1, 'c1')),
+      )
+    render(<Harness />)
+    fireEvent.focus(screen.getByRole('combobox'))
+    await screen.findByText('DL-20 — Đại lý 20')
+    const list = screen.getByRole('listbox')
+    // Far from the end: nothing more is requested.
+    scrollTo(list, 0)
+    expect(spy).toHaveBeenCalledTimes(1)
+    scrollTo(list, 470)
+    await screen.findByText('DL-40 — Đại lý 40')
+    expect(String(spy.mock.calls[1]?.[0])).toBe(
+      '/agencies?status=ACTIVE&limit=20&cursor=c1',
+    )
+    scrollTo(list, 470)
+    await screen.findByText('DL-60 — Đại lý 60')
+    expect(screen.getAllByRole('option')).toHaveLength(60)
+    // The last page has no cursor, so scrolling asks for nothing else.
+    scrollTo(list, 470)
+    expect(spy).toHaveBeenCalledTimes(3)
+  })
+
+  it('loads the next page from the keyboard and restarts paging for a new search', async () => {
+    const spy = vi
+      .spyOn(apiModule, 'apiFetch')
+      .mockImplementation((path: string) =>
+        path.includes('cursor=c1') ? ok(pageOf(21, null)) : ok(pageOf(1, 'c1')),
+      )
+    render(<Harness />)
+    const input = screen.getByRole('combobox')
+    fireEvent.focus(input)
+    await screen.findByText('DL-20 — Đại lý 20')
+    for (let step = 0; step < 18; step += 1)
+      fireEvent.keyDown(input, { key: 'ArrowDown' })
+    await screen.findByText('DL-40 — Đại lý 40')
+    expect(spy).toHaveBeenCalledTimes(2)
+    fireEvent.change(input, { target: { value: 'Minh' } })
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(3))
+    const url = String(spy.mock.calls[2]?.[0])
+    expect(url).toContain('q=Minh')
+    expect(url).not.toContain('cursor=')
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(20))
+  })
+})

@@ -75,3 +75,12 @@ export function rowsOf(data: unknown): unknown[] {
   }
   return []
 }
+
+/** Cursor of the following page of a list response, or null on the last one. */
+export function nextCursorOf(data: unknown): string | null {
+  if (typeof data !== 'object' || data === null) return null
+  const pagination = (data as Raw).pagination
+  if (typeof pagination !== 'object' || pagination === null) return null
+  const cursor = (pagination as Raw).nextCursor
+  return typeof cursor === 'string' && cursor ? cursor : null
+}

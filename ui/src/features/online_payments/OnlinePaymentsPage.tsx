@@ -661,9 +661,6 @@ export function OnlinePaymentsPage() {
                 </Button>
               )}
               <FormActions>
-                <Button type="button" variant="outline" onClick={closeCreate}>
-                  {t('Đóng')}
-                </Button>
                 <Button type="submit" icon={<ArrowRight className="size-4" />}>
                   {t('Tiếp tục')}
                 </Button>
@@ -710,9 +707,6 @@ export function OnlinePaymentsPage() {
                   }}
                 >
                   {t('Quay lại')}
-                </Button>
-                <Button type="button" variant="outline" onClick={closeCreate}>
-                  {t('Đóng')}
                 </Button>
                 <Button type="submit" isLoading={busy}>
                   {pendingSetupId

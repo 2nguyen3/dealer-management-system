@@ -39,7 +39,6 @@ import {
 import { useSourcePage } from '../payment_receipts/useSourcePage'
 import {
   FilterReset,
-  InfoHint,
   ListCard,
   ResultCount,
   SearchField,
@@ -209,16 +208,7 @@ export function PermissionsPage() {
   )
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={t('Phân quyền chức năng')}
-        actions={
-          <InfoHint label={t('Cách phân quyền')}>
-            {t(
-              'Chọn nhóm người dùng, rồi nhấn Kiểm tra quyền ở chức năng cần xem hoặc thay đổi.',
-            )}
-          </InfoHint>
-        }
-      />
+      <PageHeader title={t('Phân quyền chức năng')} />
       {(error || list.error) && (
         <div className="space-y-3">
           {error && <Alert type="error">{error}</Alert>}

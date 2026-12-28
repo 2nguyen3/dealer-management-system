@@ -43,10 +43,7 @@ export function PageHeader({
               {eyebrow}
             </p>
           )}
-          <h1
-            title={title}
-            className="truncate text-lg leading-snug font-semibold tracking-[-0.02em] text-foreground sm:text-xl"
-          >
+          <h1 className="truncate text-lg leading-snug font-semibold tracking-[-0.02em] text-foreground sm:text-xl">
             {title}
           </h1>
         </div>

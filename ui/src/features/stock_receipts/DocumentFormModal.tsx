@@ -375,14 +375,6 @@ export function DocumentFormModal({
                 >
                   {t('Tạo thanh toán & mã QR')}
                 </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={busy}
-                  onClick={onClose}
-                >
-                  {t('Đóng')}
-                </Button>
               </div>
             ) : (
               <FormButtons
@@ -391,7 +383,6 @@ export function DocumentFormModal({
                 submitDisabled={balanceUnavailable}
                 canPostNow={canPostNow}
                 onPost={() => submit(true)}
-                onClose={onClose}
               />
             ))}
         </div>
@@ -439,7 +430,6 @@ export function DocumentFormModal({
               busy={busy}
               canPostNow={canPostNow}
               onPost={() => submit(true)}
-              onClose={onClose}
               stacked
             />
           </aside>
@@ -455,7 +445,6 @@ function FormButtons({
   submitDisabled = false,
   canPostNow,
   onPost,
-  onClose,
   stacked = false,
 }: {
   mode: FormMode
@@ -463,7 +452,6 @@ function FormButtons({
   submitDisabled?: boolean
   canPostNow: boolean
   onPost: () => void
-  onClose: () => void
   stacked?: boolean
 }) {
   return (
@@ -506,9 +494,6 @@ function FormButtons({
           )}
         </>
       )}
-      <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>
-        {t('Đóng')}
-      </Button>
     </div>
   )
 }

@@ -56,7 +56,6 @@ import {
   DetailGrid,
   FilterReset,
   IconAction,
-  InfoHint,
   ListCard,
   ResultCount,
   SearchField,
@@ -107,8 +106,6 @@ export interface MasterSort {
 export interface MasterConfig {
   path: string
   title: string
-  /** Short plain-language explanation, shown in an info tooltip. */
-  description?: string
   manage: FunctionCode
   fields: Field[]
   columns: [string, string, ColumnKind?][]
@@ -508,13 +505,6 @@ export function MasterPage({ config }: { config: MasterConfig }) {
         title={config.title}
         actions={
           <>
-            {config.description && (
-              <InfoHint
-                label={t('Giới thiệu {title}', { title: config.title })}
-              >
-                {config.description}
-              </InfoHint>
-            )}
             {canManage && (
               <Button
                 disabled={busy}
@@ -793,14 +783,6 @@ export function MasterPage({ config }: { config: MasterConfig }) {
                     </Alert>
                   )}
                   <div className="flex flex-wrap justify-end gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={closeModal}
-                      disabled={busy}
-                    >
-                      {t('Đóng')}
-                    </Button>
                     <Button
                       type="submit"
                       disabled={disabled || unchanged}

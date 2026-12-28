@@ -385,7 +385,7 @@ describe('OnlinePaymentsPage Component', () => {
       }),
     ).toBeDefined()
 
-    const closeBtn = screen.getByRole('button', { name: 'Đóng' })
+    const closeBtn = screen.getByRole('button', { name: 'Đóng hộp thoại' })
     fireEvent.click(closeBtn)
 
     await waitFor(() => {
@@ -448,7 +448,7 @@ describe('OnlinePaymentsPage Component', () => {
     expect(
       within(screen.getByRole('dialog')).getByText('300.000 ₫'),
     ).toBeDefined()
-    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng hộp thoại' }))
     expect(create).toHaveBeenCalledTimes(1)
     fireEvent.click(
       await screen.findByRole('button', {

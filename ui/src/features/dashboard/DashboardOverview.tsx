@@ -646,7 +646,6 @@ export function DashboardOverview({
                 isLoading={refreshing}
                 onClick={retry}
                 aria-label={t('Làm mới')}
-                title={t('Làm mới')}
               >
                 <span className="hidden sm:inline">{t('Làm mới')}</span>
               </Button>
