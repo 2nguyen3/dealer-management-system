@@ -70,7 +70,9 @@ describe('complete Dashboard PDF download', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: 'Xuất PDF' }))
     expect(api.apiDownload).not.toHaveBeenCalled()
-    expect(screen.getByRole('button').title).toBe('Bộ lọc đã thay đổi')
+    expect(screen.getByRole('button').getAttribute('aria-description')).toBe(
+      'Bộ lọc đã thay đổi',
+    )
   })
 
   it.each([

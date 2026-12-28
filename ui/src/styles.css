@@ -80,6 +80,10 @@
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
   }
+  /* Browsers centre <th>; headers follow their column unless a class says otherwise. */
+  th {
+    text-align: start;
+  }
   a {
     text-decoration: none;
   }

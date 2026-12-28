@@ -5,7 +5,6 @@ import { t } from '@/lib/i18n/core'
 const config: MasterConfig = {
   path: '/units',
   title: t('Đơn vị tính'),
-  description: t('Đơn vị dùng cho mặt hàng và cho phép nhập số lẻ hay không.'),
   manage: 'unit.manage',
   decode: master,
   statuses: ['ACTIVE', 'INACTIVE'],

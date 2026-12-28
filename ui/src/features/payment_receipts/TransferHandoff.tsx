@@ -2,7 +2,6 @@ import { Clock3, ExternalLink } from 'lucide-react'
 import { SafeLink } from '../../components/guide/SafeLink'
 import { Button as ShadcnButton } from '../../components/shadcn/button'
 import { Alert } from '../../components/ui/Alert'
-import { Button } from '../../components/ui/Button'
 import { Modal } from '../../components/ui/Modal'
 import { formatDateTime, formatVND } from '../../lib/formatters'
 import { t } from '../../lib/i18n/core'
@@ -54,9 +53,6 @@ export function TransferHandoff({
           >
             {t('Tải PDF phiếu báo thanh toán')}
           </PdfButton>
-          <Button variant="outline" onClick={onClose}>
-            {t('Đóng')}
-          </Button>
         </div>
       }
     >

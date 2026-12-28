@@ -29,7 +29,6 @@ export function ExportMenu({ reason, onExport }: ExportMenuProps) {
             type="button"
             className="cursor-pointer"
             disabled={!!reason}
-            title={reason ?? t('Xuất toàn bộ kết quả đã lọc')}
             aria-describedby={reason ? HINT_ID : undefined}
           >
             <Download aria-hidden="true" />
@@ -42,17 +41,11 @@ export function ExportMenu({ reason, onExport }: ExportMenuProps) {
             {t('Toàn bộ kết quả đã lọc')}
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuItem
-            title={t('Xuất toàn bộ kết quả ra PDF')}
-            onSelect={() => onExport('pdf')}
-          >
+          <DropdownMenuItem onSelect={() => onExport('pdf')}>
             <FileText aria-hidden="true" />
             {t('Xuất PDF')}
           </DropdownMenuItem>
-          <DropdownMenuItem
-            title={t('Xuất toàn bộ kết quả ra Excel')}
-            onSelect={() => onExport('xlsx')}
-          >
+          <DropdownMenuItem onSelect={() => onExport('xlsx')}>
             <Sheet aria-hidden="true" />
             {t('Xuất XLSX')}
           </DropdownMenuItem>

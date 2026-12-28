@@ -231,12 +231,7 @@ export function App() {
         </AuthProvider>
       </BrowserRouter>
       <Toaster richColors position="top-right" />
-      <Toaster
-        id={GUIDE_TOASTER}
-        position="bottom-right"
-        closeButton
-        visibleToasts={2}
-      />
+      <Toaster id={GUIDE_TOASTER} position="bottom-right" visibleToasts={2} />
     </ThemeProvider>
   )
 }

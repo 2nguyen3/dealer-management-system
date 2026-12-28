@@ -5,7 +5,6 @@ import { t } from '@/lib/i18n/core'
 const config: MasterConfig = {
   path: '/users',
   title: t('Quản lý tài khoản'),
-  description: t('Tạo tài khoản, gán nhóm quyền, khóa và đặt lại mật khẩu.'),
   manage: 'users.manage',
   decode: user,
   noDelete: true,

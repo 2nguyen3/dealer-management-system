@@ -92,12 +92,8 @@ export function DashboardPdfButton({
       icon={<FileDown className="size-3.5" aria-hidden="true" />}
       disabled={disabled}
       isLoading={busy}
-      title={
-        busy
-          ? t('Đang xuất tệp, vui lòng chờ.')
-          : (reason ?? t('Xuất toàn bộ kết quả ra PDF'))
-      }
       aria-label={t('Xuất PDF')}
+      aria-description={reason ?? undefined}
       onClick={() => void download()}
     >
       <span className="hidden sm:inline">{t('Xuất PDF')}</span>

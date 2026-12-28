@@ -5,7 +5,6 @@ import { t } from '@/lib/i18n/core'
 const config: MasterConfig = {
   path: '/user-groups',
   title: t('Nhóm người dùng'),
-  description: t('Các nhóm tài khoản dùng để phân quyền chức năng.'),
   manage: 'groups.manage',
   deletePermission: 'permissions.manage',
   decode: master,

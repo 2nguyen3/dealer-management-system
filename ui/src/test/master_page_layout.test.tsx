@@ -24,7 +24,6 @@ vi.mock('../features/authentication/useAuth', () => ({
 const config: MasterConfig = {
   path: '/agency-types',
   title: 'Danh sách loại đại lý',
-  description: 'Loại đại lý và hạn mức nợ.',
   manage: 'agency_type.manage',
   decode: master,
   fields: [
@@ -123,7 +122,9 @@ describe('MasterPage layout', () => {
       }),
     ).toBeTruthy()
     expect(within(dialog).getByRole('button', { name: 'Tạo mới' })).toBeTruthy()
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Đóng' }))
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Đóng hộp thoại' }),
+    )
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
