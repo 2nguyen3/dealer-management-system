@@ -120,4 +120,5 @@ anything left unverified.
 - Vercel: project `agentra-dms`, alias https://agentra-dms.vercel.app, functions pinned
   to `sin1`. Deploy with `npx --yes vercel@65.12.1 deploy --prod` from the repo root;
   upload env with `backend/deploy_vercel_env.py` (`--chatbot` for CHATBOT_* and the MCP
-  service settings; provider z.ai `glm-4.5-flash`, key only in `backend/.env`).
+  service settings; provider Infinity API `gpt-6-luna` since 28/12/2026, prepaid,
+  key only in `backend/.env`).
