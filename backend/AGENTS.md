@@ -32,6 +32,11 @@ termination requires zero debt and preserves history. Product-sales totals expos
 scope even when `productId` filters the displayed product rows. The existing
 payment admission/posted-debt and VNPAY confirmation guards remain authoritative.
 
+2026-12-29: audit log responses add read-only `actorName` (the acting account's
+`fullName`, null for SYSTEM rows or a removed account) through an outer join, and the
+`q` search of `/documents` and the three per-kind lists also matches `createdByName`.
+No schema revision; 93 operations unchanged.
+
 ## Report filters and printing - 2026-11-29
 
 Current 29/11/2026 extension: the five existing report reads accept repeated plural

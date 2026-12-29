@@ -20,11 +20,15 @@ AUDIT = table(
     column("updatedAt", DateTime(timezone=True)),
     schema="dms",
 )
+# Read-only display name of the acting account; SYSTEM rows have no actor.
+ACTOR = table("app_user", column("id", BigInteger), column("fullName", String), schema="dms").alias(
+    "actor"
+)
 
 
 class AuditRepository(CatalogueRepository):
     model = SimpleNamespace(id=AUDIT.c.id)
-    columns = dict(AUDIT.c.items())
+    columns = {**dict(AUDIT.c.items()), "actorName": ACTOR.c.fullName}
     ranges = {"createdFrom": (AUDIT.c.createdAt, ge), "createdTo": (AUDIT.c.createdAt, lt)}
 
     def query(self):
@@ -32,7 +36,7 @@ class AuditRepository(CatalogueRepository):
             *(
                 cast(col, String).label(name)
                 if name in {"id", "actorId", "oldData", "newData"}
-                else col
+                else col.label(name)
                 for name, col in self.columns.items()
             )
-        )
+        ).select_from(AUDIT.outerjoin(ACTOR, ACTOR.c.id == AUDIT.c.actorId))

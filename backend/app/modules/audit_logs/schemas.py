@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 from pydantic import Field, WithJsonSchema, model_validator
 
 from app.common.canonical import canonical_value
-from app.common.schemas import ApiModel, Id, Instant, Pagination
+from app.common.schemas import ApiModel, Id, Instant, NullableText, Pagination
 from app.modules.auth.permissions import AuditFunctionCode
 
 # Audited tables of the simplified 0011 schema.
@@ -96,6 +96,7 @@ def project_snapshot(entity: str, raw: str | None) -> dict | None:
 class AuditResponse(ApiModel):
     id: Id
     actorId: Id | None
+    actorName: NullableText
     actorType: Literal["USER", "SYSTEM"]
     functionCode: AuditFunctionCode
     action: Literal["INSERT", "UPDATE", "DELETE"]

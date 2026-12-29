@@ -78,7 +78,7 @@ class DocumentService(CatalogueService):
     repository = DocumentRepository
     response_model = DocumentSummary
     list_model = DocumentList
-    search_fields = ("code", "note", "agencyName", "agencyCode")
+    search_fields = ("code", "note", "agencyName", "agencyCode", "createdByName")
     sorts = {
         sort: (field,) if field == "id" else (field, "id")
         for field in ("id", "businessDate", "totalAmount", "createdAt", "postedAt")
