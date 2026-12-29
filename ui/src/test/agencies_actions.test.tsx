@@ -253,6 +253,7 @@ describe('AgenciesPage row actions and overview', () => {
     ])
     fireEvent.click(screen.getByRole('menuitem', { name: 'Xóa Đại lý' }))
     const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByRole('button', { name: 'Hủy' })).toBeNull()
     await waitFor(() =>
       expect(
         within(dialog)
@@ -340,6 +341,7 @@ describe('AgenciesPage row actions and overview', () => {
       await screen.findByRole('menuitem', { name: 'Ngừng hợp tác' }),
     )
     const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).queryByRole('button', { name: 'Hủy' })).toBeNull()
     expect(dialog.textContent).toContain('Chỉ ngừng hợp tác được khi nợ bằng 0')
     fireEvent.change(within(dialog).getByLabelText(/Lý do/), {
       target: { value: 'Đóng cửa hàng' },

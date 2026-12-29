@@ -104,7 +104,7 @@ a disabled export explains itself through `aria-describedby`/`aria-description`)
 Tooltips elsewhere are unchanged. Table headers are start-aligned by a base `th` rule
 and `SortableHeader` matches plain headers (no uppercase) with the sort icon always
 after the label. Toasts have no close button. Popups close through the dialog X, with
-no extra "Đóng" button (confirmation dialogs keep "Hủy"). The floating mascot has a
+no extra "Đóng" button (and, since 29/12/2026, no "Hủy" close button either). The floating mascot has a
 transparent background. `EntityPicker` appends the next cursor page on scroll/ArrowDown,
 so every record is reachable without searching.
 
@@ -117,7 +117,9 @@ the server's own figures (never summed from rows). Operational lists keep cursor
 paging. Filter dropdowns (`EntityMultiSelect`) list every option without a "Trang tiếp"
 button. Permissions is one list, not two tabs: all registered functions with the
 chosen group's stored grant ("Chưa được cấp" when none), so a never-granted function
-can still be granted. The agency create/edit forms have no "Hủy" button. Audit rows
+can still be granted. The agency dialogs (create, edit, delete, terminate) and the
+change-password dialog have no "Hủy" button; "Hủy" now only names the cancel-document
+action. Audit rows
 show `actorName`; document lists also search by the creator's name.
 
 ## Project purpose and current state

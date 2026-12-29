@@ -1073,14 +1073,6 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
           </Alert>
           <div className="flex justify-end gap-2">
             <Button
-              type="button"
-              variant="outline"
-              onClick={() => setDeleteAgency(null)}
-              disabled={isSubmitting}
-            >
-              {t('Hủy')}
-            </Button>
-            <Button
               type="submit"
               variant="danger"
               isLoading={isSubmitting}
@@ -1126,14 +1118,6 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
             autoFocus
           />
           <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setTerminateAgency(null)}
-              disabled={isSubmitting}
-            >
-              {t('Hủy')}
-            </Button>
             <Button type="submit" variant="danger" isLoading={isSubmitting}>
               {t('Xác nhận ngừng hợp tác')}
             </Button>
