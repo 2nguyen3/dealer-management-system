@@ -54,7 +54,8 @@ import {
 import { t } from '@/lib/i18n/core'
 
 const FILTERED = t('Tổng đã lọc')
-const THIS_PAGE = t('Trang này')
+// Row-derived figures cover every row of the applied filters, not one page.
+const ALL_ROWS = t('Toàn bộ kết quả')
 
 interface Kpi {
   label: string
@@ -132,7 +133,7 @@ function kpisOf(kind: ReportKind, page: ReportPage): Kpi[] {
       ]
     case 'inventory': {
       const counts = inventoryCounts(page.items)
-      const hint = THIS_PAGE
+      const hint = ALL_ROWS
       return [
         countKpi(t('Mặt hàng'), counts.products, <Boxes />, hint),
         countKpi(t('Có nhập/xuất'), counts.moving, <PackageCheck />, hint),
@@ -162,7 +163,7 @@ function kpisOf(kind: ReportKind, page: ReportPage): Kpi[] {
           t('Mặt hàng có giao dịch'),
           page.items.length,
           <Boxes />,
-          THIS_PAGE,
+          ALL_ROWS,
         ),
         countKpi(
           t('Lượt xuất'),
@@ -171,7 +172,7 @@ function kpisOf(kind: ReportKind, page: ReportPage): Kpi[] {
             0,
           ),
           <FileText />,
-          t('Cộng số phiếu theo mặt hàng · trang này'),
+          t('Cộng số phiếu theo mặt hàng'),
         ),
       ]
     }
@@ -220,7 +221,7 @@ function ranked(
   const data = rankRows(kind, items, [measure.key])
   return {
     title,
-    description: t('Top {count} · trang này', { count: data.length }),
+    description: t('Top {count}', { count: data.length }),
     data,
     keys: [measure.key],
     nameHeader,
@@ -240,7 +241,7 @@ function grouped(
   const data = rankRows(kind, items, keys, { limit: 8, axis: 'code', measure })
   return {
     title,
-    description: t('{count} dòng lớn nhất · trang này', { count: data.length }),
+    description: t('{count} dòng lớn nhất', { count: data.length }),
     data,
     keys,
     nameHeader,
@@ -274,7 +275,7 @@ function timeline(
   const data = timelineRows(kind, items, keys)
   return {
     title,
-    description: t('{count} ngày · trang này', { count: data.length }),
+    description: t('{count} ngày', { count: data.length }),
     data,
     keys,
     nameHeader: t('Ngày'),
@@ -547,7 +548,7 @@ export function ReportCharts({
         <StaggerItem className="@container/report-composition">
           <ChartCard
             title={composition.title}
-            description={composition.shape === 'rings' ? THIS_PAGE : FILTERED}
+            description={composition.shape === 'rings' ? ALL_ROWS : FILTERED}
             isEmpty={
               composition.shape === 'donut' &&
               composition.parts.every((part) => !part.value)
