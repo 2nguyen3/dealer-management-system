@@ -182,7 +182,7 @@ export const reports: Record<
   }
 > = {
   sales: {
-    label: t('Doanh số đại lý (BM6.1)'),
+    label: t('Doanh số đại lý'),
     permission: 'sales.read',
     filters: ['agencyId', 'typeId', 'wardId', 'productId'],
     sorts: [
@@ -195,7 +195,7 @@ export const reports: Record<
     ],
   },
   debt: {
-    label: t('Công nợ (BM6.2)'),
+    label: t('Công nợ'),
     permission: 'debt.read',
     filters: ['agencyId', 'typeId', 'wardId'],
     sorts: [
