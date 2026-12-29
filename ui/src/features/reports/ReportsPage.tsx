@@ -27,7 +27,7 @@ import {
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
-import { apiFetch } from '../../lib/api'
+import { everyPage } from '../../lib/everyPage'
 import { formatDateTime } from '../../lib/formatters'
 import { useAuth } from '../authentication/useAuth'
 import { InfoTip } from '../dashboard/charts'
@@ -51,8 +51,6 @@ import { ReportCharts, ReportKpis } from './ReportVisuals'
 /** Applied state of one report tab. */
 interface Applied {
   query: ReportQuery
-  cursor: string | null
-  history: (string | null)[]
   reload: number
 }
 
@@ -124,7 +122,6 @@ export function ReportsPage() {
   const draft = drafts[kind] ?? defaultQuery(kind, month)
   const current = applied[kind] ?? null
   const query = current?.query ?? null
-  const cursor = current?.cursor ?? null
   const [result, setResult] = useState<{
     key: string
     page: ReportPage
@@ -146,13 +143,7 @@ export function ReportsPage() {
   const exportSequence = useRef(0)
   const exportToast = useRef<string | number | null>(null)
   const permitted = !!query && available.includes(query.kind)
-  const key = JSON.stringify([
-    user?.id,
-    grantKey,
-    query,
-    cursor,
-    current?.reload,
-  ])
+  const key = JSON.stringify([user?.id, grantKey, query, current?.reload])
   const page = result?.key === key && permitted ? result.page : null
   const error = failure?.key === key ? failure.message : null
   const loading = !!query && permitted && !page && !error
@@ -165,16 +156,14 @@ export function ReportsPage() {
   useEffect(() => {
     const controller = new AbortController()
     if (query && permitted) {
-      apiFetch<unknown>(reportPath(query, cursor), {
-        signal: controller.signal,
-        headers: { Accept: 'application/json' },
-      })
-        .then(({ data }) => {
-          if (!controller.signal.aborted)
-            setResult({
-              key,
-              page: parseReport(data, query.kind, query.fromDate, query.toDate),
-            })
+      // Every row of the applied scope; totals stay the server's own figures.
+      everyPage(
+        reportPath(query),
+        (data) => parseReport(data, query.kind, query.fromDate, query.toDate),
+        { signal: controller.signal, headers: { Accept: 'application/json' } },
+      )
+        .then((page) => {
+          if (!controller.signal.aborted) setResult({ key, page })
         })
         .catch((err: unknown) => {
           if (!controller.signal.aborted)
@@ -188,7 +177,7 @@ export function ReportsPage() {
         })
     }
     return () => controller.abort()
-  }, [key, query, cursor, permitted])
+  }, [key, query, permitted])
 
   useEffect(
     () => () => {
@@ -216,8 +205,6 @@ export function ReportsPage() {
         ...applied,
         [kind]: {
           query: draft,
-          cursor: null,
-          history: [],
           reload: (current?.reload ?? 0) + 1,
         },
       })
@@ -229,7 +216,7 @@ export function ReportsPage() {
     }
   }
 
-  /** Header click: new server order for the applied query, from page one. */
+  /** Header click: new server order for the applied query. */
   function sortBy(field: string, firstDirection?: 'asc' | 'desc') {
     if (!current) return
     const next =
@@ -241,8 +228,6 @@ export function ReportsPage() {
       ...applied,
       [kind]: {
         query: { ...current.query, sort: next },
-        cursor: null,
-        history: [],
         reload: current.reload + 1,
       },
     })
@@ -403,35 +388,6 @@ export function ReportsPage() {
                   sort={query.sort}
                   onSort={sortBy}
                 />
-                <div className="flex flex-wrap justify-end gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!current?.history.length}
-                    onClick={() => {
-                      const history = current?.history ?? []
-                      update({
-                        cursor: history[history.length - 1]!,
-                        history: history.slice(0, -1),
-                      })
-                    }}
-                  >
-                    {t('Trang trước')}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!page.pagination.hasMore}
-                    onClick={() =>
-                      update({
-                        history: [...(current?.history ?? []), cursor],
-                        cursor: page.pagination.nextCursor,
-                      })
-                    }
-                  >
-                    {t('Trang tiếp')}
-                  </Button>
-                </div>
               </div>
             </>
           )}

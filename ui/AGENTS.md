@@ -48,7 +48,7 @@ there is no second page banner. `PageNavigationContext` inserts section tabs int
 the content area. The sidebar is 304px and becomes a drawer below 1200px.
 Dashboard's overview/agencies/products/
 documents tabs mount only the active authorized panel; source-list metrics keep
-their cursor/filter scope. Existing `/dashboard` endpoint admission is unchanged.
+their filter scope (since 29/12/2026 over every matching row, see below). Existing `/dashboard` endpoint admission is unchanged.
 Operational/admin/profile screens no longer duplicate analytics dashboards.
 Login is centered on a locally hosted official UIT campus photo. Profile retains
 identity, textual permissions and all settings. Charts render without draw-in
@@ -107,6 +107,18 @@ after the label. Toasts have no close button. Popups close through the dialog X,
 no extra "Đóng" button (confirmation dialogs keep "Hủy"). The floating mascot has a
 transparent background. `EntityPicker` appends the next cursor page on scroll/ArrowDown,
 so every record is reachable without searching.
+
+29/12/2026 feedback: views that summarise a list read all of it. `everyPage`
+(`src/lib/everyPage.ts`) follows the cursor 100 rows a request and returns one page;
+`useSourcePage(..., all)` and `useDocumentPage(..., all)` use it. The Dashboard
+Đại lý/Mặt hàng/Chứng từ tabs and every Reports tab therefore have no pager and no
+page-size control, and their charts cover every matching row; report totals are still
+the server's own figures (never summed from rows). Operational lists keep cursor
+paging. Filter dropdowns (`EntityMultiSelect`) list every option without a "Trang tiếp"
+button. Permissions is one list, not two tabs: all registered functions with the
+chosen group's stored grant ("Chưa được cấp" when none), so a never-granted function
+can still be granted. The agency create/edit forms have no "Hủy" button. Audit rows
+show `actorName`; document lists also search by the creator's name.
 
 ## Project purpose and current state
 

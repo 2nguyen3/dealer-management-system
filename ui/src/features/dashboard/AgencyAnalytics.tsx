@@ -13,15 +13,13 @@ import {
   SummaryGrid,
 } from '../master_data/summaryParts'
 
-/** Only the filtered cursor page contributes to these charts. */
+/** Charts over every agency matching the Dashboard filters. */
 export function AgencyAnalytics({
   agencies,
   agencyTypes,
-  partial,
 }: {
   agencies: Agency[]
   agencyTypes: AgencyType[]
-  partial: boolean
 }) {
   if (!agencies.length) return <EmptyState title={t('Không tìm thấy đại lý')} />
   const limitOf = (agency: Agency) => {
@@ -43,7 +41,6 @@ export function AgencyAnalytics({
   return (
     <SummaryGrid
       label={t('Biểu đồ đại lý trên trang')}
-      partial={partial}
       className="lg:grid-cols-6"
     >
       <DonutTile

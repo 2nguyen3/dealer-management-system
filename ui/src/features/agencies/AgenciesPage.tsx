@@ -44,6 +44,7 @@ import { Pagination } from '../../components/ui/Pagination'
 import { Select } from '../../components/ui/Select'
 import { Table } from '../../components/ui/Table'
 import { apiFetch } from '../../lib/api'
+import { everyPage, FULL_PAGE } from '../../lib/everyPage'
 import { cachedApiFetch, invalidateCache } from '../../lib/cache'
 import { formatDate, formatVND } from '../../lib/formatters'
 import type { Agency, AgencyType, Ward } from '../../lib/types'
@@ -73,6 +74,22 @@ const AGENCY_SORTS = [
   { field: 'acceptedDate', label: t('Ngày tiếp nhận') },
   { field: 'id', label: t('Thứ tự tạo') },
 ] as const
+
+/** Same tolerant list shape as the paged read, for `everyPage`. */
+function agencyPage(data: unknown) {
+  const page = data as {
+    items?: Agency[]
+    pagination?: { hasMore?: boolean; nextCursor?: string | null }
+  }
+  const nextCursor = page.pagination?.nextCursor ?? null
+  return {
+    items: page.items ?? [],
+    pagination: {
+      hasMore: page.pagination?.hasMore ?? !!nextCursor,
+      nextCursor,
+    },
+  }
+}
 
 export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
   const { hasPermission } = useAuth()
@@ -156,8 +173,8 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
     setError(null)
 
     const params = new URLSearchParams()
-    if (currentCursor) params.append('cursor', currentCursor)
-    params.append('limit', String(pageSize))
+    if (currentCursor && !analytics) params.append('cursor', currentCursor)
+    params.append('limit', analytics ? FULL_PAGE : String(pageSize))
     if (search.trim()) params.append('q', search.trim())
     if (filterWard) params.append('wardId', filterWard)
     if (filterType) params.append('typeId', filterType)
@@ -165,9 +182,12 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
     if (sort.sort) params.append('sort', sort.sort)
 
     try {
-      const res = await apiFetch<
-        Agency[] | { items: Agency[]; pagination?: { nextCursor?: string } }
-      >(`/agencies?${params.toString()}`)
+      // The Dashboard charts describe every matching agency, not one page.
+      const res = analytics
+        ? { data: await everyPage(`/agencies?${params}`, agencyPage) }
+        : await apiFetch<
+            Agency[] | { items: Agency[]; pagination?: { nextCursor?: string } }
+          >(`/agencies?${params.toString()}`)
       if (!isMountedRef.current) return
 
       if (Array.isArray(res.data)) {
@@ -194,6 +214,7 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
       }
     }
   }, [
+    analytics,
     currentCursor,
     pageSize,
     search,
@@ -580,7 +601,6 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
   }))
   const kpis = agencyKpis(wards, agencyTypes)
   const limitOf = (agency: Agency) => debtLimit(agency, agencyTypes)
-  const pagePartial = !!nextCursor || cursorHistory.length > 0
   const contactFields = (
     <>
       <Input
@@ -763,6 +783,7 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
           </>
         }
         footer={
+          !analytics &&
           filteredAgencies.length > 0 && (
             <Pagination
               onNext={handleNextPage}
@@ -788,14 +809,9 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
             />
           ) : error ? null : (
             <div className="p-4">
-              <p className="mb-4 text-xs text-muted-foreground">
-                {t('Trang hiện tại')} ·{' '}
-                {t('{count} dòng', { count: filteredAgencies.length })}
-              </p>
               <AgencyAnalytics
                 agencies={filteredAgencies}
                 agencyTypes={agencyTypes}
-                partial={pagePartial}
               />
             </div>
           )
@@ -1003,14 +1019,6 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
             {contactFields}
           </div>
           <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsCreateOpen(false)}
-              disabled={isSubmitting}
-            >
-              {t('Hủy')}
-            </Button>
             <Button type="submit" variant="primary" isLoading={isSubmitting}>
               {t('Tiếp nhận')}
             </Button>
@@ -1043,14 +1051,6 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
             {contactFields}
           </div>
           <div className="flex flex-wrap justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setEditAgency(null)}
-              disabled={isSubmitting}
-            >
-              {t('Hủy')}
-            </Button>
             <Button type="submit" variant="primary" isLoading={isSubmitting}>
               {t('Lưu thay đổi')}
             </Button>

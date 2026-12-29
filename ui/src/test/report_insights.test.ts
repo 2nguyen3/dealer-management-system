@@ -105,14 +105,14 @@ describe('report periods', () => {
     ).toBe('')
   })
 
-  it('defaults each report to its first sort, no filters and 25 rows', () => {
+  it('defaults each report to its first sort, no filters and full pages', () => {
     expect(defaultQuery('inventory', '2026-11')).toEqual({
       kind: 'inventory',
       fromDate: '2026-11-01',
       toDate: '2026-12-01',
       filters: {},
       sort: 'productId',
-      limit: '25',
+      limit: '100',
     })
     expect(defaultQuery('product-sales', '2026-11').sort).toBe('-salesAmount')
   })

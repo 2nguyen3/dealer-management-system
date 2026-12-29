@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, apiFetch } from '@/lib/api'
+import { FULL_PAGE } from '@/lib/everyPage'
 import { t } from '@/lib/i18n/core'
 import {
   describeItem,
@@ -11,7 +12,6 @@ import {
 interface Page {
   query: string
   items: PickerItem[]
-  nextCursor?: string
   loading: boolean
   error?: string
 }
@@ -33,7 +33,6 @@ export function useEntityMultiSelect(
   const blocked = useRef(false)
   const listRequest = useRef<AbortController | null>(null)
   const lookupRequest = useRef<AbortController | null>(null)
-  const cursors = useRef(new Set<string>())
   const ids = [...new Set((values ?? []).filter(Boolean))]
   const singleId = ids.length === 1 ? ids[0] : undefined
   const selectedLabel = singleId ? cache[singleId]?.label : undefined
@@ -50,64 +49,56 @@ export function useEntityMultiSelect(
     }
   }, [])
 
+  // The filter lists every option: each search follows its cursor to the end.
   const load = useCallback(
-    async (searchQuery: string, cursor?: string) => {
+    async (searchQuery: string) => {
       if (blocked.current) return
       listRequest.current?.abort()
       const controller = new AbortController()
       listRequest.current = controller
-      setPage((previous) => ({
-        query: searchQuery,
-        items: cursor ? previous.items : [],
-        loading: true,
-      }))
-      const search = new URLSearchParams({ limit: '20' })
-      if (searchQuery.trim()) search.set('q', searchQuery.trim())
-      if (cursor) search.set('cursor', cursor)
+      setPage({ query: searchQuery, items: [], loading: true })
+      const found = new Map<string, PickerItem>()
+      const followed = new Set<string>()
+      let cursor: string | undefined
       try {
-        const response = await apiFetch<unknown>(`/${resource}?${search}`, {
-          signal: controller.signal,
-        })
-        if (controller.signal.aborted || blocked.current) return
-        const parsed = rowsOf(response.data)
-          .map((row) => describeItem(resource, row))
-          .filter((item): item is PickerItem => item !== null)
-        const byId = new Map<string, PickerItem>()
-        for (const item of parsed)
-          if (!byId.has(item.id)) byId.set(item.id, item)
-        const items = [...byId.values()]
-        const data = response.data as {
-          pagination?: { nextCursor?: unknown }
-        } | null
-        const next = data?.pagination?.nextCursor
-        if (cursor) cursors.current.add(cursor)
-        setPage((previous) => {
-          const unique = new Map(
-            (cursor ? previous.items : []).map((item) => [item.id, item]),
-          )
+        do {
+          const search = new URLSearchParams({ limit: FULL_PAGE })
+          if (searchQuery.trim()) search.set('q', searchQuery.trim())
+          if (cursor) search.set('cursor', cursor)
+          const response = await apiFetch<unknown>(`/${resource}?${search}`, {
+            signal: controller.signal,
+          })
+          if (controller.signal.aborted || blocked.current) return
+          const items = rowsOf(response.data)
+            .map((row) => describeItem(resource, row))
+            .filter((item): item is PickerItem => item !== null)
           for (const item of items)
-            if (!unique.has(item.id)) unique.set(item.id, item)
-          return {
+            if (!found.has(item.id)) found.set(item.id, item)
+          const data = response.data as {
+            pagination?: { nextCursor?: unknown }
+          } | null
+          const next = data?.pagination?.nextCursor
+          if (cursor) followed.add(cursor)
+          cursor =
+            typeof next === 'string' && next && !followed.has(next)
+              ? next
+              : undefined
+          setPage({
             query: searchQuery,
-            items: [...unique.values()],
-            loading: false,
-            nextCursor:
-              typeof next === 'string' && next && !cursors.current.has(next)
-                ? next
-                : undefined,
-          }
-        })
-        setCache((previous) => ({
-          ...previous,
-          ...Object.fromEntries(items.map((item) => [item.id, item])),
-        }))
+            items: [...found.values()],
+            loading: !!cursor,
+          })
+          setCache((previous) => ({
+            ...previous,
+            ...Object.fromEntries(items.map((item) => [item.id, item])),
+          }))
+        } while (cursor)
       } catch (error) {
         if (controller.signal.aborted) return
         fail(error)
         setPage((previous) => ({
           ...previous,
           loading: false,
-          nextCursor: undefined,
           error: t('Không tải được danh sách.'),
         }))
       }
@@ -117,7 +108,6 @@ export function useEntityMultiSelect(
 
   useEffect(() => {
     if (!open || disabled || authError) return
-    cursors.current.clear()
     const timer = window.setTimeout(() => void load(query), 350)
     return () => {
       window.clearTimeout(timer)
@@ -162,11 +152,5 @@ export function useEntityMultiSelect(
     selectedLabel,
     loading: !authError && open && (current ? page.loading : true),
     error: authError ?? (current ? page.error : undefined),
-    loadMore:
-      current && page.nextCursor && !page.loading && !page.error && !authError
-        ? () => {
-            if (!disabled) void load(query, page.nextCursor)
-          }
-        : undefined,
   }
 }

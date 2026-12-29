@@ -25,11 +25,27 @@ function list(items: unknown[]) {
   }
 }
 
+const GRANTS = '/user-groups/4/permissions?'
+const stored = (isAllowed: boolean) =>
+  list([
+    {
+      functionId: 1,
+      functionCode: 'reports.read',
+      functionName: 'Xem báo cáo',
+      isAllowed,
+    },
+  ])
+
+/** Chooses the group, inspects its one function and returns the result panel. */
 async function chooseGroupAndInspect() {
   const group = screen.getByRole('combobox', { name: 'Nhóm người dùng' })
   fireEvent.focus(group)
   fireEvent.click(await screen.findByText('KHO — Quản lý kho'))
   fireEvent.click(await screen.findByRole('button', { name: 'Kiểm tra quyền' }))
+  const heading = await screen.findByRole('heading', {
+    name: 'KHO — Quản lý kho: Xem báo cáo',
+  })
+  return within(heading.closest('section')!)
 }
 
 describe('PermissionsPage grant toggle', () => {
@@ -46,15 +62,17 @@ describe('PermissionsPage grant toggle', () => {
           return list([{ id: 1, code: 'reports.read', name: 'Xem báo cáo' }])
         if (path.startsWith('/user-groups?'))
           return list([{ id: 4, code: 'KHO', name: 'Quản lý kho' }])
+        if (path.startsWith(GRANTS)) return list([])
         if (options?.method === 'PUT')
           return { data: { isAllowed: true }, etag: '"g2"', status: 200 }
         throw new api.ApiError(404, 'NOT_FOUND', 'Không tìm thấy')
       })
     render(<PermissionsPage />)
-    await chooseGroupAndInspect()
-    fireEvent.click(await screen.findByRole('button', { name: 'Cho phép' }))
-    expect(await screen.findByText('Được phép')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Thu hồi' })).toBeTruthy()
+    const panel = await chooseGroupAndInspect()
+    expect(panel.getByText('Chưa được cấp')).toBeTruthy()
+    fireEvent.click(panel.getByRole('button', { name: 'Cho phép' }))
+    expect(await panel.findByText('Được phép')).toBeTruthy()
+    expect(panel.getByRole('button', { name: 'Thu hồi' })).toBeTruthy()
     const put = fetch.mock.calls.find(
       ([, options]) => options?.method === 'PUT',
     )
@@ -64,8 +82,12 @@ describe('PermissionsPage grant toggle', () => {
       body: { isAllowed: true },
     })
     await waitFor(() => expect(refreshProfile).toHaveBeenCalled())
-    const row = screen.getByText('Xem báo cáo').closest('tr')!
+    // The list is read again after the change and keeps the inspected row marked.
+    const row = (await screen.findByText('Xem báo cáo')).closest('tr')!
     expect(row.getAttribute('aria-current')).toBe('true')
+    expect(
+      fetch.mock.calls.filter(([path]) => String(path).startsWith(GRANTS)),
+    ).toHaveLength(2)
   })
 
   it('reports a failed revoke and keeps the current grant', async () => {
@@ -74,15 +96,16 @@ describe('PermissionsPage grant toggle', () => {
         return list([{ id: 1, code: 'reports.read', name: 'Xem báo cáo' }])
       if (path.startsWith('/user-groups?'))
         return list([{ id: 4, code: 'KHO', name: 'Quản lý kho' }])
+      if (path.startsWith(GRANTS)) return stored(true)
       if (options?.method === 'PUT')
         throw new api.ApiError(412, 'PRECONDITION_FAILED', 'Dữ liệu đã đổi')
       return { data: { isAllowed: true }, etag: '"g1"', status: 200 }
     })
     render(<PermissionsPage />)
-    await chooseGroupAndInspect()
-    fireEvent.click(await screen.findByRole('button', { name: 'Thu hồi' }))
+    const panel = await chooseGroupAndInspect()
+    fireEvent.click(panel.getByRole('button', { name: 'Thu hồi' }))
     expect(await screen.findByRole('alert')).toBeTruthy()
-    expect(screen.getByText('Được phép')).toBeTruthy()
+    expect(panel.getByText('Được phép')).toBeTruthy()
     expect(refreshProfile).not.toHaveBeenCalled()
   })
 
@@ -94,15 +117,16 @@ describe('PermissionsPage grant toggle', () => {
           return list([{ id: 1, code: 'reports.read', name: 'Xem báo cáo' }])
         if (path.startsWith('/user-groups?'))
           return list([{ id: 4, code: 'KHO', name: 'Quản lý kho' }])
+        if (path.startsWith(GRANTS)) return stored(true)
         return options?.method === 'PUT'
           ? { data: { isAllowed: false }, etag: '"g2"', status: 200 }
           : { data: { isAllowed: true }, etag: '"g1"', status: 200 }
       })
     render(<PermissionsPage />)
-    await chooseGroupAndInspect()
-    fireEvent.click(await screen.findByRole('button', { name: 'Thu hồi' }))
-    expect(await screen.findByText('Không được phép')).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Cho phép' })).toBeTruthy()
+    const panel = await chooseGroupAndInspect()
+    fireEvent.click(panel.getByRole('button', { name: 'Thu hồi' }))
+    expect(await panel.findByText('Không được phép')).toBeTruthy()
+    expect(panel.getByRole('button', { name: 'Cho phép' })).toBeTruthy()
     expect(
       fetch.mock.calls.find(([, options]) => options?.method === 'PUT'),
     ).toEqual([
@@ -122,13 +146,14 @@ describe('PermissionsPage grant toggle', () => {
         return list([{ id: 1, code: 'reports.read', name: 'Xem báo cáo' }])
       if (path.startsWith('/user-groups?'))
         return list([{ id: 4, code: 'KHO', name: 'Quản lý kho' }])
+      if (path.startsWith(GRANTS)) return stored(true)
       return { data: { isAllowed: true }, etag: null, status: 200 }
     })
     render(<PermissionsPage />)
-    await chooseGroupAndInspect()
-    const revoke = (await screen.findByRole('button', {
+    const panel = await chooseGroupAndInspect()
+    const revoke = panel.getByRole('button', {
       name: 'Thu hồi',
-    })) as HTMLButtonElement
+    }) as HTMLButtonElement
     expect(revoke.disabled).toBe(true)
     fireEvent.click(revoke)
     expect(
@@ -137,10 +162,13 @@ describe('PermissionsPage grant toggle', () => {
     expect(refreshProfile).not.toHaveBeenCalled()
   })
 
-  it('shows stored grants without decorative summaries and retains inspection', async () => {
+  it('shows every function with its grant, without tabs or decorative summaries', async () => {
     const fetch = vi.spyOn(api, 'apiFetch').mockImplementation(async (path) => {
       if (path.startsWith('/functions'))
-        return list([{ id: 1, code: 'reports.read', name: 'Xem báo cáo' }])
+        return list([
+          { id: 1, code: 'reports.read', name: 'Xem báo cáo' },
+          { id: 2, code: 'agency.manage', name: 'Quản lý đại lý' },
+        ])
       if (path.startsWith('/user-groups?'))
         return list([{ id: 4, code: 'KHO', name: 'Quản lý kho' }])
       if (path === '/user-groups/4/permissions/1')
@@ -157,13 +185,23 @@ describe('PermissionsPage grant toggle', () => {
     render(<PermissionsPage />)
     fireEvent.focus(screen.getByRole('combobox', { name: 'Nhóm người dùng' }))
     fireEvent.click(await screen.findByText('KHO — Quản lý kho'))
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Quyền của nhóm' }))
     const table = await screen.findByRole('table', { name: 'Quyền của nhóm' })
-    expect(within(table).getByText('Được phép')).toBeTruthy()
+    expect(screen.queryByRole('tab')).toBeNull()
+    const granted = within(table).getByText('Xem báo cáo').closest('tr')!
+    const unset = within(table).getByText('Quản lý đại lý').closest('tr')!
+    expect(within(granted).getByText('Được phép')).toBeTruthy()
+    expect(within(unset).getByText('Chưa được cấp')).toBeTruthy()
+    // Both lists are read whole: no pager under the table.
+    expect(screen.queryByRole('button', { name: 'Trang sau' })).toBeNull()
+    expect(
+      fetch.mock.calls.some(
+        ([path]) => path === '/user-groups/4/permissions?limit=100',
+      ),
+    ).toBe(true)
     expect(screen.queryByLabelText('Tổng quan quyền của nhóm')).toBeNull()
     expect(screen.queryByText('Tỷ lệ cấp quyền')).toBeNull()
     fireEvent.click(
-      within(table).getByRole('button', { name: 'Kiểm tra quyền' }),
+      within(granted).getByRole('button', { name: 'Kiểm tra quyền' }),
     )
     const heading = await screen.findByRole('heading', {
       name: 'KHO — Quản lý kho: Xem báo cáo',

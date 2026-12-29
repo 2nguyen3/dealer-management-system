@@ -286,7 +286,7 @@ describe('MultiSelect filter', () => {
 })
 
 describe('EntityMultiSelect filter', () => {
-  it('loads one page on demand, deduplicates stable IDs, and only pages after explicit request', async () => {
+  it('lists every page without a paging button and deduplicates stable IDs', async () => {
     const spy = vi
       .spyOn(api, 'apiFetch')
       .mockResolvedValueOnce(
@@ -303,19 +303,9 @@ describe('EntityMultiSelect filter', () => {
     )
     expect(spy).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button'))
-    await screen.findByRole('checkbox', { name: 'DL-70 — An Phát' })
-    expect(spy).toHaveBeenCalledTimes(1)
-    expect(spy.mock.calls[0]?.[0]).toBe('/agencies?limit=20')
-    expect(screen.getAllByRole('checkbox', { name: /DL-70/ })).toHaveLength(1)
-    await user.click(screen.getByRole('checkbox', { name: /DL-70/ }))
-    expect(onChange).toHaveBeenLastCalledWith([
-      'off-page',
-      'also-off-page',
-      '70',
-    ])
-    expect(screen.getByRole('dialog')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Trang tiếp' }))
+    // The second page arrives on its own: nothing to press.
     await screen.findByRole('checkbox', { name: /DL-71/ })
+    expect(spy.mock.calls[0]?.[0]).toBe('/agencies?limit=100')
     expect(
       new URL(`https://local${spy.mock.calls[1]?.[0]}`).searchParams.get(
         'cursor',
@@ -323,7 +313,15 @@ describe('EntityMultiSelect filter', () => {
     ).toBe('cursor/+20')
     expect(screen.getAllByRole('checkbox', { name: /DL-70/ })).toHaveLength(1)
     expect(screen.queryByRole('button', { name: 'Trang tiếp' })).toBeNull()
+    // A cursor the server repeats ends the read instead of looping.
     expect(spy).toHaveBeenCalledTimes(2)
+    await user.click(screen.getByRole('checkbox', { name: /DL-70/ }))
+    expect(onChange).toHaveBeenLastCalledWith([
+      'off-page',
+      'also-off-page',
+      '70',
+    ])
+    expect(screen.getByRole('dialog')).toBeTruthy()
   })
 
   it('resolves only one selected label with the actual resource parser and encoded ID', async () => {
@@ -451,7 +449,7 @@ describe('EntityMultiSelect filter', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(350)
     })
-    expect(spy.mock.calls[1]?.[0]).toBe('/agencies?limit=20&q=Minh')
+    expect(spy.mock.calls[1]?.[0]).toBe('/agencies?limit=100&q=Minh')
     await act(async () => {
       resolveOld(page([agencies[0]], 'stale-cursor'))
       await Promise.resolve()
@@ -461,7 +459,7 @@ describe('EntityMultiSelect filter', () => {
     expect(screen.queryByRole('button', { name: 'Trang tiếp' })).toBeNull()
   })
 
-  it('resets pagination for a new search and rejects a late load-more page', async () => {
+  it('restarts for a new search and rejects a late following page', async () => {
     vi.useFakeTimers()
     let resolvePage!: (value: ReturnType<typeof page>) => void
     const spy = vi
@@ -481,7 +479,12 @@ describe('EntityMultiSelect filter', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(350)
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Trang tiếp' }))
+    // The following page was requested without a click and is still pending.
+    expect(
+      new URL(`https://local${spy.mock.calls[1]?.[0]}`).searchParams.get(
+        'cursor',
+      ),
+    ).toBe('next-page')
     const signal = spy.mock.calls[1]?.[1]?.signal
     fireEvent.change(screen.getByRole('searchbox'), {
       target: { value: 'New' },
@@ -491,7 +494,7 @@ describe('EntityMultiSelect filter', () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(350)
     })
-    expect(spy.mock.calls[2]?.[0]).toBe('/agencies?limit=20&q=New')
+    expect(spy.mock.calls[2]?.[0]).toBe('/agencies?limit=100&q=New')
     await act(async () => {
       resolvePage(page([agencies[1]], 'unwanted'))
       await Promise.resolve()

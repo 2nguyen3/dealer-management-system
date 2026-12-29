@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ApiError, apiFetch, type RequestOptions } from '../../lib/api'
 import { cachedApiFetch } from '../../lib/cache'
+import { everyPage } from '../../lib/everyPage'
 import { useAuth } from '../authentication/useAuth'
 import { parsePage, type Page } from './documentContracts'
 import { t } from '@/lib/i18n/core'
@@ -43,6 +44,8 @@ export function useDocumentPage<T>(
   path: string | null,
   parseItem: (value: unknown) => T,
   refresh = 0,
+  /** Read every page behind `path` instead of the one cursor page. */
+  all = false,
 ) {
   const { user, allowedFunctions } = useAuth()
   const scope = `${user?.id}:${allowedFunctions.join(',')}`
@@ -56,9 +59,15 @@ export function useDocumentPage<T>(
   useEffect(() => {
     if (!path) return
     const controller = new AbortController()
-    cachedApiFetch<unknown>(path, { signal: controller.signal })
-      .then((result) => {
-        const page = parsePage(result.data, parseItem)
+    const options = { signal: controller.signal }
+    const parse = (data: unknown) => parsePage(data, parseItem)
+    const read: Promise<Page<T>> = all
+      ? everyPage(path, parse, options, cachedApiFetch)
+      : cachedApiFetch<unknown>(path, options).then((result) =>
+          parse(result.data),
+        )
+    read
+      .then((page) => {
         if (!controller.signal.aborted) setState({ key, page, error: null })
       })
       .catch((error: unknown) => {
@@ -66,7 +75,7 @@ export function useDocumentPage<T>(
           setState({ key, page: null, error: errorMessage(error) })
       })
     return () => controller.abort()
-  }, [key, path, parseItem])
+  }, [key, path, parseItem, all])
   return {
     page: state.key === key ? state.page : null,
     error: state.key === key ? state.error : null,

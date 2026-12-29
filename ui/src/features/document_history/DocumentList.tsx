@@ -20,6 +20,7 @@ import { Pagination } from '../../components/ui/Pagination'
 import { Select } from '../../components/ui/Select'
 import { StatusBadge } from '../../components/ui/StatusBadge'
 import { Table } from '../../components/ui/Table'
+import { FULL_PAGE } from '../../lib/everyPage'
 import { formatDate, formatVND } from '../../lib/formatters'
 import { kindLabel, methodLabel, statusLabel } from '../../lib/labels'
 import { useAuth } from '../authentication/useAuth'
@@ -82,7 +83,10 @@ export function DocumentList({
   actions: (row: DocumentSummary) => ReactNode
   /** Primary row action; the row stays keyboard-reachable via `actions`. */
   onRowClick?: (row: DocumentSummary) => void
-  /** Opt in on the Dashboard; operational lists stay focused on their rows. */
+  /**
+   * Opt in on the Dashboard: charts plus every matching row, without paging.
+   * Operational lists stay focused on one cursor page of rows.
+   */
   insights?: boolean
 }) {
   const { hasPermission } = useAuth()
@@ -100,12 +104,17 @@ export function DocumentList({
       )
   const query = new URLSearchParams(filters)
   if (status) query.set('status', status)
-  query.set('limit', String(limit))
+  query.set('limit', insights ? FULL_PAGE : String(limit))
   query.set('sort', sort || DOCUMENT_DEFAULT_SORT)
-  if (cursors.at(-1)) query.set('cursor', cursors.at(-1)!)
+  if (cursors.at(-1) && !insights) query.set('cursor', cursors.at(-1)!)
   const path = `${kind ? documentKinds[kind].path : '/documents'}?${query}`
   // Version changes trigger only this active list, not unrelated master/ledger reads.
-  const data = useDocumentPage(allowed ? path : null, parseSummary, version)
+  const data = useDocumentPage(
+    allowed ? path : null,
+    parseSummary,
+    version,
+    insights,
+  )
   if (!allowed)
     return <Alert type="error">{t('Không có quyền đọc chứng từ.')}</Alert>
   const showKind = !kind
@@ -171,7 +180,7 @@ export function DocumentList({
               <InputGroupInput
                 id={searchId}
                 type="search"
-                placeholder={t('Mã, đại lý, ghi chú…')}
+                placeholder={t('Mã, đại lý, người lập, ghi chú…')}
                 value={draft.q}
                 onChange={(event) =>
                   setDraft({ ...draft, q: event.target.value })
@@ -266,10 +275,7 @@ export function DocumentList({
         </Alert>
       )}
       {insights && data.page && (
-        <DocumentInsights
-          items={data.page.items}
-          partial={data.page.pagination.hasMore || cursors.length > 1}
-        />
+        <DocumentInsights items={data.page.items} partial={false} />
       )}
       <Card className="gap-0 overflow-hidden py-0 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 sm:px-4">
@@ -394,7 +400,7 @@ export function DocumentList({
             </div>
           ))
         )}
-        {data.page && (
+        {data.page && !insights && (
           <Pagination
             limit={limit}
             onLimitChange={(value) => {

@@ -39,7 +39,6 @@ function ResourceMultiSelect(props: EntityMultiSelectProps) {
       selectedLabel={data.selectedLabel}
       loading={data.loading}
       loadError={data.error}
-      onLoadMore={data.loadMore}
     />
   )
 }
