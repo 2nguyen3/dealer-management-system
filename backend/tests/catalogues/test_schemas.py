@@ -2,6 +2,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.common.catalogue import MasterCreate, MasterUpdate, PatchModel
+from app.modules.agencies.schemas import AgencyCreate, AgencyUpdate
 from app.modules.agency_types.schemas import AgencyTypeCreate, AgencyTypeUpdate
 from app.modules.units.schemas import UnitCreate, UnitUpdate
 from app.modules.users.schemas import AdminPasswordReset, UserCreate, UserUpdate
@@ -45,6 +46,20 @@ def test_master_unit_defaults_exact_money_and_password_boundaries():
         assert reset.newPassword == password and "newPassword=" not in repr(reset)
     assert UserUpdate(email="Mixed@Example.com").email == "Mixed@Example.com"
     assert PatchModel.nonempty_patch({"name": "valid"}) == {"name": "valid"}
+
+
+def test_agency_email_is_optional_but_checked_when_given():
+    # The agency form sends "email": null for a blank field.
+    created = AgencyCreate(
+        name="Tạp hóa Ngọc Hân", typeId=1, wardId=1, email=None, acceptedDate="2026-11-14"
+    )
+    assert created.email is None
+    patch = AgencyUpdate.model_validate({"typeId": 1, "email": None})
+    assert patch.model_dump(exclude_unset=True) == {"typeId": 1, "email": None}
+    assert AgencyUpdate(email="ngochan@example.com").email == "ngochan@example.com"
+    for bad in ("bad", "a@-invalid.com", ""):
+        with pytest.raises(ValidationError):
+            AgencyUpdate.model_validate({"email": bad})
 
 
 @pytest.mark.parametrize("value", [None, "", "1.1", "01", "1000000000000000000", 0, True, 1.5])

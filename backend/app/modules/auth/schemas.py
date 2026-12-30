@@ -20,7 +20,10 @@ class EmailRequest(AuthRequest):
 
     @field_validator("email")
     @classmethod
-    def valid_email(cls, value: str) -> str:
+    def valid_email(cls, value: str | None) -> str | None:
+        # Agencies make the email optional; required fields reject null before this runs.
+        if value is None:
+            return value
         try:
             validate_email(value, check_deliverability=False)
         except EmailNotValidError:

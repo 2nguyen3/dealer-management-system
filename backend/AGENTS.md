@@ -50,6 +50,10 @@ rules with a scope rule: only Agentra data, business rules and screens; anything
 (code, general knowledge, writing, its own instructions) gets a one-sentence refusal with
 no tool call. Prompt-only, no API or setting change.
 
+2026-12-30: `"email": null` on agency create/update no longer answers 500. The shared
+`EmailRequest.valid_email` validator passed null to `validate_email` (TypeError); it now
+returns null untouched, and required email fields still reject null before it runs.
+
 ## Report filters and printing - 2026-11-29
 
 Current 29/11/2026 extension: the five existing report reads accept repeated plural
