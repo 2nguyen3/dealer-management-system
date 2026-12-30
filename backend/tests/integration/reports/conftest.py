@@ -167,6 +167,14 @@ class Ledger:
         with patch("app.modules.document_core.service.check_payment_amount"):
             return self.online(agency, amount)
 
+    def legacy_cancel(self, kind, document):
+        """A payment cancelled before 30/12/2026, when it could exceed the debt limit.
+
+        Production may still hold such balances; reads must keep showing them.
+        """
+        with patch.object(DocumentService, "check_payment_reversal"):
+            return self.cancel(kind, document)
+
     def current(self):
         with self.engine.connect() as connection:
             stock = dict(connection.execute(text("SELECT id::text, stock FROM dms.product")).all())

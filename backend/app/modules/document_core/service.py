@@ -466,13 +466,31 @@ class DocumentService(CatalogueService):
         if after < min(before, 0):
             raise ApiError(409, "STATE_CONFLICT", "Reversing this issue would overpay the agency")
 
-    def apply_cancel(self, document, reason: str, *, replacing=False) -> None:
+    def check_payment_reversal(self, agency, restored: Decimal) -> None:
+        """QĐ7: giving a payment back must not lift the debt above the agency type limit."""
+        debt_after = Decimal(agency["debt"]) + restored
+        if restored > 0 and debt_after > agency["maxDebt"]:
+            raise ApiError(
+                409,
+                "DEBT_LIMIT_EXCEEDED",
+                "Debt after reversing this payment exceeds the agency type limit",
+                details={
+                    "debt": str(agency["debt"]),
+                    "maxDebt": str(agency["maxDebt"]),
+                    "totalAmount": str(restored),
+                },
+            )
+
+    def apply_cancel(self, document, reason: str, *, replacing=False, replacement=None) -> None:
         identifier = document["id"]
         if self.kind == "PAYMENT_RECEIPT":
-            self.repo.agency(document["agencyId"], lock=True)
+            agency = self.repo.agency(document["agencyId"], lock=True)
+            amount = Decimal(document["totalAmount"])
+            # A correction is judged on its net effect: the old amount comes back and the
+            # replacement, posted next in this transaction, is collected again.
+            self.check_payment_reversal(agency, amount - Decimal(replacement or 0))
             self.repo.mark_cancelled(identifier, self.actor_id, reason)
-            # QĐ7: restoring debt may exceed the limit; it is a correction of a mistake.
-            self.repo.change_debt(document["agencyId"], Decimal(document["totalAmount"]))
+            self.repo.change_debt(document["agencyId"], amount)
             return
         if self.kind == "STOCK_ISSUE":
             agency = self.repo.agency(document["agencyId"], lock=True)
@@ -571,7 +589,7 @@ class DocumentService(CatalogueService):
                 self.apply_post(draft)
                 self.apply_cancel(old, reason)
             else:
-                self.apply_cancel(old, reason, replacing=True)
+                self.apply_cancel(old, reason, replacing=True, replacement=values["totalAmount"])
                 self.apply_post(draft, replaced_issue_amount=old["totalAmount"])
             return replacement
 

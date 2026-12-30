@@ -67,8 +67,8 @@ class DashboardFilters(ApiModel):
         return sorted(set(value), key=int) or None if value is not None else None
 
 
-# Debt as a percentage of the type limit, half-up to 2 decimals; may exceed 100 when a
-# cancelled payment or a lowered limit leaves an agency over its limit (QĐ7).
+# Debt as a percentage of the type limit, half-up to 2 decimals; may exceed 100 for an
+# agency left over its limit by a payment cancelled before 30/12/2026 (QĐ7 now blocks it).
 DebtRatio = Annotated[
     Decimal,
     PlainValidator(validate_ratio),

@@ -281,8 +281,8 @@ def test_over_limit_and_prepaid_agencies(login, ledger, world, dates, stocked):
     ledger.post("STOCK_ISSUE", issue(world.agency, (world.noodles, 90)))
     voided = ledger.post("PAYMENT_RECEIPT", payment(world.agency, 1000000))
     ledger.post("STOCK_ISSUE", issue(world.agency, (world.rice, 50)))
-    # QĐ7: cancelling a payment may push the agency over its limit.
-    ledger.cancel("PAYMENT_RECEIPT", voided)
+    # Before 30/12/2026 cancelling a payment could push the agency over its limit.
+    ledger.legacy_cancel("PAYMENT_RECEIPT", voided)
     ledger.post("STOCK_ISSUE", issue(world.second_agency, (world.noodles, 1)))
     ledger.legacy_online(world.second_agency, 150000)  # prepaid before 25/11/2026
 

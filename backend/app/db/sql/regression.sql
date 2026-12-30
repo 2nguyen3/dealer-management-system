@@ -173,7 +173,7 @@ SELECT pg_temp.require((SELECT code LIKE 'PT-%' FROM document WHERE kind = 'PAYM
 SELECT pg_temp.ctx('documents.cancel');
 UPDATE agency SET debt = debt + 20000000 WHERE id = pg_temp.agency(1);
 SELECT pg_temp.require((SELECT debt FROM agency WHERE id = pg_temp.agency(1)) > 20000000,
-  'QĐ7 cancelling a payment may exceed the limit');
+  'the cancel context restores debt; QĐ7 is checked by the service');
 UPDATE agency SET debt = debt - 20000000 WHERE id = pg_temp.agency(1);
 SELECT pg_temp.ctx('documents.cancel');
 UPDATE agency SET debt = 30000000 WHERE id = pg_temp.agency(2);
