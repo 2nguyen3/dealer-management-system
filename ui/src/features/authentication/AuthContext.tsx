@@ -28,7 +28,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const controller = new AbortController()
     profileController.current = controller
     const generation = getSessionGeneration()
-    setAllowedFunctions([])
+    // The current grants stay until the new ones arrive: blanking them here made the
+    // route guard swap the open page for "access denied" and remount it with its state
+    // lost on every refreshProfile(). A changed identity is cleared by its listener.
     try {
       const current = await fetchCurrentUser(
         API_BASE_URL,

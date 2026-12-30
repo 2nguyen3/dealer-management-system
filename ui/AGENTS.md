@@ -128,6 +128,9 @@ answers `DEBT_LIMIT_EXCEEDED` for the same case and for a correction that lowers
 amount too far, so that code's text in `src/lib/errors.ts` covers issues and receipts.
 The agency form keeps its optional Email field and sends `email` in every create/edit
 request, `null` when blank; the server accepts null or blank (it used to answer 500).
+`refreshProfile()` keeps the current grants until `/auth/me` answers: blanking them first
+made `ProtectedRoute` show "access denied" and remount the open page with its state lost
+(Permissions lost its chosen group after every grant change).
 
 ## Project purpose and current state
 

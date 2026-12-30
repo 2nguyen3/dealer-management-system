@@ -291,6 +291,30 @@ describe('AuthProvider lifecycle', () => {
     expect(spy).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps the current grants while the profile reloads', async () => {
+    saveSession(token)
+    const reply = deferred<Response>()
+    vi.spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(profile())
+      .mockReturnValueOnce(reply.promise)
+    render(
+      <AuthProvider>
+        <Consumer />
+      </AuthProvider>,
+    )
+    await waitFor(() => expect(auth.hasPermission('agency.read')).toBe(true))
+    let reload!: Promise<void>
+    act(() => {
+      reload = auth.refreshProfile()
+    })
+    // A page gated on this grant stays mounted while the request is in flight.
+    expect(screen.getByTestId('grants').textContent).toBe('agency.read')
+    expect(screen.getByTestId('loading').textContent).toBe('false')
+    reply.resolve(profile(token, ['agency.read', 'debt.read']))
+    await act(() => reload)
+    expect(auth.allowedFunctions).toEqual(['agency.read', 'debt.read'])
+  })
+
   it('restores once per tab in StrictMode without racing refresh lineage', async () => {
     saveSession(token)
     // A page reload loses only its in-memory access token, not tab storage.
