@@ -126,6 +126,9 @@ show `actorName`; document lists also search by the creator's name.
 when cancelling a payment receipt would lift the debt above `agencyMaxDebt`; the server
 answers `DEBT_LIMIT_EXCEEDED` for the same case and for a correction that lowers the
 amount too far, so that code's text in `src/lib/errors.ts` covers issues and receipts.
+The agency create/edit form has no Email field and its requests never carry `email`
+(a blank field used to send `null`, which the server answered with 500); a stored email
+still shows in the agency detail.
 
 ## Project purpose and current state
 
