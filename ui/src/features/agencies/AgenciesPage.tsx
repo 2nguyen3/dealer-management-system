@@ -151,6 +151,7 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
   // Form states
   const [formName, setFormName] = useState('')
   const [formPhone, setFormPhone] = useState('')
+  const [formEmail, setFormEmail] = useState('')
   const [formAddress, setFormAddress] = useState('')
   const [formWardId, setFormWardId] = useState('')
   const [formTypeId, setFormTypeId] = useState('')
@@ -295,6 +296,7 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
   const openCreateModal = () => {
     setFormName('')
     setFormPhone('')
+    setFormEmail('')
     setFormAddress('')
     setFormWardId('')
     setFormTypeId(agencyTypes[0] ? String(agencyTypes[0].id) : '')
@@ -334,6 +336,7 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
           wardId: Number(formWardId),
           phone: formPhone.trim() || null,
           address: formAddress.trim() || null,
+          email: formEmail.trim() || null,
           acceptedDate:
             formAcceptedDate || new Date().toISOString().slice(0, 10),
         },
@@ -362,6 +365,7 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
     setFormError(null)
     setFormName(agencyItem.name)
     setFormPhone(agencyItem.phone || '')
+    setFormEmail(agencyItem.email || '')
     setFormAddress(agencyItem.address || '')
     setFormWardId(String(agencyItem.wardId))
     setFormTypeId(String(agencyItem.typeId))
@@ -374,6 +378,7 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
       setEditAgency({ agency: res.data, etag: res.etag })
       setFormName(res.data.name)
       setFormPhone(res.data.phone || '')
+      setFormEmail(res.data.email || '')
       setFormAddress(res.data.address || '')
       setFormWardId(String(res.data.wardId))
       setFormTypeId(String(res.data.typeId))
@@ -428,6 +433,7 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
           wardId: Number(formWardId),
           phone: formPhone.trim() || null,
           address: formAddress.trim() || null,
+          email: formEmail.trim() || null,
         },
       })
       setEditAgency(null)
@@ -597,17 +603,23 @@ export function AgenciesPage({ analytics = false }: { analytics?: boolean }) {
   const limitOf = (agency: Agency) => debtLimit(agency, agencyTypes)
   const contactFields = (
     <>
-      <div className="sm:col-span-2">
-        <Input
-          id="agency-form-phone"
-          label={t('Số điện thoại')}
-          value={formPhone}
-          onChange={(e) => setFormPhone(e.target.value)}
-          placeholder={t('Ví dụ: 0901234567')}
-          inputMode="tel"
-          required
-        />
-      </div>
+      <Input
+        id="agency-form-phone"
+        label={t('Số điện thoại')}
+        value={formPhone}
+        onChange={(e) => setFormPhone(e.target.value)}
+        placeholder={t('Ví dụ: 0901234567')}
+        inputMode="tel"
+        required
+      />
+      <Input
+        id="agency-form-email"
+        label="Email"
+        type="email"
+        value={formEmail}
+        onChange={(e) => setFormEmail(e.target.value)}
+        placeholder="daily@example.com"
+      />
       <div className="sm:col-span-2">
         <Input
           id="agency-form-address"

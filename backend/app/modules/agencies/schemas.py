@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import Field, WithJsonSchema
+from pydantic import Field, WithJsonSchema, field_validator
 
 from app.common.catalogue import PatchModel
 from app.common.schemas import (
@@ -23,7 +23,18 @@ NullableInstant = Annotated[
 ]
 
 
-class AgencyCreate(EmailRequest):
+class OptionalEmail(EmailRequest):
+    """The agency email is optional: null or a blank string means no email."""
+
+    email: Email | None = None
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def blank_email(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+
+class AgencyCreate(OptionalEmail):
     name: NonEmptyText
     typeId: CatalogId
     wardId: CatalogId
@@ -33,7 +44,7 @@ class AgencyCreate(EmailRequest):
     acceptedDate: BusinessDate
 
 
-class AgencyUpdate(PatchModel, EmailRequest):
+class AgencyUpdate(PatchModel, OptionalEmail):
     name: NonEmptyText = None
     typeId: CatalogId = None
     wardId: CatalogId = None

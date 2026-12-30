@@ -53,6 +53,8 @@ no tool call. Prompt-only, no API or setting change.
 2026-12-30: `"email": null` on agency create/update no longer answers 500. The shared
 `EmailRequest.valid_email` validator passed null to `validate_email` (TypeError); it now
 returns null untouched, and required email fields still reject null before it runs.
+The agency schemas share `OptionalEmail`, which also turns a blank string into null;
+a non-blank email is still format-checked (the table has an email CHECK).
 
 ## Report filters and printing - 2026-11-29
 

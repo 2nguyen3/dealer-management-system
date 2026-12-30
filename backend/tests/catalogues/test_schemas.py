@@ -57,7 +57,9 @@ def test_agency_email_is_optional_but_checked_when_given():
     patch = AgencyUpdate.model_validate({"typeId": 1, "email": None})
     assert patch.model_dump(exclude_unset=True) == {"typeId": 1, "email": None}
     assert AgencyUpdate(email="ngochan@example.com").email == "ngochan@example.com"
-    for bad in ("bad", "a@-invalid.com", ""):
+    for blank in ("", "   "):
+        assert AgencyUpdate.model_validate({"email": blank}).email is None
+    for bad in ("bad", "a@-invalid.com"):
         with pytest.raises(ValidationError):
             AgencyUpdate.model_validate({"email": bad})
 
