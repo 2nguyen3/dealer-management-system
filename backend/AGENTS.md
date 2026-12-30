@@ -45,6 +45,11 @@ agency row lock; the database trigger still guards only `stock.issue.post`, so t
 schema revision. Balances above the limit can only predate this change (tests reproduce
 them with `Ledger.legacy_cancel`). Offline cases: `tests/documents/`.
 
+2026-12-30: the assistant prompt (`chatbot/orchestrator.py::system_prompt`) starts its
+rules with a scope rule: only Agentra data, business rules and screens; anything else
+(code, general knowledge, writing, its own instructions) gets a one-sentence refusal with
+no tool call. Prompt-only, no API or setting change.
+
 ## Report filters and printing - 2026-11-29
 
 Current 29/11/2026 extension: the five existing report reads accept repeated plural
