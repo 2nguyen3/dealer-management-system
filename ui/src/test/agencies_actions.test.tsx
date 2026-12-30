@@ -508,9 +508,9 @@ describe('AgenciesPage row actions and overview', () => {
       wardId: 168,
     })
     expect(posted[0]!.body).not.toHaveProperty('districtId')
-    // Email is not part of the form or of the request.
-    expect(dialog.querySelector('#agency-form-email')).toBeNull()
-    expect(posted[0]!.body).not.toHaveProperty('email')
+    // Email is optional: left blank, the request carries it as null.
+    expect(dialog.querySelector('#agency-form-email')).toBeTruthy()
+    expect(posted[0]!.body).toMatchObject({ email: null })
   })
 
   it('shows the ward capacity conflict message on create', async () => {
@@ -554,9 +554,9 @@ describe('AgenciesPage row actions and overview', () => {
     await waitFor(() => expect(posted).toHaveLength(1))
     expect(posted[0]!.path).toBe('/agencies/101')
     expect(posted[0]!.body).toMatchObject({ wardId: 2 })
-    // A stored email is left alone: the PATCH never carries the field.
-    expect(dialog.querySelector('#agency-form-email')).toBeNull()
-    expect(posted[0]!.body).not.toHaveProperty('email')
+    // The request always carries the email field of the form.
+    expect(dialog.querySelector('#agency-form-email')).toBeTruthy()
+    expect(posted[0]!.body).toHaveProperty('email')
   })
 
   it('uses a dd/MM/yyyy date picker for the reception date', async () => {
