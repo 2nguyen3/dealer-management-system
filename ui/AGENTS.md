@@ -48,7 +48,7 @@ there is no second page banner. `PageNavigationContext` inserts section tabs int
 the content area. The sidebar is 304px and becomes a drawer below 1200px.
 Dashboard's overview/agencies/products/
 documents tabs mount only the active authorized panel; source-list metrics keep
-their cursor/filter scope. Existing `/dashboard` endpoint admission is unchanged.
+their filter scope (since 29/12/2026 over every matching row, see below). Existing `/dashboard` endpoint admission is unchanged.
 Operational/admin/profile screens no longer duplicate analytics dashboards.
 Login is centered on a locally hosted official UIT campus photo. Profile retains
 identity, textual permissions and all settings. Charts render without draw-in
@@ -104,9 +104,28 @@ a disabled export explains itself through `aria-describedby`/`aria-description`)
 Tooltips elsewhere are unchanged. Table headers are start-aligned by a base `th` rule
 and `SortableHeader` matches plain headers (no uppercase) with the sort icon always
 after the label. Toasts have no close button. Popups close through the dialog X, with
-no extra "Đóng" button (confirmation dialogs keep "Hủy"). The floating mascot has a
+no extra "Đóng" button (and, since 29/12/2026, no "Hủy" close button either). The floating mascot has a
 transparent background. `EntityPicker` appends the next cursor page on scroll/ArrowDown,
 so every record is reachable without searching.
+
+29/12/2026 feedback: views that summarise a list read all of it. `everyPage`
+(`src/lib/everyPage.ts`) follows the cursor 100 rows a request and returns one page;
+`useSourcePage(..., all)` and `useDocumentPage(..., all)` use it. The Dashboard
+Đại lý/Mặt hàng/Chứng từ tabs and every Reports tab therefore have no pager and no
+page-size control, and their charts cover every matching row; report totals are still
+the server's own figures (never summed from rows). Operational lists keep cursor
+paging. Filter dropdowns (`EntityMultiSelect`) list every option without a "Trang tiếp"
+button. Permissions is one list, not two tabs: all registered functions with the
+chosen group's stored grant ("Chưa được cấp" when none), so a never-granted function
+can still be granted. The agency dialogs (create, edit, delete, terminate) and the
+change-password dialog have no "Hủy" button; "Hủy" now only names the cancel-document
+action. Audit rows
+show `actorName`; document lists also search by the creator's name.
+
+30/12/2026: QĐ7 is now a block. `CancelDialog` shows an error and disables "Xác nhận hủy"
+when cancelling a payment receipt would lift the debt above `agencyMaxDebt`; the server
+answers `DEBT_LIMIT_EXCEEDED` for the same case and for a correction that lowers the
+amount too far, so that code's text in `src/lib/errors.ts` covers issues and receipts.
 
 ## Project purpose and current state
 

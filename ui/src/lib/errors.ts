@@ -277,9 +277,9 @@ export const ERROR_TEXTS = {
     action: { label: msg('Mở Danh mục mặt hàng'), to: '/products' },
   },
   DEBT_LIMIT_EXCEEDED: {
-    message: msg('Nợ sau phiếu xuất vượt hạn mức nợ của đại lý.'),
+    message: msg('Nợ của đại lý sẽ vượt hạn mức nợ.'),
     hint: msg(
-      'Giảm số lượng, hoặc lập phiếu thu để giảm nợ hiện tại trước khi ghi sổ.',
+      'Phiếu xuất: giảm số lượng hoặc thu bớt nợ trước khi ghi sổ. Hủy hoặc sửa phiếu thu: thu thêm nợ của đại lý trước.',
     ),
     action: { label: msg('Mở Phiếu thu tiền'), to: '/payment-receipts' },
   },

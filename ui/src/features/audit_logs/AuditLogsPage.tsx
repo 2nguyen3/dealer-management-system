@@ -65,7 +65,10 @@ const ACTION_ICONS: Record<string, ReactNode> = {
   DELETE: <FileX2 className="size-3.5" aria-hidden="true" />,
 }
 
+/** The account's name; rows of a removed or system actor keep the type label. */
 function actor(item: Row): string {
+  if (typeof item.actorName === 'string' && item.actorName.trim())
+    return item.actorName
   const type = auditActionLabel(item.actorType)
   return item.actorId === null || item.actorId === undefined
     ? type

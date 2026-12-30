@@ -1,6 +1,7 @@
 // Half-open `[fromDate, toDate)` report periods and quick slicer presets.
 import { vietnamMonth, type ReportKind, type ReportQuery } from './contracts'
 import { reports } from './contracts'
+import { FULL_PAGE } from '@/lib/everyPage'
 import { t } from '@/lib/i18n/core'
 
 /** `YYYY-MM` shifted by `months` (may be negative). */
@@ -84,6 +85,6 @@ export function defaultQuery(
     ...monthPeriod(month),
     filters: {},
     sort: reports[kind].sorts[0]!,
-    limit: '25',
+    limit: FULL_PAGE,
   }
 }

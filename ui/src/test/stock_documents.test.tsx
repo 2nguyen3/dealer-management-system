@@ -695,7 +695,7 @@ describe('document workbench: cancel and correct', () => {
     expect(screen.getByRole('dialog', { name: 'Hủy PN-1' })).toBeDefined()
   })
 
-  it('warns that cancelling a payment receipt may exceed the debt limit (QĐ7)', async () => {
+  it('refuses to cancel a payment receipt that would exceed the debt limit (QĐ7)', async () => {
     const doc = posted('PAYMENT_RECEIPT', {
       agencyDebt: '900000',
       totalAmount: '300000',
@@ -705,8 +705,70 @@ describe('document workbench: cancel and correct', () => {
     await openDetail('PT-1')
     fireEvent.click(button('Hủy'))
     const dialog = await screen.findByRole('dialog', { name: 'Hủy PT-1' })
+    expect(dialog.textContent).toContain('Không thể hủy phiếu thu này')
     expect(dialog.textContent).toContain('1.200.000 ₫')
     expect(dialog.textContent).toContain('vượt nợ tối đa 1.000.000 ₫')
+    const confirm = within(dialog).getByRole('button', {
+      name: 'Xác nhận hủy',
+    }) as HTMLButtonElement
+    expect(confirm.disabled).toBe(true)
+    fireEvent.change(
+      within(dialog).getByLabelText('Lý do hủy', { exact: false }),
+      { target: { value: 'Lập nhầm phiếu' } },
+    )
+    fireEvent.click(confirm)
+    expect(writes()).toHaveLength(0)
+  })
+
+  it('cancels a payment receipt that lands exactly on the debt limit', async () => {
+    const doc = posted('PAYMENT_RECEIPT', {
+      agencyDebt: '700000',
+      totalAmount: '300000',
+    })
+    serve(doc, () =>
+      response(posted('PAYMENT_RECEIPT', { status: 'CANCELLED' }), '"v3"'),
+    )
+    render(PaymentReceiptsPage, doc)
+    await openDetail('PT-1')
+    fireEvent.click(button('Hủy'))
+    const dialog = await screen.findByRole('dialog', { name: 'Hủy PT-1' })
+    expect(dialog.textContent).not.toContain('Không thể hủy phiếu thu này')
+    expect(dialog.textContent).toContain('không được vượt nợ tối đa')
+    fireEvent.change(
+      within(dialog).getByLabelText('Lý do hủy', { exact: false }),
+      { target: { value: 'Lập nhầm phiếu' } },
+    )
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Xác nhận hủy' }),
+    )
+    await waitFor(() => expect(writes()).toHaveLength(1))
+    expect(writes()[0]![0]).toBe('/payment-receipts/1/cancel')
+  })
+
+  it('shows the server refusal when the debt limit is hit at cancellation', async () => {
+    const doc = posted('PAYMENT_RECEIPT', {
+      agencyDebt: '700000',
+      totalAmount: '300000',
+    })
+    serve(
+      doc,
+      () => new ApiError(409, 'DEBT_LIMIT_EXCEEDED', 'Nợ sẽ vượt hạn mức'),
+    )
+    render(PaymentReceiptsPage, doc)
+    await openDetail('PT-1')
+    fireEvent.click(button('Hủy'))
+    const dialog = await screen.findByRole('dialog', { name: 'Hủy PT-1' })
+    fireEvent.change(
+      within(dialog).getByLabelText('Lý do hủy', { exact: false }),
+      { target: { value: 'Lập nhầm phiếu' } },
+    )
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Xác nhận hủy' }),
+    )
+    expect(
+      await within(dialog).findByText('Nợ sẽ vượt hạn mức', { exact: false }),
+    ).toBeDefined()
+    expect(screen.getByRole('dialog', { name: 'Hủy PT-1' })).toBeDefined()
   })
 
   it('locks cancel/correct for a document of a closed month', async () => {

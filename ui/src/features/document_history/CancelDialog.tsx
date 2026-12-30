@@ -12,8 +12,9 @@ import { cancelEffect } from './workflow'
 import { t } from '@/lib/i18n/core'
 
 /**
- * "Hủy" of a posted document: a mandatory reason, the reversed effect and,
- * for payment receipts, the QĐ7 warning that debt may exceed its limit.
+ * "Hủy" of a posted document: a mandatory reason and the reversed effect. A
+ * payment receipt whose cancellation would lift the debt above the agency's
+ * limit (QĐ7) cannot be cancelled; the server enforces the same rule.
  */
 export function CancelDialog({
   doc,
@@ -34,9 +35,8 @@ export function CancelDialog({
   const [reason, setReason] = useState('')
   const [touched, setTouched] = useState(false)
   const missing = !reason.trim()
-  const payment = doc.kind === 'PAYMENT_RECEIPT'
   const overLimit =
-    payment &&
+    doc.kind === 'PAYMENT_RECEIPT' &&
     doc.agencyDebt !== null &&
     doc.agencyMaxDebt !== null &&
     BigInt(doc.agencyDebt) + BigInt(doc.totalAmount) > BigInt(doc.agencyMaxDebt)
@@ -57,6 +57,7 @@ export function CancelDialog({
             variant="danger"
             icon={<XCircle className="size-4" />}
             isLoading={busy}
+            disabled={overLimit}
             onClick={() => {
               setTouched(true)
               if (!missing) onConfirm(reason.trim())
@@ -72,24 +73,19 @@ export function CancelDialog({
         <p className="text-sm leading-relaxed text-foreground">
           {cancelEffect(doc.kind)}
         </p>
-        {payment && (
-          <Alert type="warning" title={t('Công nợ có thể vượt nợ tối đa')}>
-            {overLimit
-              ? t(
-                  'Sau khi hủy, nợ của đại lý sẽ là {after}, vượt nợ tối đa {max}. Vẫn được phép vì đây là sửa sai.',
-                  {
-                    after: formatVND(
-                      (
-                        BigInt(doc.agencyDebt!) + BigInt(doc.totalAmount)
-                      ).toString(),
-                    ),
-                    max: formatVND(doc.agencyMaxDebt!),
-                  },
-                )
-              : t(
-                  'Hủy phiếu thu làm nợ đại lý tăng lại {amount}; nợ có thể vượt nợ tối đa và vẫn được phép vì đây là sửa sai.',
-                  { amount: formatVND(doc.totalAmount) },
-                )}
+        {overLimit && (
+          <Alert type="error" title={t('Không thể hủy phiếu thu này')}>
+            {t(
+              'Sau khi hủy, nợ của đại lý sẽ là {after}, vượt nợ tối đa {max}. Thu thêm nợ của đại lý trước, hoặc dùng "Sửa có lý do" nếu chỉ sai số tiền.',
+              {
+                after: formatVND(
+                  (
+                    BigInt(doc.agencyDebt!) + BigInt(doc.totalAmount)
+                  ).toString(),
+                ),
+                max: formatVND(doc.agencyMaxDebt!),
+              },
+            )}
           </Alert>
         )}
         <div className="space-y-1.5">

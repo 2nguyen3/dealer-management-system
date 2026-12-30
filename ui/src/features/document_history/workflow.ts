@@ -48,7 +48,7 @@ export function cancelEffect(kind: DocumentKind): string {
       return t('Hàng được nhập lại kho và công nợ đại lý giảm bằng tổng tiền.')
     case 'PAYMENT_RECEIPT':
       return t(
-        'Công nợ đại lý tăng lại bằng số tiền thu và có thể vượt nợ tối đa (được phép vì là sửa sai).',
+        'Công nợ đại lý tăng lại bằng số tiền thu và không được vượt nợ tối đa.',
       )
   }
 }

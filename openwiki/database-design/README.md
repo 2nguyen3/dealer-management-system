@@ -113,7 +113,7 @@ erDiagram
 | QĐ4 | Phiếu thu thủ công 0 < số tiền ≤ nợ hiện tại | `PAYMENT_EXCEEDS_DEBT` | service; `guard_payment` (`ck_online_payment_debt`) cho VNPAY |
 | QĐ5 | SL xuất ≤ tồn; hủy phiếu nhập không làm tồn âm | `INSUFFICIENT_STOCK` | `ck_product_stock_nonnegative` |
 | QĐ6 | Đại lý TERMINATED, hàng/đơn vị INACTIVE không dùng cho chứng từ mới | mã hiện có | service; `lock_line_policy` |
-| QĐ7 | Hủy phiếu thu có thể đẩy nợ vượt hạn mức: cho phép, có audit | — | — |
+| QĐ7 | Hủy phiếu thu không được đẩy nợ vượt `maxDebt`; sửa phiếu thu xét theo mức tăng nợ ròng (đổi từ 30/12/2026, trước đó cho phép) | `DEBT_LIMIT_EXCEEDED` | service (`check_payment_reversal`, khóa dòng đại lý); trigger không chặn ngữ cảnh `documents.cancel` |
 | QĐ8 | Chỉ hủy/sửa chứng từ trong tháng hiện tại; hủy/sửa bắt buộc lý do | `PERIOD_CLOSED`, `REASON_REQUIRED` | `ck_document_cancel_shape` (lý do khác rỗng) |
 | — | Không chấm dứt đại lý còn nợ | `AGENCY_HAS_DEBT` (409) | service |
 

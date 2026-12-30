@@ -234,7 +234,7 @@ describe('Authentication Components', () => {
   })
 
   describe('ChangePasswordModal', () => {
-    it('renders change password modal when open and handles cancel', () => {
+    it('renders change password modal when open and closes through the X', () => {
       const handleClose = vi.fn()
 
       render(
@@ -248,7 +248,8 @@ describe('Authentication Components', () => {
       expect(screen.getByText('Đổi mật khẩu tài khoản')).toBeDefined()
       expect(screen.getByLabelText(/Mật khẩu hiện tại/i)).toBeDefined()
 
-      fireEvent.click(screen.getByRole('button', { name: /Hủy/i }))
+      expect(screen.queryByRole('button', { name: /Hủy/i })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Đóng hộp thoại' }))
       expect(handleClose).toHaveBeenCalled()
     })
   })

@@ -60068,6 +60068,13 @@
             ],
             "title": "Actorid"
           },
+          "actorName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "title": "Actorname"
+          },
           "actorType": {
             "type": "string",
             "enum": [
@@ -60162,6 +60169,7 @@
         "required": [
           "id",
           "actorId",
+          "actorName",
           "actorType",
           "functionCode",
           "action",

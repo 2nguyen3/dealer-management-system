@@ -77,7 +77,7 @@ function datum(
 }
 
 /**
- * Top `limit` rows of the current page ranked by `measure` (descending).
+ * Top `limit` of the loaded rows ranked by `measure` (descending).
  * `keys` are the plotted values; the first key is the ranking measure when
  * `measure` is omitted.
  */
@@ -254,7 +254,7 @@ function donut(
 /**
  * Part-to-whole view of a report: a donut over the full-filter totals (the
  * product donut ranks the page's leading products), or for inventory (no
- * totals) radial rings of product shares on the current page.
+ * totals) radial rings of product shares over the loaded rows.
  */
 export function compositionOf(
   kind: ReportKind,

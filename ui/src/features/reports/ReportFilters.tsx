@@ -24,7 +24,6 @@ const pickerResource = {
   productId: 'products',
   wardId: 'wards',
 } as const
-const limitOptions = ['10', '25', '50', '100']
 
 export interface ReportFiltersProps {
   draft: ReportQuery
@@ -150,16 +149,6 @@ export function ReportFilters({
           options={reports[kind].sorts.map((sort) => ({
             value: sort,
             label: sortLabel(sort),
-          }))}
-        />
-        <Select
-          id="report-limit"
-          label={t('Số dòng mỗi trang')}
-          value={draft.limit}
-          onChange={(e) => onChange({ ...draft, limit: e.target.value })}
-          options={limitOptions.map((value) => ({
-            value,
-            label: t('{value} dòng', { value }),
           }))}
         />
       </div>

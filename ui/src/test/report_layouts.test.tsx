@@ -106,10 +106,10 @@ describe('content-adaptive report KPIs', () => {
         expect(card.parentElement?.getAttribute('aria-hidden')).not.toBe('true')
       })
       if (kind === 'inventory') {
-        expect(within(group).getAllByText('Trang này')).toHaveLength(4)
+        expect(within(group).getAllByText('Toàn bộ kết quả')).toHaveLength(4)
       } else if (kind === 'product-sales') {
         expect(
-          within(group).getByText('Cộng số phiếu theo mặt hàng · trang này'),
+          within(group).getByText('Cộng số phiếu theo mặt hàng'),
         ).toBeTruthy()
         expect(within(group).getByText('Mặt hàng / Tổng doanh số')).toBeTruthy()
       } else if (kind === 'sales') {
@@ -252,7 +252,7 @@ describe('report chart layout', () => {
       ).toHaveLength(3)
       expect(
         within(composition as HTMLElement).getByText(
-          kind === 'inventory' ? 'Trang này' : 'Tổng đã lọc',
+          kind === 'inventory' ? 'Toàn bộ kết quả' : 'Tổng đã lọc',
         ),
       ).toBeTruthy()
     },

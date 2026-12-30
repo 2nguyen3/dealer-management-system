@@ -909,8 +909,14 @@ class Seeder:
         return self.user("thaonguyen")
 
     def cancel(self, moment: datetime, kind: str, identifier: int, reason: str) -> None:
-        self.documents(kind, self.manager()).cancel(identifier, reason, None)
-        self.stats[f"cancelled:{kind}"] += 1
+        try:
+            self.documents(kind, self.manager()).cancel(identifier, reason, None)
+            self.stats[f"cancelled:{kind}"] += 1
+        except ApiError as error:
+            if kind != "PAYMENT_RECEIPT" or error.code != "DEBT_LIMIT_EXCEEDED":
+                raise
+            # QĐ7: an issue posted since the payment used the freed limit; the receipt stays.
+            self.stats[f"kept:{kind}:{error.code}"] += 1
 
     def special(self, moment: datetime, action: str, reason: str) -> None:
         day = moment.date()

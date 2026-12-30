@@ -7,7 +7,6 @@ import { useSort } from '../../components/data/sorting'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
-import { Pagination } from '../../components/ui/Pagination'
 import { formatQuantity } from '../../lib/formatters'
 import { t } from '../../lib/i18n/core'
 import { useAuth } from '../authentication/useAuth'
@@ -41,20 +40,20 @@ const sorts = [
   { field: 'id', label: t('Thứ tự tạo') },
 ]
 
-/** The same products parser and cursor endpoint as the catalogue, without CRUD. */
+/** The catalogue's products parser and endpoint, every row, without CRUD. */
 export function ProductAnalyticsPanel() {
   const { hasPermission } = useAuth()
   const [filters, setFilters] = useState({
     q: '',
     status: '',
     unitId: '',
-    limit: '25',
   })
   const sort = useSort()
   const list = useSourcePage(
     '/products',
     { ...filters, ...sort.params },
     product,
+    true,
   )
   const items = list.items
   const priced = countWhere(
@@ -112,7 +111,7 @@ export function ProductAnalyticsPanel() {
         </Button>
       </div>
       <p className="text-xs text-muted-foreground">
-        {t('Trang hiện tại')} · {t('{count} dòng', { count: items.length })}
+        {t('{count} dòng', { count: items.length })}
       </p>
       {list.error ? (
         <Alert type="error">
@@ -128,7 +127,6 @@ export function ProductAnalyticsPanel() {
       ) : (
         <SummaryGrid
           label={t('Tổng quan danh sách')}
-          partial={list.hasMore || list.hasPrevious}
           className="lg:grid-cols-4"
         >
           <StatTile
@@ -184,18 +182,6 @@ export function ProductAnalyticsPanel() {
           </ChartTile>
         </SummaryGrid>
       )}
-      <Pagination
-        limit={Number(filters.limit)}
-        onLimitChange={(limit) =>
-          setFilters({ ...filters, limit: String(limit) })
-        }
-        totalShowing={items.length}
-        hasNext={list.hasMore}
-        hasPrevious={list.hasPrevious}
-        onNext={list.next}
-        onPrevious={list.previous}
-        isLoading={list.loading}
-      />
     </div>
   )
 }

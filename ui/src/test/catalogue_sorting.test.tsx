@@ -193,10 +193,28 @@ describe('PermissionsPage sort', { timeout: 20000 }, () => {
     })
   }
 
-  it('sorts the function catalogue by code and name headers', async () => {
+  it('reads the grants once and sorts the function list by its headers', async () => {
     const fetch = mockApi()
     render(<PermissionsPage />)
-    const code = await screen.findByRole('columnheader', { name: /^Mã/ })
+    expect(screen.queryByRole('tab')).toBeNull()
+    expect(calls(fetch, '/user-groups/4/permissions')).toHaveLength(0)
+    const group = screen.getByRole('combobox', { name: 'Nhóm người dùng' })
+    fireEvent.focus(group)
+    fireEvent.click(await screen.findByText('KHO — Quản lý kho'))
+
+    const table = await screen.findByRole('table', { name: 'Quyền của nhóm' })
+    expect(within(table).getByText('Xem báo cáo')).toBeTruthy()
+    expect(last(fetch, '/functions')).toContain('limit=100')
+    expect(calls(fetch, '/user-groups/4/permissions')).toEqual([
+      '/user-groups/4/permissions?limit=100',
+    ])
+    expect(
+      screen.queryByRole('region', {
+        name: 'Tổng quan quyền của nhóm',
+      }),
+    ).toBeNull()
+
+    const code = within(table).getByRole('columnheader', { name: /^Mã/ })
     fireEvent.click(within(code).getByRole('button'))
     await waitFor(() =>
       expect(last(fetch, '/functions')).toContain('sort=code'),
@@ -209,51 +227,13 @@ describe('PermissionsPage sort', { timeout: 20000 }, () => {
     await waitFor(() =>
       expect(last(fetch, '/functions')).toContain('sort=name'),
     )
-  })
-
-  it('loads group grants only on demand, with functionId sort and filter', async () => {
-    const fetch = mockApi()
-    render(<PermissionsPage />)
-    const tab = screen.getByRole('tab', { name: 'Quyền của nhóm' })
-    expect(tab.hasAttribute('disabled')).toBe(true)
-    const group = screen.getByRole('combobox', { name: 'Nhóm người dùng' })
-    fireEvent.focus(group)
-    fireEvent.click(await screen.findByText('KHO — Quản lý kho'))
-    expect(calls(fetch, '/user-groups/4/permissions')).toHaveLength(0)
-
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Quyền của nhóm' }))
-    const table = await screen.findByRole('table', { name: 'Quyền của nhóm' })
-    expect(within(table).getByText('Quản lý đại lý')).toBeTruthy()
-    expect(last(fetch, '/user-groups/4/permissions')).not.toContain('sort=')
-    expect(
-      screen.queryByRole('region', {
-        name: 'Tổng quan quyền của nhóm',
-      }),
-    ).toBeNull()
-
-    const fn = within(table).getByRole('columnheader', { name: /Chức năng/ })
-    fireEvent.click(within(fn).getByRole('button'))
-    await waitFor(() =>
-      expect(last(fetch, '/user-groups/4/permissions')).toContain(
-        'sort=functionId',
-      ),
-    )
-    fireEvent.click(
-      within(
-        await screen.findByRole('columnheader', { name: /Chức năng/ }),
-      ).getByRole('button'),
-    )
-    await waitFor(() =>
-      expect(last(fetch, '/user-groups/4/permissions')).toContain(
-        'sort=-functionId',
-      ),
-    )
+    // The status filter narrows the loaded rows; it sends no request.
+    const requests = fetch.mock.calls.length
     fireEvent.click(screen.getByRole('radio', { name: 'Không được phép' }))
-    await waitFor(() =>
-      expect(last(fetch, '/user-groups/4/permissions')).toContain(
-        'isAllowed=false',
-      ),
-    )
+    expect(
+      await screen.findByText('Không tìm thấy chức năng phù hợp.'),
+    ).toBeTruthy()
+    expect(fetch.mock.calls.length).toBe(requests)
   })
 })
 

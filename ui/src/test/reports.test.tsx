@@ -184,7 +184,7 @@ describe('authoritative reports', { timeout: 20000 }, () => {
       expect(path).toContain(
         'sort=' + encodeURIComponent(reports[kind].sorts[0]!),
       )
-      expect(path).toContain('limit=25')
+      expect(path).toContain('limit=100')
       expect(options?.headers).toEqual({ Accept: 'application/json' })
       // Database IDs are request values only; the table shows codes/names.
       expect(screen.queryByText('9223372036854775807')).toBeNull()
@@ -418,7 +418,7 @@ describe('authoritative reports', { timeout: 20000 }, () => {
     expect(reportCalls()[1]![0]).toContain('wardId=1')
   })
 
-  it('offers readable sort and page-size choices with unchanged values', async () => {
+  it('offers readable sort choices and no page-size control', async () => {
     render(<ReportsPage />)
     const sort = nativeSelectBridge(
       screen.getByRole('combobox', { name: 'Sắp xếp' }),
@@ -436,12 +436,11 @@ describe('authoritative reports', { timeout: 20000 }, () => {
       reports.sales.sorts,
     )
     expect(labels.join(' ')).not.toMatch(/ID|Tăng:|Giảm:/)
-    const limit = nativeSelectBridge(
-      screen.getByRole('combobox', { name: 'Số dòng mỗi trang' }),
-    )
-    expect(limit.value).toBe('25')
+    // Every row is shown, so there is nothing to choose a page size for.
+    expect(
+      screen.queryByRole('combobox', { name: 'Số dòng mỗi trang' }),
+    ).toBeNull()
     fireEvent.change(sort, { target: { value: '-numberOfIssues' } })
-    fireEvent.change(limit, { target: { value: '100' } })
     apply()
     await sourceRow()
     expect(reportCalls()[0]![0]).toContain('sort=-numberOfIssues')
@@ -556,7 +555,7 @@ describe('authoritative reports', { timeout: 20000 }, () => {
       ids: ['1', '2'],
     },
   ])(
-    'stages two $field values, exports the same server selection, and resets cursors only on apply',
+    'stages two $field values, exports the same server selection, and reads every page only on apply',
     async ({ kind, field, plural, label, names, ids }) => {
       vi.stubGlobal(
         'URL',
@@ -571,12 +570,16 @@ describe('authoritative reports', { timeout: 20000 }, () => {
       const download = vi.spyOn(api, 'apiDownload')
       vi.mocked(api.apiFetch).mockImplementation(async (path) => {
         const result = route(path)
-        if (path.startsWith('/reports/'))
-          (result.data as { pagination: unknown }).pagination = {
-            limit: 25,
-            hasMore: true,
-            nextCursor: 'multi+cursor/=',
-          }
+        if (path.startsWith('/reports/')) {
+          const data = result.data as { items: unknown[]; pagination: unknown }
+          if (path.includes('cursor=')) data.items = []
+          else
+            data.pagination = {
+              limit: 100,
+              hasMore: true,
+              nextCursor: 'multi+cursor/=',
+            }
+        }
         return result as never
       })
       pickerRows = [
@@ -596,16 +599,17 @@ describe('authoritative reports', { timeout: 20000 }, () => {
       fireEvent.click(trigger)
       apply()
       await screen.findByRole('region', { name: reports[kind].label })
-      expect(reportCalls()).toHaveLength(1)
+      // The following page is read without a pager, in the same selection.
+      expect(reportCalls()).toHaveLength(2)
       const firstPath = reportCalls()[0]![0]
       const json = new URL(firstPath, 'http://t')
       expect(json.searchParams.getAll(plural)).toEqual(ids)
       expect(json.searchParams.has(field)).toBe(false)
-
-      fireEvent.click(screen.getByRole('button', { name: 'Trang tiếp' }))
-      await waitFor(() => expect(reportCalls()).toHaveLength(2))
-      await screen.findByRole('region', { name: reports[kind].label })
-      expect(reportCalls()[1]![0]).toContain('cursor=multi%2Bcursor%2F%3D')
+      expect(reportCalls()[1]![0]).toBe(
+        `${firstPath}&cursor=multi%2Bcursor%2F%3D`,
+      )
+      expect(screen.queryByRole('button', { name: 'Trang tiếp' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Trang trước' })).toBeNull()
       for (const key of ['sort', 'limit', 'cursor'])
         json.searchParams.delete(key)
       for (const format of ['pdf', 'xlsx'] as const) {
@@ -629,38 +633,24 @@ describe('authoritative reports', { timeout: 20000 }, () => {
       fireEvent.click(await screen.findByRole('checkbox', { name: names[0] }))
       expect(reportCalls()).toHaveLength(2)
       expect(exportTrigger().disabled).toBe(true)
-      expect(
-        (
-          screen.getByRole('button', {
-            name: 'Trang trước',
-          }) as HTMLButtonElement
-        ).disabled,
-      ).toBe(false)
       fireEvent.click(trigger)
       apply()
-      await waitFor(() => expect(reportCalls()).toHaveLength(3))
+      await waitFor(() => expect(reportCalls()).toHaveLength(4))
       await screen.findByRole('region', { name: reports[kind].label })
       const scalar = new URL(reportCalls()[2]![0], 'http://t')
       expect(scalar.searchParams.has('cursor')).toBe(false)
       expect(scalar.searchParams.has(plural)).toBe(false)
       expect(scalar.searchParams.get(field)).toBe(kind === 'debt' ? '1' : '2')
-      expect(
-        (
-          screen.getByRole('button', {
-            name: 'Trang trước',
-          }) as HTMLButtonElement
-        ).disabled,
-      ).toBe(true)
 
       fireEvent.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }))
-      expect(reportCalls()).toHaveLength(3)
+      expect(reportCalls()).toHaveLength(4)
       expect(exportTrigger().disabled).toBe(true)
       expect(filterTrigger(label).textContent).toBe(
         kind === 'debt' ? 'Tất cả phường/xã' : 'Tất cả',
       )
       apply()
-      await waitFor(() => expect(reportCalls()).toHaveLength(4))
-      const unfiltered = new URL(reportCalls()[3]![0], 'http://t')
+      await waitFor(() => expect(reportCalls()).toHaveLength(6))
+      const unfiltered = new URL(reportCalls()[4]![0], 'http://t')
       expect(unfiltered.searchParams.has(field)).toBe(false)
       expect(unfiltered.searchParams.has(plural)).toBe(false)
       expect(unfiltered.searchParams.has('cursor')).toBe(false)
@@ -720,25 +710,23 @@ describe('authoritative reports', { timeout: 20000 }, () => {
     openTab('inventory')
     const trigger = filterTrigger('Mặt hàng')
     fireEvent.click(trigger)
-    for (let offset = 0; offset < 51; offset += 20) {
-      await screen.findByRole('checkbox', { name: `Hàng ${offset + 1}` })
-      const checkboxes = new Map(
-        screen
-          .getAllByRole('checkbox')
-          .map((element) => [element.textContent, element]),
-      )
-      for (let n = offset + 1; n <= Math.min(offset + 20, 51); n++) {
-        const checkbox = checkboxes.get(`Hàng ${n}`)
-        expect(checkbox).toBeDefined()
-        fireEvent.click(checkbox!)
-      }
-      if (offset < 40)
-        fireEvent.click(
-          within(screen.getByRole('dialog', { name: 'Mặt hàng' })).getByRole(
-            'button',
-            { name: 'Trang tiếp' },
-          ),
-        )
+    // All three server pages are listed on opening; there is no "Trang tiếp".
+    await screen.findByRole('checkbox', { name: 'Hàng 51' })
+    expect(
+      within(screen.getByRole('dialog', { name: 'Mặt hàng' })).queryByRole(
+        'button',
+        { name: 'Trang tiếp' },
+      ),
+    ).toBeNull()
+    const checkboxes = new Map(
+      screen
+        .getAllByRole('checkbox')
+        .map((element) => [element.textContent, element]),
+    )
+    for (let n = 1; n <= 51; n++) {
+      const checkbox = checkboxes.get(`Hàng ${n}`)
+      expect(checkbox).toBeDefined()
+      fireEvent.click(checkbox!)
     }
     expect(trigger.textContent).toBe('51 đã chọn')
     expect(api.apiFetch).toHaveBeenCalledTimes(3)
@@ -834,12 +822,24 @@ describe('authoritative reports', { timeout: 20000 }, () => {
     expect(reportCalls()).toHaveLength(0)
   })
 
-  it('uses opaque cursors, resets on apply, and does not refetch while editing filters', async () => {
+  it('follows opaque cursors to the last page and does not refetch while editing filters', async () => {
     vi.mocked(api.apiFetch).mockImplementation(async (path) => {
       const result = route(path)
-      if (path.startsWith('/reports/') && !path.includes('cursor='))
-        (result.data as { pagination: unknown }).pagination = {
-          limit: 25,
+      if (!path.startsWith('/reports/')) return result as never
+      const data = result.data as {
+        items: Record<string, unknown>[]
+        pagination: unknown
+      }
+      if (path.includes('cursor='))
+        data.items = data.items.map((item) => ({
+          ...item,
+          agencyId: '2',
+          agencyCode: 'DL-102',
+          agencyName: 'Đại lý trang sau',
+        }))
+      else
+        data.pagination = {
+          limit: 100,
           hasMore: true,
           nextCursor: 'opaque+cursor/=',
         }
@@ -847,22 +847,26 @@ describe('authoritative reports', { timeout: 20000 }, () => {
     })
     render(<ReportsPage />)
     apply()
+    // Both server pages land in the one table, with no pager under it.
     await sourceRow()
-    fireEvent.click(screen.getByText('Trang tiếp'))
-    await waitFor(() => expect(reportCalls()).toHaveLength(2))
-    await sourceRow()
-    expect(reportCalls()[1]![0]).toContain('cursor=opaque%2Bcursor%2F%3D')
-    fireEvent.click(screen.getByText('Trang trước'))
-    await sourceRow()
-    expect(reportCalls()[2]![0]).not.toContain('cursor=')
+    expect(screen.getByRole('cell', { name: 'Đại lý trang sau' })).toBeTruthy()
+    expect(screen.getByText('2 dòng')).toBeTruthy()
+    expect(reportCalls()).toHaveLength(2)
+    expect(reportCalls()[0]![0]).not.toContain('cursor=')
+    expect(reportCalls()[1]![0]).toBe(
+      `${reportCalls()[0]![0]}&cursor=opaque%2Bcursor%2F%3D`,
+    )
+    expect(screen.queryByText('Trang tiếp')).toBeNull()
+    expect(screen.queryByText('Trang trước')).toBeNull()
     await choose('Đại lý', '2')
-    expect(reportCalls()).toHaveLength(3)
+    expect(reportCalls()).toHaveLength(2)
     expect(exportTrigger().disabled).toBe(true)
     expect(shownExportReason()).toContain('Bộ lọc đã thay đổi')
     apply()
+    await waitFor(() => expect(reportCalls()).toHaveLength(4))
     await sourceRow()
-    expect(reportCalls()[3]![0]).toContain('agencyId=2')
-    expect(reportCalls()[3]![0]).not.toContain('cursor=')
+    expect(reportCalls()[2]![0]).toContain('agencyId=2')
+    expect(reportCalls()[2]![0]).not.toContain('cursor=')
   })
 
   it('aborts stale reads on apply/unmount and never paints a late response', async () => {

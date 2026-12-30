@@ -154,14 +154,6 @@ export function ChangePasswordModal({
           />
 
           <div className="flex flex-wrap justify-end gap-2 pt-1">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleClose}
-              disabled={isLoading}
-            >
-              {t('Hủy')}
-            </Button>
             <Button type="submit" variant="primary" isLoading={isLoading}>
               {t('Cập nhật')}
             </Button>

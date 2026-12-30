@@ -30,7 +30,6 @@ interface MenuProps extends MultiSelectProps {
   selectedLabel?: string
   loading?: boolean
   loadError?: string
-  onLoadMore?: () => void
 }
 
 /** Shared filter presentation; the entity adapter owns server-side searching. */
@@ -50,7 +49,6 @@ export function MultiSelectMenu({
   selectedLabel,
   loading,
   loadError,
-  onLoadMore,
 }: MenuProps) {
   const trigger = useRef<HTMLButtonElement>(null)
   const content = useRef<HTMLDivElement>(null)
@@ -232,16 +230,6 @@ export function MultiSelectMenu({
                 <p className="px-2 py-2 text-xs text-muted-foreground">
                   {t('Không có kết quả phù hợp.')}
                 </p>
-              )}
-              {onLoadMore && !loadError && (
-                <button
-                  type="button"
-                  disabled={loading || disabled}
-                  onClick={onLoadMore}
-                  className="w-full rounded-lg px-2 py-2 text-[13px] text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                >
-                  {t('Trang tiếp')}
-                </button>
               )}
             </div>
           </Popover.Content>

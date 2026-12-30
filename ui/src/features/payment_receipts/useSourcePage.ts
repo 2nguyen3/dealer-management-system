@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react'
 import { apiFetch } from '../../lib/api'
+import { everyPage, FULL_PAGE } from '../../lib/everyPage'
 import { message, page, queryPath, type Page } from './contracts'
 
 export function useSourcePage<T>(
   path: string,
   filters: Record<string, string>,
   decode: (value: unknown) => T,
+  /** Read every page (100 rows a request) instead of one cursor page. */
+  all = false,
 ) {
   const queryFilters: Record<string, string> = {
     ...filters,
@@ -20,8 +23,8 @@ export function useSourcePage<T>(
   const cursor = cursors[cursors.length - 1] ?? ''
   const url = queryPath(path, {
     ...queryFilters,
-    limit: queryFilters.limit || '25',
-    cursor,
+    limit: all ? FULL_PAGE : queryFilters.limit || '25',
+    cursor: all ? '' : cursor,
   })
   const [settledUrl, setSettledUrl] = useState(url)
   useEffect(() => {
@@ -42,9 +45,14 @@ export function useSourcePage<T>(
         current = false
         controller.abort()
       }
-    apiFetch<unknown>(url, { signal: controller.signal })
-      .then((response) => {
-        const data = page(response.data, decode)
+    const options = { signal: controller.signal }
+    const read: Promise<Page<T>> = all
+      ? everyPage(url, (value) => page(value, decode), options)
+      : apiFetch<unknown>(url, options).then((response) =>
+          page(response.data, decode),
+        )
+    read
+      .then((data) => {
         if (current) setState({ url, data })
       })
       .catch((error: unknown) => {
@@ -54,7 +62,7 @@ export function useSourcePage<T>(
       current = false
       controller.abort()
     }
-  }, [url, settledUrl, decode, revision])
+  }, [url, settledUrl, decode, revision, all])
   const visible = state.url === url ? state : undefined
   return {
     items: visible?.data?.items ?? [],

@@ -17,7 +17,7 @@ mục 1–3; schema [0011](../../backend/alembic/sql/0011_simplified_schema.sql)
 | Hủy / sửa | Hủy bắt buộc lý do và đảo đúng ảnh hưởng; sửa có lý do = hủy phiếu cũ + lập phiếu thay thế (`replacesDocumentId`) trong một transaction; chỉ với chứng từ có ngày trong tháng hiện tại (`PERIOD_CLOSED`); ngày chứng từ không được sau hôm nay |
 | Phiếu thu | 0 < số tiền ≤ nợ hiện tại (`PAYMENT_EXCEEDS_DEBT`) nên không phát sinh dư có; đại lý trả ngay thì lập phiếu thu ngay sau phiếu xuất |
 | Giá bán | round(giá nhập gần nhất × `sellingPriceRate`), chốt khi ghi sổ phiếu xuất; mặt hàng chưa từng nhập không xuất được (`PRODUCT_NOT_PRICED`) |
-| Hạn mức, tồn | Nợ sau phiếu xuất ≤ `maxDebt` của loại (`DEBT_LIMIT_EXCEEDED`); SL xuất ≤ tồn (`INSUFFICIENT_STOCK`); hủy phiếu thu được phép dù đẩy nợ vượt hạn mức |
+| Hạn mức, tồn | Nợ sau phiếu xuất ≤ `maxDebt` của loại (`DEBT_LIMIT_EXCEEDED`); SL xuất ≤ tồn (`INSUFFICIENT_STOCK`); hủy/sửa phiếu thu không được đẩy nợ vượt hạn mức (`DEBT_LIMIT_EXCEEDED`, đổi từ 30/12/2026) |
 | Đại lý | Tối đa `maxAgenciesPerWard` đại lý hoạt động mỗi phường (`WARD_CAPACITY_EXCEEDED`); không chấm dứt hợp tác khi đại lý còn nợ (`AGENCY_HAS_DEBT`, 409); phường/xã giữ danh mục 168 đơn vị của `0010` |
 | VNPAY | Giữ thanh toán sandbox; IPN thành công tạo phiếu thu `ONLINE`; nếu nợ đã giảm trước đó thì vẫn ghi nhận và nợ có thể âm (trả trước) — ngoại lệ duy nhất; không còn hoàn tiền |
 | Báo cáo | Tính trực tiếp từ chứng từ `POSTED`; nợ cuối báo cáo công nợ tháng hiện tại phải bằng `agency.debt` |

@@ -129,7 +129,9 @@ describe('profile settings workspace', () => {
     expect(
       screen.getByRole('dialog', { name: 'Đổi mật khẩu tài khoản' }),
     ).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Hủy' }))
+    // The dialog closes through its X; it has no "Hủy" button.
+    expect(screen.queryByRole('button', { name: 'Hủy' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng hộp thoại' }))
     fireEvent.click(screen.getByRole('button', { name: 'Đăng xuất' }))
     await waitFor(() => expect(context.logout).toHaveBeenCalledTimes(1))
     await waitFor(() =>

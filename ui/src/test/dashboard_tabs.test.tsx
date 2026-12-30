@@ -114,10 +114,19 @@ describe('Dashboard source tabs', { timeout: 20000 }, () => {
             new URL(path, 'http://test').searchParams.get('month')!,
           ),
         ) as never
+      // Source lists span two cursor pages; the tabs must show both.
       if (path.startsWith('/agencies?'))
-        return response(page(agencies, 'agency-next')) as never
+        return response(
+          path.includes('cursor=')
+            ? page([agencies[1]])
+            : page([agencies[0]], 'agency-next'),
+        ) as never
       if (path.startsWith('/products?'))
-        return response(page(products, 'product-next')) as never
+        return response(
+          path.includes('cursor=')
+            ? page([products[1]])
+            : page([products[0]], 'product-next'),
+        ) as never
       if (path.startsWith('/units?'))
         return response(page([{ id: 1, code: 'DVT-1', name: 'Hộp' }])) as never
       if (path.startsWith('/wards?')) return response(page([])) as never
@@ -131,7 +140,11 @@ describe('Dashboard source tabs', { timeout: 20000 }, () => {
       if (path.startsWith('/units'))
         return response([{ id: 1, code: 'DVT-1', name: 'Hộp' }]) as never
       if (path.startsWith('/documents?'))
-        return response(page([summary()], 'document-next')) as never
+        return response(
+          path.includes('cursor=')
+            ? page([summary({ ...detail(), id: '2', code: 'PN-2' })])
+            : page([summary()], 'document-next'),
+        ) as never
       throw new Error(`Unexpected cached request ${path}`)
     })
   })
@@ -229,7 +242,7 @@ describe('Dashboard source tabs', { timeout: 20000 }, () => {
     )
   })
 
-  it('moves agency charts behind their tab, retaining page formulas, filters and cursors', async () => {
+  it('moves agency charts behind their tab, over every matching agency with no pager', async () => {
     mount()
     await screen.findByText(/Cập nhật lúc/)
     const snapshotSignal = vi.mocked(api.apiFetch).mock.calls[0]![1]!.signal!
@@ -238,7 +251,9 @@ describe('Dashboard source tabs', { timeout: 20000 }, () => {
       name: 'Biểu đồ đại lý trên trang',
     })
     expect(snapshotSignal.aborted).toBe(true)
-    expect(within(region).getByText('Trang hiện tại')).toBeTruthy()
+    expect(within(region).getByText('Toàn bộ danh sách')).toBeTruthy()
+    expect(screen.queryByText('Trang hiện tại')).toBeNull()
+    // 45 + 5 of 50 + 50 million: both cursor pages feed the meter.
     expect(
       within(region)
         .getByRole('meter', { name: 'Hạn mức nợ đã dùng' })
@@ -247,20 +262,21 @@ describe('Dashboard source tabs', { timeout: 20000 }, () => {
     expect(
       screen.queryByRole('button', { name: /Tiếp nhận đại lý mới/ }),
     ).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
+    expect(screen.queryByRole('button', { name: 'Trang sau' })).toBeNull()
+    expect(screen.queryByText('Mỗi trang:')).toBeNull()
+    expect(requests().filter((path) => path.startsWith('/agencies?'))).toEqual([
+      '/agencies?limit=100',
+      '/agencies?limit=100&cursor=agency-next',
+    ])
+    fireEvent.click(screen.getByRole('radio', { name: 'Ngừng hợp tác' }))
     await waitFor(() =>
       expect(
-        requests().some((path) => path.includes('cursor=agency-next')),
-      ).toBe(true),
+        requests().filter((path) => path.includes('status=TERMINATED')),
+      ).toEqual([
+        '/agencies?limit=100&status=TERMINATED',
+        '/agencies?limit=100&status=TERMINATED&cursor=agency-next',
+      ]),
     )
-    fireEvent.click(screen.getByRole('radio', { name: 'Ngừng hợp tác' }))
-    await waitFor(() => {
-      const path = requests()
-        .filter((path) => path.startsWith('/agencies?'))
-        .at(-1)!
-      expect(path).toContain('status=TERMINATED')
-      expect(path).not.toContain('cursor=')
-    })
     expect(requests().some((path) => path.startsWith('/products'))).toBe(false)
     expect(documentRequests()).toHaveLength(0)
   })
@@ -276,27 +292,31 @@ describe('Dashboard source tabs', { timeout: 20000 }, () => {
     const meter = await screen.findByRole('meter', {
       name: 'Mặt hàng đã có giá bán',
     })
+    // One of the two products is priced: both cursor pages are counted.
     expect(meter.getAttribute('aria-valuenow')).toBe('50')
-    expect(screen.getAllByText('Trang hiện tại').length).toBeGreaterThan(0)
+    expect(screen.getByText('Toàn bộ danh sách')).toBeTruthy()
+    expect(screen.queryByText('Trang hiện tại')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Trang sau' })).toBeNull()
     expect(
       requests().every(
         (path) => path.startsWith('/products?') || path.startsWith('/units?'),
       ),
     ).toBe(true)
-    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
-    await waitFor(() =>
-      expect(requests().at(-1)).toContain('cursor=product-next'),
-    )
+    expect(requests().filter((path) => path.startsWith('/products?'))).toEqual([
+      '/products?limit=100',
+      '/products?limit=100&cursor=product-next',
+    ])
     fireEvent.change(
       nativeSelectBridge(screen.getByRole('combobox', { name: 'Đơn vị tính' })),
       {
         target: { value: '1' },
       },
     )
-    await waitFor(() => {
-      expect(requests().at(-1)).toContain('unitId=1')
-      expect(requests().at(-1)).not.toContain('cursor=')
-    })
+    await waitFor(() =>
+      expect(
+        requests().filter((path) => path.includes('unitId=1')),
+      ).toHaveLength(2),
+    )
     const stockCard = screen
       .getByText('Tồn hiện tại', { selector: '[data-slot=card-title]' })
       .closest('[data-slot=card]') as HTMLElement
@@ -329,26 +349,32 @@ describe('Dashboard source tabs', { timeout: 20000 }, () => {
       name: 'Tổng quan danh sách',
     })
     expect(
-      within(region).getAllByText('Trang hiện tại').length,
+      within(region).getAllByText('Toàn bộ kết quả').length,
     ).toBeGreaterThan(0)
+    expect(screen.queryByText('Trang hiện tại')).toBeNull()
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Chứng từ',
     ])
     expect(screen.queryByRole('combobox', { name: 'Đại lý' })).toBeNull()
     expect(screen.queryByRole('combobox', { name: 'Mặt hàng' })).toBeNull()
     expect(requests()).toHaveLength(0)
+    // Both cursor pages are listed in one table, with no pager under it.
     expect(documentRequests()).toEqual([
-      '/documents?limit=25&sort=-businessDate',
+      '/documents?limit=100&sort=-businessDate',
+      '/documents?limit=100&sort=-businessDate&cursor=document-next',
     ])
-    fireEvent.click(screen.getByRole('button', { name: 'Trang sau' }))
-    await waitFor(() =>
-      expect(documentRequests().at(-1)).toContain('cursor=document-next'),
-    )
+    expect(screen.getByText('PN-1')).toBeTruthy()
+    expect(screen.getByText('PN-2')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Trang sau' })).toBeNull()
     fireEvent.click(screen.getByRole('radio', { name: 'Đã ghi sổ' }))
-    await waitFor(() => {
-      expect(documentRequests().at(-1)).toContain('status=POSTED')
-      expect(documentRequests().at(-1)).not.toContain('cursor=')
-    })
+    await waitFor(() =>
+      expect(
+        documentRequests().filter((path) => path.includes('status=POSTED')),
+      ).toEqual([
+        '/documents?status=POSTED&limit=100&sort=-businessDate',
+        '/documents?status=POSTED&limit=100&sort=-businessDate&cursor=document-next',
+      ]),
+    )
   })
 
   it('does not fetch units for products readers lacking unit admission', async () => {

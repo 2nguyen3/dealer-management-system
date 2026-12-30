@@ -32,6 +32,19 @@ termination requires zero debt and preserves history. Product-sales totals expos
 scope even when `productId` filters the displayed product rows. The existing
 payment admission/posted-debt and VNPAY confirmation guards remain authoritative.
 
+2026-12-29: audit log responses add read-only `actorName` (the acting account's
+`fullName`, null for SYSTEM rows or a removed account) through an outer join, and the
+`q` search of `/documents` and the three per-kind lists also matches `createdByName`.
+No schema revision; 93 operations unchanged.
+
+2026-12-30: QĐ7 reversed on request. Cancelling a posted payment receipt is rejected with
+409 `DEBT_LIMIT_EXCEEDED` when debt + amount would exceed the agency type's `maxDebt`; a
+correction is judged on its net debt increase (old amount − new amount), so one that does
+not raise debt still passes. `DocumentService.check_payment_reversal` runs under the
+agency row lock; the database trigger still guards only `stock.issue.post`, so there is no
+schema revision. Balances above the limit can only predate this change (tests reproduce
+them with `Ledger.legacy_cancel`). Offline cases: `tests/documents/`.
+
 ## Report filters and printing - 2026-11-29
 
 Current 29/11/2026 extension: the five existing report reads accept repeated plural

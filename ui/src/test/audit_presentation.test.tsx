@@ -96,4 +96,20 @@ describe('AuditLogsPage presentation', () => {
     expect(blocks.length).toBe(2)
     expect(blocks[1]?.textContent).toContain('"POSTED"')
   })
+
+  it('names the acting account in the list and the detail', async () => {
+    const named = { ...auditRow, actorName: 'Trần Thị Thu Hà' }
+    vi.mocked(apiModule.apiFetch).mockImplementation(async (path) =>
+      path === '/audit-logs/91'
+        ? { data: named, status: 200, etag: null }
+        : pageOf([named]),
+    )
+    renderPage(<AuditLogsPage />)
+    const row = (await screen.findByText('cash.receipt.post')).closest('tr')!
+    expect(within(row).getByText('Trần Thị Thu Hà')).toBeDefined()
+    expect(screen.queryByText('Người dùng #4')).toBeNull()
+    fireEvent.click(within(row).getByRole('button', { name: 'Xem' }))
+    const dialog = await screen.findByRole('dialog')
+    expect(await within(dialog).findByText('Trần Thị Thu Hà')).toBeDefined()
+  })
 })

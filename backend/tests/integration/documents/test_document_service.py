@@ -382,14 +382,45 @@ def test_payment_rejected_without_debt(documents, world):
     assert code(error) == "PAYMENT_EXCEEDS_DEBT"
 
 
-def test_cancel_payment_may_exceed_limit(documents, world, engine, stocked):
+def test_cancel_payment_cannot_exceed_limit(documents, world, engine, stocked):
     issues = documents("STOCK_ISSUE")
     post_new(issues, issue_body(world.agency, (world.noodles, 90)))  # 9,180,000
     payments = documents("PAYMENT_RECEIPT")
     payment = post_new(payments, payment_body(world.agency, 5_000_000))
     post_new(issues, issue_body(world.agency, (world.noodles, 10)))  # 5,200,000
-    cancelled = payments.cancel(int(payment.id), "Khách báo chuyển nhầm", match(payments, payment))
-    assert cancelled.agencyDebt == Decimal(10_200_000) > world.max_debt  # QĐ7
+    with pytest.raises(ApiError) as error:  # QĐ7: 10,200,000 > 10,000,000
+        payments.cancel(int(payment.id), "Khách báo chuyển nhầm", match(payments, payment))
+    assert code(error) == "DEBT_LIMIT_EXCEEDED"
+    assert error.value.details == {
+        "debt": "5200000",
+        "maxDebt": "10000000",
+        "totalAmount": "5000000",
+    }
+    assert payments.get(int(payment.id)).status == "POSTED"
+    assert balances(engine, world)[1][world.agency] == Decimal(5_200_000)
+    # Boundary: once 200,000 more is collected the cancellation lands exactly on the limit.
+    post_new(payments, payment_body(world.agency, 200_000))
+    current = payments.get(int(payment.id))
+    cancelled = payments.cancel(int(payment.id), "Khách báo chuyển nhầm", match(payments, current))
+    assert cancelled.status == "CANCELLED" and cancelled.agencyDebt == world.max_debt
+
+
+def test_correct_payment_cannot_exceed_limit(documents, world, engine, stocked):
+    issues = documents("STOCK_ISSUE")
+    post_new(issues, issue_body(world.agency, (world.noodles, 90)))  # 9,180,000
+    payments = documents("PAYMENT_RECEIPT")
+    payment = post_new(payments, payment_body(world.agency, 5_000_000))
+    post_new(issues, issue_body(world.agency, (world.noodles, 10)))  # 5,200,000
+    lower = PaymentReceiptCorrection.model_validate({"reason": "Ghi dư tiền", "amount": "199999"})
+    with pytest.raises(ApiError) as error:  # net 5,200,000 + 4,800,001 > 10,000,000
+        payments.correct(int(payment.id), lower, match(payments, payment))
+    assert code(error) == "DEBT_LIMIT_EXCEEDED"
+    assert payments.get(int(payment.id)).status == "POSTED"
+    assert balances(engine, world)[1][world.agency] == Decimal(5_200_000)
+    exact = PaymentReceiptCorrection.model_validate({"reason": "Ghi dư tiền", "amount": "200000"})
+    replacement = payments.correct(int(payment.id), exact, match(payments, payment))
+    assert replacement.totalAmount == Decimal(200_000)
+    assert replacement.agencyDebt == world.max_debt
 
 
 def test_correct_payment(documents, world, engine, indebted):

@@ -1,28 +1,15 @@
-import {
-  LayoutGrid,
-  ListChecks,
-  ShieldCheck,
-  ShieldOff,
-  ShieldQuestion,
-} from 'lucide-react'
+import { ShieldCheck, ShieldOff, ShieldQuestion } from 'lucide-react'
 import { notifyOperation } from '../../components/guide/notifyNextStep'
 import { t } from '../../lib/i18n/core'
 import { useRef, useState, type ReactNode } from 'react'
 import { PageHeader } from '../../components/blocks/PageHeader'
 import { SortableHeader, SortMenu } from '../../components/data/SortControls'
 import { useSort } from '../../components/data/sorting'
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '../../components/shadcn/tabs'
 import { Alert } from '../../components/ui/Alert'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { EmptyState } from '../../components/ui/EmptyState'
 import { EntityPicker } from '../../components/ui/EntityPicker'
-import { Pagination } from '../../components/ui/Pagination'
 import { Table } from '../../components/ui/Table'
 import { ApiError, apiFetch } from '../../lib/api'
 import { invalidateCache } from '../../lib/cache'
@@ -72,24 +59,21 @@ const FUNCTION_SORTS = [
   { field: 'id', label: t('Thứ tự đăng ký') },
 ] as const
 
-/** Contract sort fields of GET /user-groups/{groupId}/permissions. */
-const GRANT_SORTS = [
-  { field: 'functionId', label: t('Chức năng') },
-  { field: 'id', label: t('Thứ tự cấp quyền') },
-] as const
+const NO_FILTERS = {}
 
 export function PermissionsPage() {
   const { hasPermission, refreshProfile } = useAuth()
   const [q, setQ] = useState('')
   const [group, setGroup] = useState('')
   const [groupLabel, setGroupLabel] = useState('')
-  const [tab, setTab] = useState('functions')
+  const [status, setStatus] = useState('')
   const [grantsVersion, setGrantsVersion] = useState(0)
   const functionSort = useSort()
   const list = useSourcePage(
     '/functions',
     { q, ...functionSort.params },
     registry,
+    true,
   )
   const [pair, setPair] = useState<{
     group: number
@@ -198,8 +182,7 @@ export function PermissionsPage() {
     <Button
       size="sm"
       variant="outline"
-      disabled={busy || !group}
-      title={group ? undefined : t('Chọn nhóm người dùng trước khi kiểm tra')}
+      disabled={busy}
       icon={<ShieldQuestion className="size-4" />}
       onClick={() => inspect(fn)}
     >
@@ -215,256 +198,193 @@ export function PermissionsPage() {
           {list.error && <Alert type="error">{list.error}</Alert>}
         </div>
       )}
-      <Tabs value={tab} onValueChange={setTab} className="gap-4">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-          <div className="lg:w-72">
-            <EntityPicker
-              id="permissions-group"
-              resource="user-groups"
-              label={t('Nhóm người dùng')}
-              placeholder={t('Gõ tên nhóm để chọn…')}
-              value={group}
-              onChange={(value, item) => {
-                setGroup(value)
-                setGroupLabel(item?.label ?? '')
-                setPair(null)
-                if (!value) setTab('functions')
-              }}
-              disabled={busy}
-            />
-          </div>
-          <TabsList>
-            <TabsTrigger value="functions">
-              <LayoutGrid aria-hidden="true" />
-              {t('Chức năng')}
-            </TabsTrigger>
-            <TabsTrigger value="grants" disabled={!group}>
-              <ListChecks aria-hidden="true" />
-              {t('Quyền của nhóm')}
-            </TabsTrigger>
-          </TabsList>
-        </div>
-        {pair && (
-          <section
-            className="flex flex-col gap-4 rounded-[18px] border bg-card p-4 sm:flex-row sm:items-center sm:p-5"
-            aria-live="polite"
+      <div className="lg:w-72">
+        <EntityPicker
+          id="permissions-group"
+          resource="user-groups"
+          label={t('Nhóm người dùng')}
+          placeholder={t('Gõ tên nhóm để chọn…')}
+          value={group}
+          onChange={(value, item) => {
+            setGroup(value)
+            setGroupLabel(item?.label ?? '')
+            setPair(null)
+          }}
+          disabled={busy}
+        />
+      </div>
+      {pair && (
+        <section
+          className="flex flex-col gap-4 rounded-[18px] border bg-card p-4 sm:flex-row sm:items-center sm:p-5"
+          aria-live="polite"
+        >
+          <span
+            className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
+            aria-hidden="true"
           >
-            <span
-              className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"
-              aria-hidden="true"
-            >
-              {pair.allowed ? (
-                <ShieldCheck className="size-5" />
-              ) : (
-                <ShieldOff className="size-5" />
-              )}
-            </span>
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <h2 className="text-sm font-semibold break-words">
-                {pair.groupLabel}: {pair.label}
-              </h2>
-              <p>
-                {pair.absent ? (
-                  <Badge variant="neutral">{t('Chưa được cấp')}</Badge>
-                ) : pair.allowed ? (
-                  <Badge variant="success">{t('Được phép')}</Badge>
-                ) : (
-                  <Badge variant="danger">{t('Không được phép')}</Badge>
-                )}
-              </p>
-            </div>
-            <Button
-              variant={pair.allowed ? 'danger' : 'primary'}
-              disabled={busy || (!pair.absent && !pair.etag)}
-              isLoading={busy}
-              onClick={toggle}
-              icon={
-                pair.allowed ? (
-                  <ShieldOff className="size-4" />
-                ) : (
-                  <ShieldCheck className="size-4" />
-                )
-              }
-            >
-              {pair.allowed ? t('Thu hồi') : t('Cho phép')}
-            </Button>
-          </section>
-        )}
-        <TabsContent value="functions">
-          <ListCard
-            toolbar={
-              <>
-                <SearchField
-                  id="permissions-search"
-                  label={t('Tìm chức năng')}
-                  placeholder={t('Mã hoặc tên chức năng…')}
-                  value={q}
-                  onChange={setQ}
-                />
-                <SortMenu
-                  options={FUNCTION_SORTS}
-                  sort={functionSort.sort}
-                  onChange={functionSort.setSort}
-                  className="lg:self-end"
-                />
-                <ResultCount count={list.items.length} loading={list.loading} />
-              </>
-            }
-            footer={
-              <Pagination
-                hasNext={list.hasMore}
-                hasPrevious={list.hasPrevious}
-                onNext={list.next}
-                onPrevious={list.previous}
-                isLoading={list.loading}
-              />
-            }
-          >
-            {list.loading ? (
-              <TableSkeleton
-                columns={3}
-                label={t('Đang tải danh mục chức năng…')}
-              />
-            ) : !list.items.length ? (
-              !list.error && (
-                <div className="p-4">
-                  <EmptyState title={t('Không tìm thấy chức năng phù hợp.')} />
-                </div>
-              )
+            {pair.allowed ? (
+              <ShieldCheck className="size-5" />
             ) : (
-              <Table caption={t('Danh mục chức năng')}>
-                <thead>
-                  <tr>
-                    <SortableHeader
-                      field="code"
-                      sort={functionSort.sort}
-                      onSort={functionSort.toggle}
-                    >
-                      {t('Mã')}
-                    </SortableHeader>
-                    <SortableHeader
-                      field="name"
-                      sort={functionSort.sort}
-                      onSort={functionSort.toggle}
-                    >
-                      {t('Tên chức năng')}
-                    </SortableHeader>
-                    <th scope="col" className="cell-actions text-end">
-                      {t('Thao tác')}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.items.map((fn) => (
-                    <tr
-                      key={String(fn.id)}
-                      className={cn(pair?.fn === fn.id && 'bg-primary/5')}
-                      aria-current={pair?.fn === fn.id ? 'true' : undefined}
-                    >
-                      <td className="font-mono text-xs text-foreground/80">
-                        {String(fn.code)}
-                      </td>
-                      <td className="font-medium">{String(fn.name)}</td>
-                      <td className="cell-actions text-end">
-                        {inspectButton(fn)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
+              <ShieldOff className="size-5" />
             )}
-          </ListCard>
-        </TabsContent>
-        <TabsContent value="grants">
-          {group && (
-            <GroupGrants
-              key={`${group}-${grantsVersion}`}
-              groupId={group}
-              selected={pair?.fn}
-              renderAction={(fn) => inspectButton(fn)}
-            />
-          )}
-        </TabsContent>
-      </Tabs>
+          </span>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <h2 className="text-sm font-semibold break-words">
+              {pair.groupLabel}: {pair.label}
+            </h2>
+            <p>
+              <GrantBadge allowed={pair.absent ? undefined : pair.allowed} />
+            </p>
+          </div>
+          <Button
+            variant={pair.allowed ? 'danger' : 'primary'}
+            disabled={busy || (!pair.absent && !pair.etag)}
+            isLoading={busy}
+            onClick={toggle}
+            icon={
+              pair.allowed ? (
+                <ShieldOff className="size-4" />
+              ) : (
+                <ShieldCheck className="size-4" />
+              )
+            }
+          >
+            {pair.allowed ? t('Thu hồi') : t('Cho phép')}
+          </Button>
+        </section>
+      )}
+      {group ? (
+        <GroupGrants
+          key={`${group}-${grantsVersion}`}
+          groupId={group}
+          functions={list}
+          q={q}
+          onQ={setQ}
+          status={status}
+          onStatus={setStatus}
+          sort={functionSort}
+          selected={pair?.fn}
+          renderAction={inspectButton}
+        />
+      ) : (
+        <EmptyState title={t('Chọn nhóm người dùng trước khi kiểm tra')} />
+      )}
     </div>
   )
 }
 
-/** Stored grants of one group with status filter and contract sort. */
+function GrantBadge({ allowed }: { allowed: boolean | undefined }) {
+  return allowed === undefined ? (
+    <Badge variant="neutral">{t('Chưa được cấp')}</Badge>
+  ) : allowed ? (
+    <Badge variant="success">{t('Được phép')}</Badge>
+  ) : (
+    <Badge variant="danger">{t('Không được phép')}</Badge>
+  )
+}
+
+/**
+ * Every registered function with the group's stored grant beside it, so a
+ * function the group was never given can still be granted from this list.
+ */
 function GroupGrants({
   groupId,
+  functions,
+  q,
+  onQ,
+  status,
+  onStatus,
+  sort,
   selected,
   renderAction,
 }: {
   groupId: string
+  functions: { items: Row[]; loading: boolean; error?: string }
+  q: string
+  onQ: (value: string) => void
+  status: string
+  onStatus: (value: string) => void
+  sort: ReturnType<typeof useSort>
   selected?: number
   renderAction: (fn: Row) => ReactNode
 }) {
-  const [isAllowed, setIsAllowed] = useState('')
-  const sort = useSort()
-  const list = useSourcePage(
+  const grants = useSourcePage(
     `/user-groups/${groupId}/permissions`,
-    { isAllowed, ...sort.params },
+    NO_FILTERS,
     grant,
+    true,
   )
+  const stored = new Map(
+    grants.items.map((item) => [item.functionId, item.isAllowed === true]),
+  )
+  // "Không được phép" also covers functions the group was never given.
+  const rows = functions.items
+    .map((fn) => ({ fn, allowed: stored.get(fn.id) }))
+    .filter((row) => !status || (row.allowed === true) === (status === 'true'))
+  const loading = functions.loading || grants.loading
   return (
     <div className="space-y-4">
-      {list.error && <Alert type="error">{list.error}</Alert>}
+      {grants.error && <Alert type="error">{grants.error}</Alert>}
       <ListCard
         toolbar={
           <>
+            <SearchField
+              id="permissions-search"
+              label={t('Tìm chức năng')}
+              placeholder={t('Mã hoặc tên chức năng…')}
+              value={q}
+              onChange={onQ}
+            />
             <ToggleFilter
               label={t('Trạng thái quyền')}
-              value={isAllowed}
-              onChange={setIsAllowed}
+              value={status}
+              onChange={onStatus}
               options={[
                 { value: 'true', label: t('Được phép') },
                 { value: 'false', label: t('Không được phép') },
               ]}
             />
             <SortMenu
-              options={GRANT_SORTS}
+              options={FUNCTION_SORTS}
               sort={sort.sort}
               onChange={sort.setSort}
               className="lg:self-end"
             />
             <FilterReset
-              count={isAllowed ? 1 : 0}
-              onReset={() => setIsAllowed('')}
+              count={(q.trim() ? 1 : 0) + (status ? 1 : 0)}
+              onReset={() => {
+                onQ('')
+                onStatus('')
+              }}
             />
-            <ResultCount count={list.items.length} loading={list.loading} />
+            <ResultCount count={rows.length} loading={loading} />
           </>
         }
-        footer={
-          <Pagination
-            hasNext={list.hasMore}
-            hasPrevious={list.hasPrevious}
-            onNext={list.next}
-            onPrevious={list.previous}
-            isLoading={list.loading}
-          />
-        }
       >
-        {list.loading ? (
+        {loading ? (
           <TableSkeleton columns={4} label={t('Đang tải quyền của nhóm…')} />
-        ) : !list.items.length ? (
-          !list.error && (
-            <div className="p-4">
-              <EmptyState title={t('Nhóm chưa có quyền nào được lưu.')} />
-            </div>
-          )
+        ) : functions.error || grants.error ? null : !rows.length ? (
+          <div className="p-4">
+            <EmptyState title={t('Không tìm thấy chức năng phù hợp.')} />
+          </div>
         ) : (
           <Table caption={t('Quyền của nhóm')}>
             <thead>
               <tr>
                 <SortableHeader
-                  field="functionId"
+                  field="name"
                   sort={sort.sort}
                   onSort={sort.toggle}
                 >
-                  {t('Chức năng')}
+                  {t('Tên chức năng')}
                 </SortableHeader>
-                <th scope="col">{t('Mã')}</th>
+                <SortableHeader
+                  field="code"
+                  sort={sort.sort}
+                  onSort={sort.toggle}
+                >
+                  {t('Mã')}
+                </SortableHeader>
                 <th scope="col">{t('Trạng thái')}</th>
                 <th scope="col" className="cell-actions text-end">
                   {t('Thao tác')}
@@ -472,36 +392,22 @@ function GroupGrants({
               </tr>
             </thead>
             <tbody>
-              {list.items.map((item) => {
-                const fn = {
-                  id: item.functionId,
-                  code: item.functionCode,
-                  name: item.functionName,
-                }
-                return (
-                  <tr
-                    key={String(item.functionId)}
-                    className={cn(
-                      selected === item.functionId && 'bg-primary/5',
-                    )}
-                  >
-                    <td className="font-medium">{String(item.functionName)}</td>
-                    <td className="font-mono text-xs text-foreground/80">
-                      {String(item.functionCode)}
-                    </td>
-                    <td>
-                      {item.isAllowed ? (
-                        <Badge variant="success">{t('Được phép')}</Badge>
-                      ) : (
-                        <Badge variant="danger">{t('Không được phép')}</Badge>
-                      )}
-                    </td>
-                    <td className="cell-actions text-end">
-                      {renderAction(fn)}
-                    </td>
-                  </tr>
-                )
-              })}
+              {rows.map(({ fn, allowed }) => (
+                <tr
+                  key={String(fn.id)}
+                  className={cn(selected === fn.id && 'bg-primary/5')}
+                  aria-current={selected === fn.id ? 'true' : undefined}
+                >
+                  <td className="font-medium">{String(fn.name)}</td>
+                  <td className="font-mono text-xs text-foreground/80">
+                    {String(fn.code)}
+                  </td>
+                  <td>
+                    <GrantBadge allowed={allowed} />
+                  </td>
+                  <td className="cell-actions text-end">{renderAction(fn)}</td>
+                </tr>
+              ))}
             </tbody>
           </Table>
         )}
