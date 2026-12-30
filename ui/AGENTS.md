@@ -122,6 +122,11 @@ change-password dialog have no "Hủy" button; "Hủy" now only names the cancel
 action. Audit rows
 show `actorName`; document lists also search by the creator's name.
 
+30/12/2026: QĐ7 is now a block. `CancelDialog` shows an error and disables "Xác nhận hủy"
+when cancelling a payment receipt would lift the debt above `agencyMaxDebt`; the server
+answers `DEBT_LIMIT_EXCEEDED` for the same case and for a correction that lowers the
+amount too far, so that code's text in `src/lib/errors.ts` covers issues and receipts.
+
 ## Project purpose and current state
 
 **Agentra** is the app name. DMS means **Dealer Management System**, for managing the

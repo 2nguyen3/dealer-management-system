@@ -451,7 +451,9 @@ describe('document workflow model', () => {
   })
   it('explains effects and notices for every action', () => {
     expect(postEffect('PAYMENT_RECEIPT')).toContain('giảm')
-    expect(cancelEffect('PAYMENT_RECEIPT')).toContain('vượt nợ tối đa')
+    expect(cancelEffect('PAYMENT_RECEIPT')).toContain(
+      'không được vượt nợ tối đa',
+    )
     expect(documentNotice('post', 'STOCK_ISSUE', 'PX-1').next).toContain(
       'Lập phiếu thu',
     )
